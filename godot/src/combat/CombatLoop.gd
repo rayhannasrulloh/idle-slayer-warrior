@@ -12,6 +12,8 @@ const SPAWN_X_MAX: float = 342.0
 const MODE_FARMING: String = "FARMING"
 const MODE_BOSS: String = "BOSS_FIGHT"
 const MODE_PROMO_TRIAL: String = "PROMO_TRIAL"
+const SHARD_DROP_CHANCE: float = 0.025
+const BOSS_WEAPON_DROP_CHANCE: float = 0.05
 
 var state: GameState = null
 var mode: String = MODE_FARMING
@@ -24,9 +26,12 @@ var vfx_pool: VfxPool
 var dmg_pool: DamageTextPool
 var boss_ctrl := BossController.new()
 
+var _parallax_sky: TextureRect = null
 var _parallax_mtn: TextureRect = null
 var _parallax_trees: TextureRect = null
 var _parallax_ground: TextureRect = null
+var _current_bg_id: String = ""
+var _bg_tex_cache: Dictionary = {}
 var _scroll_dist: float = 0.0
 var _shake_timer: float = 0.0
 var _base_pos: Vector2 = Vector2.ZERO
@@ -82,14 +87,52 @@ func initialize(target_state: GameState, enable_saves: bool = true) -> void:
 
 	_init_skill_runtime()
 	_initialized = true
+	_apply_zone_biome(state.stage)
 	_enter_farming(false)
 	_emit_full_ui_sync()
 
 
-func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect) -> void:
+func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect, sky: TextureRect = null) -> void:
+	_parallax_sky = sky
 	_parallax_mtn = mtn
 	_parallax_trees = trees
 	_parallax_ground = ground
+	if state != null:
+		_apply_zone_biome(state.stage)
+
+
+func _apply_zone_biome(stage_num: int) -> void:
+	var zone: Dictionary = GameData.get_zone_for_stage(stage_num)
+	var bg_id: String = str(zone.get("bg", "bg_meadow"))
+	if bg_id == _current_bg_id:
+		return
+	if _parallax_sky == null and _parallax_mtn == null and _parallax_trees == null and _parallax_ground == null:
+		_current_bg_id = bg_id
+		return
+	_current_bg_id = bg_id
+	var prefix: String = "res://assets/sprites/backgrounds/%s_" % bg_id
+	_set_tex_if_exists(_parallax_sky, prefix + "sky.png")
+	_set_tex_if_exists(_parallax_mtn, prefix + "far_mountains.png")
+	_set_tex_if_exists(_parallax_trees, prefix + "mid_trees.png")
+	_set_tex_if_exists(_parallax_ground, prefix + "ground.png")
+
+
+func _set_tex_if_exists(rect: TextureRect, path: String) -> void:
+	if rect == null:
+		return
+	if _bg_tex_cache.has(path):
+		rect.texture = _bg_tex_cache[path] as Texture2D
+		return
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		_bg_tex_cache[path] = tex
+		rect.texture = tex
+
+
+func _play_sfx(sfx_name: String) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("play_sfx", sfx_name)
 
 
 func _init_skill_runtime() -> void:
@@ -291,6 +334,7 @@ func start_boss_fight() -> bool:
 	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
 	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
 	EventBus.toast_message.emit("BOSS: %s!" % actor.enemy_name)
+	_play_sfx("boss_horn")
 	return true
 
 
@@ -318,6 +362,7 @@ func start_promotion_trial() -> bool:
 	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
 	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
 	EventBus.toast_message.emit("PROMO TRIAL: %s!" % rank_name.to_upper())
+	_play_sfx("boss_horn")
 	return true
 
 
@@ -374,6 +419,7 @@ func _perform_basic_attack(target: EnemyActor) -> void:
 	var is_exec: bool = bool(res["is_execute"])
 	_apply_damage_to_enemy(target, dmg, is_crit, false, is_exec)
 	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9)
+	_play_sfx("crit" if (is_crit or is_exec) else "hit")
 	if is_crit or is_exec:
 		_shake_timer = 0.08
 
@@ -412,6 +458,7 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 		var ttype: String = str(sk["trigger_type"])
 		_skills_cast_count[sid] = get_skill_cast_count(sid) + 1
 		hero.play_cast()
+		_play_sfx("skill")
 
 		if ttype == "BUFF_DURATION":
 			var dur: float = float(sk["duration"])
@@ -493,11 +540,14 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 	state.wave_kills = mini(quota, state.wave_kills + 1)
 
 	dmg_pool.spawn_text(actor.position + Vector2(0, -28), "+%s G" % gold_gain.format(1), Color(0.90, 0.66, 0.21), 9)
+	_play_sfx("die")
+	_roll_stage_drop(actor.position, false)
 	if lv_up > 0:
 		state.hero_hp = StatCalc.max_hp(state)
 		vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color(0.99, 0.89, 0.49), 1.1)
 		EventBus.toast_message.emit("LEVEL UP! Lv.%d (+%d PTS)" % [state.level, lv_up * GameState.GROWTH_POINTS_PER_LEVEL])
 		EventBus.stats_changed.emit()
+		_play_sfx("level_up")
 
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
@@ -533,6 +583,9 @@ func _handle_boss_victory() -> void:
 	state.hero_hp = StatCalc.max_hp(state)
 	boss_ctrl.clear()
 	_transition_timer = 0.85
+	_apply_zone_biome(state.stage)
+	_play_sfx("boss_clear")
+	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
 
 	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	EventBus.toast_message.emit("BOSS CLEARED! Stage %d (+20 Dia)" % state.stage)
@@ -564,8 +617,33 @@ func _handle_promo_victory() -> void:
 	EventBus.currency_changed.emit()
 	EventBus.stats_changed.emit()
 	EventBus.quests_changed.emit()
+	_play_sfx("boss_clear")
 	if auto_save_on_events:
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "promotion")
+
+
+func _roll_stage_drop(pos: Vector2, is_boss_bonus: bool) -> String:
+	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
+	var weap_chance: float = BOSS_WEAPON_DROP_CHANCE if is_boss_bonus else clampf(0.001 + float(state.stage) * 0.0001, 0.001, 0.005)
+	if rng.randf() < weap_chance:
+		var pool: Array = zone.get("drop_weapons", ["common_4"])
+		if not pool.is_empty():
+			var drop_id: String = str(pool[rng.randi_range(0, pool.size() - 1)])
+			state.add_weapon_copies(drop_id, 1)
+			var wdef: Dictionary = GameData.get_weapon(drop_id)
+			var wname: String = str(wdef.get("name", drop_id))
+			dmg_pool.spawn_text(pos + Vector2(0, -18), "DROP: %s!" % wname, Color(0.99, 0.89, 0.49), 9)
+			EventBus.toast_message.emit("DROP: %s!" % wname)
+			EventBus.equipment_changed.emit()
+			_play_sfx("summon")
+			return drop_id
+	if not is_boss_bonus and rng.randf() < SHARD_DROP_CHANCE:
+		var sh_val: BigNumber = BigNumber.from_float(1.0 + floor(float(state.stage) / 15.0)).mul_float(StatCalc.shard_bonus_mult(state)).floor_val()
+		if sh_val.lt(BigNumber.one()):
+			sh_val = BigNumber.one()
+		state.add_shards(sh_val)
+		dmg_pool.spawn_text(pos + Vector2(0, -14), "+%s SHD" % sh_val.format(0), Color(0.91, 0.42, 0.89), 9)
+	return ""
 
 
 func _handle_boss_timeout() -> void:

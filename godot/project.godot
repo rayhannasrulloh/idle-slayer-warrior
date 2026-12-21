@@ -20,6 +20,7 @@ config/icon="res://assets/sprites/ui/icon_sword.png"
 EventBus="*res://src/core/EventBus.gd"
 SaveManager="*res://src/core/SaveManager.gd"
 SupabaseClient="*res://src/net/SupabaseClient.gd"
+AudioManager="*res://src/core/AudioManager.gd"
 
 [display]
 

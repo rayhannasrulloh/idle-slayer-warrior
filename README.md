@@ -8,11 +8,11 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ![IDLE SLAYER WARRIOR Gameplay Demo](docs/media/demo.gif)
 
-## Features (`v0.1.0`)
+## Features (`v0.2.0`)
 
-- **Mobile-first `360x640` Portrait Combat:** Pooled parallax meadow stages, `FARMING` <-> `BOSS_FIGHT` loop, 4 tintable grayscale VFX, and global `VCR OSD Mono` pixel font.
-- **Deep Idle Progression:** `BigNumber` scaling past `1e308`, 7 Gold Enhancements, Level-up Growth Points, 6 Weapons (Shard enhance + cascading `5->1` `Batch Combine`), 8 Skills across 4 triggers with 3 presets, Weapon/Skill Summon gacha, 10 Milestone Quests, **Promotion Ranks (`Wood` -> `Mythril`, up to `300x` ATK/HP)**, and **Offline Rewards (`50%` efficiency, `8h` cap)**.
-- **Optional Cloud & Anti-Cheat RPCs:** Dual-mode `LOCAL_ONLY` or Supabase Cloud with RLS, leaderboard, and server-authoritative `rpc_summon`, `rpc_batch_combine`, and `rpc_claim_offline_reward` (`SECURITY DEFINER` + row locking + server clock/RNG).
+- **Mobile-first `360x640` Portrait Combat:** 4 seamless parallax biomes (`Sunlit Meadow`, `Mossy Hollow`, `Ashen Ridge`, `Obsidian Keep`), 4 unique zone bosses (`Stone Warden`, `Mire Colossus`, `Ember Titan`, `Dread Sentinel`), 4 tintable grayscale VFX, AoE-staggered damage text, retro SFX/BGM (`AudioManager`), and global `VCR OSD Mono` pixel font.
+- **Deep Idle Progression:** `BigNumber` scaling past `1e308`, 7 Gold Enhancements, Level-up Growth Points, **24 Sub-Grade Weapons (`IV->III->II->I`, `common_4`..`mythic_1`)** with Shard enhance, cascading `5->1` `Batch Combine`, & farming drops, 8 Skills across 4 triggers with 3 presets, Weapon/Skill Summon gacha, 10 Milestone Quests, **Promotion Ranks (`Wood` -> `Mythril`, up to `300x` ATK/HP)**, and **Offline Rewards (`50%` efficiency, `8h` cap)**.
+- **Optional Cloud & Anti-Cheat RPCs:** Dual-mode `LOCAL_ONLY` or Supabase Cloud with RLS, explicit table grants, leaderboard, and server-authoritative `rpc_summon`, `rpc_batch_combine`, and `rpc_claim_offline_reward` (`SECURITY DEFINER` + row locking + server clock/RNG).
 
 ## Stack
 
@@ -36,7 +36,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), and [0003_grants.sql](supabase/migrations/0003_grants.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`, and explicit `anon`/`authenticated` table grants).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), and [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
 4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
@@ -58,16 +58,14 @@ Pass `-Regenerate` to rebuild the `.aseprite` source files from `art_source/scri
 Requires Godot 4.6.2 export templates (`4.6.2.stable`) and, for Android, JDK 17 + Android SDK configured in Godot Editor Settings (`Export -> Android`). Build outputs land in `build/` (gitignored).
 
 ```powershell
-$godot = "C:\Games\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64_console.exe"
+# Web (single-threaded + SHA-256 content-hashed cache busting + version.json)
+powershell -ExecutionPolicy Bypass -File scripts/build_web.ps1
 
-# Web (single-threaded, no COOP/COEP headers required)
-New-Item -ItemType Directory -Force build/web | Out-Null
-& $godot --headless --path godot --export-release "Web" "../build/web/index.html"
-Copy-Item web/vercel.json build/web/vercel.json -Force
+# Android APK (debug by default; signed release when GODOT_ANDROID_KEYSTORE_RELEASE_* env vars are set)
+powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 
-# Android Debug APK (portrait, arm64-v8a)
-New-Item -ItemType Directory -Force build/android | Out-Null
-& $godot --headless --path godot --export-debug "Android" "../build/android/idle-slayer-warrior.apk"
+# Optional: generate an Android release keystore strictly outside the repo
+powershell -ExecutionPolicy Bypass -File scripts/create_release_keystore.ps1
 
 # Install on a USB-connected Android device
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build/android/idle-slayer-warrior.apk
@@ -75,12 +73,12 @@ New-Item -ItemType Directory -Force build/android | Out-Null
 
 Deploy `build/web/` to Vercel Hobby (with Cloudflare set to **DNS-only / Grey Cloud**).
 
-### Release `v0.1.0` Artifacts & Tests
+### Release `v0.2.0` Artifacts & Tests
 
-- See [CHANGELOG.md](CHANGELOG.md) for the full `v0.1.0` summary.
+- See [CHANGELOG.md](CHANGELOG.md) for the full `v0.2.0` & `v0.1.0` summary.
 - Headless tests: `Godot_v4.6.2-stable_win64_console.exe --headless --path godot --script res://tests/test_runner.gd` (also enforced in [.github/workflows/ci.yml](.github/workflows/ci.yml)).
-- Web build (`build/web/`): single-threaded Release (`GODOT_THREADS_ENABLED = false`, no COOP/COEP headers).
-- Android build (`build/android/idle-slayer-warrior.apk`): portrait `arm64-v8a`, `targetSdkVersion=35`, signed with Godot debug keystore (never commit production keystores).
+- Web build (`build/web/`): single-threaded Release (`GODOT_THREADS_ENABLED = false`, no COOP/COEP headers) with hashed bundle filenames (`index.<hash>.*`).
+- Android build (`build/android/idle-slayer-warrior.apk`): portrait `arm64-v8a`, `versionCode=2`, `versionName=0.2.0`, `targetSdkVersion=35` (never commit production keystores).
 
 ## Licenses
 

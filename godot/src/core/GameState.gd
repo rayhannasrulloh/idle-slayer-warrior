@@ -2,7 +2,16 @@ class_name GameState
 extends RefCounted
 ## Pure serializable player state container (BigNumber-safe for offline/cloud saves).
 
-const SAVE_VERSION: int = 3
+const SAVE_VERSION: int = 4
+const DEFAULT_WEAPON_ID: String = "common_4"
+const LEGACY_WEAPON_MAP := {
+	"common": "common_4",
+	"uncommon": "uncommon_4",
+	"rare": "rare_4",
+	"epic": "epic_4",
+	"legendary": "legendary_4",
+	"mythic": "mythic_4",
+}
 const ENHANCE_KEYS: PackedStringArray = ["atk", "hp", "regen", "crit_rate", "crit_dmg", "execute_rate", "execute_dmg"]
 const GROWTH_KEYS: PackedStringArray = ["str", "hp", "vit", "cri", "luk"]
 const MAX_SKILL_SLOTS: int = 6
@@ -26,9 +35,9 @@ var enhance_levels: Dictionary = {}
 var growth_points: int = 0
 var growth_alloc: Dictionary = {}
 
-var equipped_weapon_id: String = "common"
-var owned_weapons: Dictionary = { "common": 1 }
-var unlocked_weapons: Array[String] = ["common"]
+var equipped_weapon_id: String = DEFAULT_WEAPON_ID
+var owned_weapons: Dictionary = { "common_4": 1 }
+var unlocked_weapons: Array[String] = ["common_4"]
 var weapon_levels: Dictionary = {}
 
 var skill_levels: Dictionary = {}
@@ -66,9 +75,9 @@ func _init_defaults() -> void:
 	for g in GROWTH_KEYS:
 		growth_alloc[g] = 0
 
-	equipped_weapon_id = "common"
-	owned_weapons = { "common": 1 }
-	unlocked_weapons = ["common"]
+	equipped_weapon_id = DEFAULT_WEAPON_ID
+	owned_weapons = { "common_4": 1 }
+	unlocked_weapons = ["common_4"]
 	weapon_levels = {}
 
 	skill_levels = {}
@@ -310,6 +319,10 @@ func to_dict() -> Dictionary:
 	}
 
 
+static func migrate_weapon_id(wid: String) -> String:
+	return str(LEGACY_WEAPON_MAP.get(wid, wid))
+
+
 func apply_dict(data: Dictionary) -> void:
 	_init_defaults()
 	gold = BigNumber.from_dict(data.get("gold", {"m": 0.0, "e": 0}))
@@ -340,20 +353,21 @@ func apply_dict(data: Dictionary) -> void:
 	var saved_pts: int = maxi(0, int(data.get("growth_points", 0)))
 	growth_points = maxi(saved_pts, maxi(0, expected_total_pts - spent_pts))
 
-	equipped_weapon_id = str(data.get("equipped_weapon_id", "common"))
+	equipped_weapon_id = migrate_weapon_id(str(data.get("equipped_weapon_id", DEFAULT_WEAPON_ID)))
 	var saved_owned: Variant = data.get("owned_weapons", {})
 	if saved_owned is Dictionary and not saved_owned.is_empty():
 		owned_weapons = {}
 		for wid in saved_owned.keys():
-			owned_weapons[str(wid)] = maxi(0, int(saved_owned[wid]))
+			var m_id: String = migrate_weapon_id(str(wid))
+			owned_weapons[m_id] = int(owned_weapons.get(m_id, 0)) + maxi(0, int(saved_owned[wid]))
 	else:
-		owned_weapons = { "common": 1 }
+		owned_weapons = { DEFAULT_WEAPON_ID: 1 }
 
 	unlocked_weapons = []
 	var saved_unlocked: Variant = data.get("unlocked_weapons", [])
 	if saved_unlocked is Array:
 		for wid in saved_unlocked:
-			unlock_weapon(str(wid))
+			unlock_weapon(migrate_weapon_id(str(wid)))
 	for wid in owned_weapons.keys():
 		if int(owned_weapons[wid]) > 0:
 			unlock_weapon(str(wid))
@@ -364,7 +378,8 @@ func apply_dict(data: Dictionary) -> void:
 	weapon_levels = {}
 	if saved_wlv is Dictionary:
 		for wid in saved_wlv.keys():
-			weapon_levels[str(wid)] = clampi(int(saved_wlv[wid]), 0, 200)
+			var m_id: String = migrate_weapon_id(str(wid))
+			weapon_levels[m_id] = maxi(int(weapon_levels.get(m_id, 0)), clampi(int(saved_wlv[wid]), 0, 200))
 
 	skill_levels = {}
 	var saved_slv: Variant = data.get("skill_levels", {})

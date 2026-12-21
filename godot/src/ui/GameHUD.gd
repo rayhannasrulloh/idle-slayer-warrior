@@ -82,12 +82,14 @@ var _lbl_offline_body: Label
 var _btn_offline_claim: Button
 var _pending_offline_reward: Dictionary = {}
 
-# Cloud / Leaderboard popup refs
+# Cloud / Settings popup refs
 var _cloud_overlay: Control
 var _lbl_cloud_status: Label
 var _edit_display_name: LineEdit
 var _btn_cloud_sync: Button
 var _btn_cloud_refresh: Button
+var _btn_sfx_toggle: Button
+var _btn_bgm_toggle: Button
 var _lb_list: VBoxContainer
 var _style_panel: StyleBoxTexture
 
@@ -111,7 +113,8 @@ func _ready() -> void:
 		_combat.bind_parallax(
 			cv.get_node("ParallaxMountains") as TextureRect,
 			cv.get_node("ParallaxTrees") as TextureRect,
-			cv.get_node("ParallaxGround") as TextureRect
+			cv.get_node("ParallaxGround") as TextureRect,
+			cv.get_node("Sky") as TextureRect
 		)
 		_combat.initialize(_state, true)
 
@@ -410,8 +413,8 @@ func _rebuild_equip_tab() -> void:
 		lv_btn.pressed.connect(_on_enhance_weapon.bind(wid))
 		actions.add_child(lv_btn)
 
-		if wid != "mythic":
-			var cmb_btn := _make_btn("5→1 (%d/5)" % mini(count, 5), Vector2(74, 22), 7)
+		if wid != "mythic_1":
+			var cmb_btn := _make_btn("5->1 (%d/5)" % mini(count, 5), Vector2(74, 22), 7)
 			cmb_btn.disabled = not EquipSystem.can_combine(_state, wid)
 			cmb_btn.pressed.connect(_on_combine_weapon.bind(wid))
 			actions.add_child(cmb_btn)
@@ -637,8 +640,15 @@ func _connect_signals() -> void:
 	_btn_rank.pressed.connect(_open_cloud_popup)
 
 
+func _play_sfx(sfx_name: String) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("play_sfx", sfx_name)
+
+
 func _select_tab(tab_name: String) -> void:
 	_active_tab = tab_name
+	_play_sfx("click")
 	for t in TAB_NAMES:
 		var is_active: bool = (t == tab_name)
 		var btn: Button = _tab_buttons[t] as Button
@@ -715,6 +725,7 @@ func _on_combine_weapon(wid: String) -> void:
 		_rebuild_equip_tab()
 		_refresh_tab_badges()
 		_update_footer()
+		_play_sfx("combine")
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
 
 
@@ -739,6 +750,7 @@ func _on_batch_combine() -> void:
 		_rebuild_equip_tab()
 		_refresh_tab_badges()
 		_update_footer()
+		_play_sfx("combine")
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
 
 
@@ -796,6 +808,7 @@ func _on_summon_weapons(count: int) -> void:
 		_show_toast("Not enough Diamonds!")
 		return
 	_apply_weapon_summon_summary(count, res["results"] as Dictionary)
+	_play_sfx("summon")
 	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
@@ -812,6 +825,7 @@ func _on_summon_skills(count: int) -> void:
 		_show_toast("Not enough Diamonds!")
 		return
 	_apply_skill_summon_summary(count, res["results"] as Dictionary)
+	_play_sfx("summon")
 	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
@@ -1293,12 +1307,24 @@ func _build_cloud_popup() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
-	title.text = "CLOUD & LEADERBOARD"
+	title.text = "CLOUD, RANK & AUDIO"
 	var close_btn := _make_btn("X", Vector2(28, 22), 8)
 	close_btn.pressed.connect(_close_cloud_popup)
 	hdr.add_child(title)
 	hdr.add_child(close_btn)
 	vb.add_child(hdr)
+
+	var audio_row := HBoxContainer.new()
+	audio_row.add_theme_constant_override("separation", 6)
+	_btn_sfx_toggle = _make_btn("SFX: ON", Vector2(0, 24), 8)
+	_btn_sfx_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_sfx_toggle.pressed.connect(_on_toggle_sfx)
+	_btn_bgm_toggle = _make_btn("BGM: ON", Vector2(0, 24), 8)
+	_btn_bgm_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_bgm_toggle.pressed.connect(_on_toggle_bgm)
+	audio_row.add_child(_btn_sfx_toggle)
+	audio_row.add_child(_btn_bgm_toggle)
+	vb.add_child(audio_row)
 
 	_lbl_cloud_status = Label.new()
 	_lbl_cloud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1397,9 +1423,28 @@ func _on_leaderboard_updated(_entries: Array) -> void:
 	_refresh_cloud_popup()
 
 
+func _on_toggle_sfx() -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("toggle_sfx")
+	_refresh_cloud_popup()
+
+
+func _on_toggle_bgm() -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("toggle_bgm")
+	_refresh_cloud_popup()
+
+
 func _refresh_cloud_popup() -> void:
 	if _cloud_overlay == null:
 		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if _btn_sfx_toggle != null and am != null:
+		_btn_sfx_toggle.text = "SFX: %s" % ("ON" if bool(am.get("sfx_enabled")) else "OFF")
+	if _btn_bgm_toggle != null and am != null:
+		_btn_bgm_toggle.text = "BGM: %s" % ("ON" if bool(am.get("bgm_enabled")) else "OFF")
 	var enabled: bool = SupabaseClient.is_enabled()
 	_btn_cloud_sync.disabled = not enabled
 	_btn_cloud_refresh.disabled = not enabled

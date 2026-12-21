@@ -1,64 +1,33 @@
 {
   "weapons": [
-    {
-      "id": "common",
-      "name": "Iron Shortblade",
-      "rarity": "Common",
-      "inhand": "res://assets/sprites/weapons/weapon_common.png",
-      "icon": "res://assets/sprites/weapons/icon_common.png",
-      "equipped_atk_bonus": 0.15,
-      "owned_atk_bonus": 0.03,
-      "color": "#b5b1c9"
-    },
-    {
-      "id": "uncommon",
-      "name": "Mossfang Blade",
-      "rarity": "Uncommon",
-      "inhand": "res://assets/sprites/weapons/weapon_uncommon.png",
-      "icon": "res://assets/sprites/weapons/icon_uncommon.png",
-      "equipped_atk_bonus": 0.40,
-      "owned_atk_bonus": 0.08,
-      "color": "#8ec763"
-    },
-    {
-      "id": "rare",
-      "name": "Frostbrand Saber",
-      "rarity": "Rare",
-      "inhand": "res://assets/sprites/weapons/weapon_rare.png",
-      "icon": "res://assets/sprites/weapons/icon_rare.png",
-      "equipped_atk_bonus": 0.90,
-      "owned_atk_bonus": 0.18,
-      "color": "#70c7e8"
-    },
-    {
-      "id": "epic",
-      "name": "Amethyst Cleaver",
-      "rarity": "Epic",
-      "inhand": "res://assets/sprites/weapons/weapon_epic.png",
-      "icon": "res://assets/sprites/weapons/icon_epic.png",
-      "equipped_atk_bonus": 1.80,
-      "owned_atk_bonus": 0.36,
-      "color": "#e86be2"
-    },
-    {
-      "id": "legendary",
-      "name": "Sunfire Greatsword",
-      "rarity": "Legendary",
-      "inhand": "res://assets/sprites/weapons/weapon_legendary.png",
-      "icon": "res://assets/sprites/weapons/icon_legendary.png",
-      "equipped_atk_bonus": 3.50,
-      "owned_atk_bonus": 0.70,
-      "color": "#fce47e"
-    },
-    {
-      "id": "mythic",
-      "name": "Astral Starbreaker",
-      "rarity": "Mythic",
-      "inhand": "res://assets/sprites/weapons/weapon_mythic.png",
-      "icon": "res://assets/sprites/weapons/icon_mythic.png",
-      "equipped_atk_bonus": 7.00,
-      "owned_atk_bonus": 1.40,
-      "color": "#e86be2"
-    }
+    { "id": "common_4",    "name": "Iron Shortblade IV",    "rarity": "Common",    "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.15,  "owned_atk_bonus": 0.03,  "color": "#b5b1c9" },
+    { "id": "common_3",    "name": "Iron Shortblade III",   "rarity": "Common",    "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.20,  "owned_atk_bonus": 0.04,  "color": "#b5b1c9" },
+    { "id": "common_2",    "name": "Iron Shortblade II",    "rarity": "Common",    "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.26,  "owned_atk_bonus": 0.052, "color": "#b5b1c9" },
+    { "id": "common_1",    "name": "Iron Shortblade I",     "rarity": "Common",    "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.33,  "owned_atk_bonus": 0.066, "color": "#b5b1c9" },
+
+    { "id": "uncommon_4",  "name": "Mossfang Blade IV",     "rarity": "Uncommon",  "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_uncommon.png",  "icon": "res://assets/sprites/weapons/icon_uncommon.png",  "equipped_atk_bonus": 0.40,  "owned_atk_bonus": 0.08,  "color": "#8ec763" },
+    { "id": "uncommon_3",  "name": "Mossfang Blade III",    "rarity": "Uncommon",  "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_uncommon.png",  "icon": "res://assets/sprites/weapons/icon_uncommon.png",  "equipped_atk_bonus": 0.50,  "owned_atk_bonus": 0.10,  "color": "#8ec763" },
+    { "id": "uncommon_2",  "name": "Mossfang Blade II",     "rarity": "Uncommon",  "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_uncommon.png",  "icon": "res://assets/sprites/weapons/icon_uncommon.png",  "equipped_atk_bonus": 0.62,  "owned_atk_bonus": 0.124, "color": "#8ec763" },
+    { "id": "uncommon_1",  "name": "Mossfang Blade I",      "rarity": "Uncommon",  "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_uncommon.png",  "icon": "res://assets/sprites/weapons/icon_uncommon.png",  "equipped_atk_bonus": 0.75,  "owned_atk_bonus": 0.15,  "color": "#8ec763" },
+
+    { "id": "rare_4",      "name": "Frostbrand Saber IV",   "rarity": "Rare",      "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_rare.png",      "icon": "res://assets/sprites/weapons/icon_rare.png",      "equipped_atk_bonus": 0.90,  "owned_atk_bonus": 0.18,  "color": "#70c7e8" },
+    { "id": "rare_3",      "name": "Frostbrand Saber III",  "rarity": "Rare",      "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_rare.png",      "icon": "res://assets/sprites/weapons/icon_rare.png",      "equipped_atk_bonus": 1.10,  "owned_atk_bonus": 0.22,  "color": "#70c7e8" },
+    { "id": "rare_2",      "name": "Frostbrand Saber II",   "rarity": "Rare",      "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_rare.png",      "icon": "res://assets/sprites/weapons/icon_rare.png",      "equipped_atk_bonus": 1.32,  "owned_atk_bonus": 0.264, "color": "#70c7e8" },
+    { "id": "rare_1",      "name": "Frostbrand Saber I",    "rarity": "Rare",      "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_rare.png",      "icon": "res://assets/sprites/weapons/icon_rare.png",      "equipped_atk_bonus": 1.56,  "owned_atk_bonus": 0.312, "color": "#70c7e8" },
+
+    { "id": "epic_4",      "name": "Amethyst Cleaver IV",   "rarity": "Epic",      "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_epic.png",      "icon": "res://assets/sprites/weapons/icon_epic.png",      "equipped_atk_bonus": 1.80,  "owned_atk_bonus": 0.36,  "color": "#e86be2" },
+    { "id": "epic_3",      "name": "Amethyst Cleaver III",  "rarity": "Epic",      "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_epic.png",      "icon": "res://assets/sprites/weapons/icon_epic.png",      "equipped_atk_bonus": 2.15,  "owned_atk_bonus": 0.43,  "color": "#e86be2" },
+    { "id": "epic_2",      "name": "Amethyst Cleaver II",   "rarity": "Epic",      "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_epic.png",      "icon": "res://assets/sprites/weapons/icon_epic.png",      "equipped_atk_bonus": 2.55,  "owned_atk_bonus": 0.51,  "color": "#e86be2" },
+    { "id": "epic_1",      "name": "Amethyst Cleaver I",    "rarity": "Epic",      "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_epic.png",      "icon": "res://assets/sprites/weapons/icon_epic.png",      "equipped_atk_bonus": 3.00,  "owned_atk_bonus": 0.60,  "color": "#e86be2" },
+
+    { "id": "legendary_4", "name": "Sunfire Greatsword IV", "rarity": "Legendary", "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_legendary.png", "icon": "res://assets/sprites/weapons/icon_legendary.png", "equipped_atk_bonus": 3.50,  "owned_atk_bonus": 0.70,  "color": "#fce47e" },
+    { "id": "legendary_3", "name": "Sunfire Greatsword III","rarity": "Legendary", "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_legendary.png", "icon": "res://assets/sprites/weapons/icon_legendary.png", "equipped_atk_bonus": 4.20,  "owned_atk_bonus": 0.84,  "color": "#fce47e" },
+    { "id": "legendary_2", "name": "Sunfire Greatsword II", "rarity": "Legendary", "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_legendary.png", "icon": "res://assets/sprites/weapons/icon_legendary.png", "equipped_atk_bonus": 5.00,  "owned_atk_bonus": 1.00,  "color": "#fce47e" },
+    { "id": "legendary_1", "name": "Sunfire Greatsword I",  "rarity": "Legendary", "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_legendary.png", "icon": "res://assets/sprites/weapons/icon_legendary.png", "equipped_atk_bonus": 5.90,  "owned_atk_bonus": 1.18,  "color": "#fce47e" },
+
+    { "id": "mythic_4",    "name": "Astral Starbreaker IV", "rarity": "Mythic",    "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_mythic.png",    "icon": "res://assets/sprites/weapons/icon_mythic.png",    "equipped_atk_bonus": 7.00,  "owned_atk_bonus": 1.40,  "color": "#e86be2" },
+    { "id": "mythic_3",    "name": "Astral Starbreaker III","rarity": "Mythic",    "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_mythic.png",    "icon": "res://assets/sprites/weapons/icon_mythic.png",    "equipped_atk_bonus": 8.40,  "owned_atk_bonus": 1.68,  "color": "#e86be2" },
+    { "id": "mythic_2",    "name": "Astral Starbreaker II", "rarity": "Mythic",    "grade": "II",  "inhand": "res://assets/sprites/weapons/weapon_mythic.png",    "icon": "res://assets/sprites/weapons/icon_mythic.png",    "equipped_atk_bonus": 10.00, "owned_atk_bonus": 2.00,  "color": "#e86be2" },
+    { "id": "mythic_1",    "name": "Astral Starbreaker I",  "rarity": "Mythic",    "grade": "I",   "inhand": "res://assets/sprites/weapons/weapon_mythic.png",    "icon": "res://assets/sprites/weapons/icon_mythic.png",    "equipped_atk_bonus": 12.00, "owned_atk_bonus": 2.40,  "color": "#e86be2" }
   ]
 }

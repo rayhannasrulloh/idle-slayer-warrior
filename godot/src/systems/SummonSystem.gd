@@ -8,12 +8,30 @@ const SKILL_COST_1: int = 15
 const SKILL_COST_10: int = 135
 
 const WEAPON_WEIGHTS: Array = [
-	{ "id": "common",    "weight": 60.0 },
-	{ "id": "uncommon",  "weight": 25.0 },
-	{ "id": "rare",      "weight": 10.0 },
-	{ "id": "epic",      "weight": 3.8 },
-	{ "id": "legendary", "weight": 1.0 },
-	{ "id": "mythic",    "weight": 0.2 },
+	{ "id": "common_4",    "weight": 30.0  },
+	{ "id": "common_3",    "weight": 15.0  },
+	{ "id": "common_2",    "weight": 9.0   },
+	{ "id": "common_1",    "weight": 6.0   },
+	{ "id": "uncommon_4",  "weight": 12.5  },
+	{ "id": "uncommon_3",  "weight": 6.25  },
+	{ "id": "uncommon_2",  "weight": 3.75  },
+	{ "id": "uncommon_1",  "weight": 2.5   },
+	{ "id": "rare_4",      "weight": 5.0   },
+	{ "id": "rare_3",      "weight": 2.5   },
+	{ "id": "rare_2",      "weight": 1.5   },
+	{ "id": "rare_1",      "weight": 1.0   },
+	{ "id": "epic_4",      "weight": 1.9   },
+	{ "id": "epic_3",      "weight": 0.95  },
+	{ "id": "epic_2",      "weight": 0.57  },
+	{ "id": "epic_1",      "weight": 0.38  },
+	{ "id": "legendary_4", "weight": 0.5   },
+	{ "id": "legendary_3", "weight": 0.25  },
+	{ "id": "legendary_2", "weight": 0.15  },
+	{ "id": "legendary_1", "weight": 0.1   },
+	{ "id": "mythic_4",    "weight": 0.1   },
+	{ "id": "mythic_3",    "weight": 0.05  },
+	{ "id": "mythic_2",    "weight": 0.03  },
+	{ "id": "mythic_1",    "weight": 0.02  },
 ]
 
 const SKILL_RARITY_WEIGHTS: Dictionary = {
@@ -48,7 +66,7 @@ static func summon_weapons(state: GameState, count: int, rng: RandomNumberGenera
 	for _i in range(n):
 		var roll: float = (rng.randf() if rng != null else randf()) * total_weight
 		var accum: float = 0.0
-		var picked: String = "common"
+		var picked: String = "common_4"
 		for entry in WEAPON_WEIGHTS:
 			accum += float(entry["weight"])
 			if roll <= accum:

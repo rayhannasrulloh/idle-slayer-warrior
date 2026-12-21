@@ -1,8 +1,12 @@
 class_name DamageTextPool
 extends Control
-## Pooled floating damage / crit / gold labels (zero instantiate/queue_free per hit).
+## Pooled floating damage / crit / gold / loot labels with vertical AoE stagger
+## (zero instantiate/queue_free per hit).
 
-const POOL_SIZE: int = 24
+const POOL_SIZE: int = 28
+const STAGGER_WINDOW_SEC: float = 0.35
+const STAGGER_DIST_X: float = 34.0
+const STAGGER_STEP_Y: float = 11.0
 
 var _items: Array[Dictionary] = []
 
@@ -28,28 +32,44 @@ func ensure_initialized() -> void:
 			"label": lbl,
 			"active": false,
 			"elapsed": 0.0,
-			"duration": 0.65,
+			"duration": 0.68,
 			"start_pos": Vector2.ZERO,
+			"origin_x": 0.0,
 		})
 
 
 func spawn_text(world_pos: Vector2, text_val: String, color: Color, font_size: int = 10) -> void:
 	ensure_initialized()
+	# Count recently spawned active labels nearby so simultaneous AoE hits stack cleanly.
+	var nearby: int = 0
+	for other in _items:
+		if bool(other["active"]) and float(other["elapsed"]) < STAGGER_WINDOW_SEC:
+			if absf(float(other["origin_x"]) - world_pos.x) < STAGGER_DIST_X:
+				nearby += 1
+
+	var slot: Dictionary = {}
 	for it in _items:
 		if not bool(it["active"]):
-			var lbl: Label = it["label"] as Label
-			lbl.text = text_val
-			lbl.add_theme_color_override("font_color", color)
-			lbl.add_theme_font_size_override("font_size", font_size)
-			lbl.position = world_pos + Vector2(-28.0 + randf_range(-8.0, 8.0), -14.0)
-			lbl.size = Vector2(56.0, 16.0)
-			lbl.modulate = Color(1.0, 1.0, 1.0, 1.0)
-			lbl.visible = true
-			it["active"] = true
-			it["elapsed"] = 0.0
-			it["duration"] = 0.68
-			it["start_pos"] = lbl.position
-			return
+			slot = it
+			break
+	if slot.is_empty():
+		return
+
+	var stagger_y: float = -STAGGER_STEP_Y * float(nearby % 5)
+	var x_shift: float = (float(nearby % 3) - 1.0) * 10.0
+	var lbl: Label = slot["label"] as Label
+	lbl.text = text_val
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.position = world_pos + Vector2(-42.0 + x_shift, -14.0 + stagger_y)
+	lbl.size = Vector2(84.0, 16.0)
+	lbl.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	lbl.visible = true
+	slot["active"] = true
+	slot["elapsed"] = 0.0
+	slot["duration"] = 0.72
+	slot["start_pos"] = lbl.position
+	slot["origin_x"] = world_pos.x
 
 
 func step(delta: float) -> void:

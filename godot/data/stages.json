@@ -1,9 +1,41 @@
 {
   "zones": [
-    { "name": "SUNLIT MEADOW", "from_stage": 1,  "to_stage": 5,  "enemies": ["slime"],            "boss": "stone_warden" },
-    { "name": "MOSSY HOLLOW",  "from_stage": 6,  "to_stage": 10, "enemies": ["slime", "goblin"],  "boss": "stone_warden" },
-    { "name": "ASHEN RIDGE",   "from_stage": 11, "to_stage": 20, "enemies": ["goblin", "slime"],  "boss": "stone_warden" },
-    { "name": "OBSIDIAN KEEP", "from_stage": 21, "to_stage": 9999, "enemies": ["goblin"],         "boss": "stone_warden" }
+    {
+      "name": "SUNLIT MEADOW",
+      "bg": "bg_meadow",
+      "from_stage": 1,
+      "to_stage": 5,
+      "enemies": ["slime"],
+      "boss": "stone_warden",
+      "drop_weapons": ["common_4", "common_3", "common_2"]
+    },
+    {
+      "name": "MOSSY HOLLOW",
+      "bg": "bg_hollow",
+      "from_stage": 6,
+      "to_stage": 10,
+      "enemies": ["slime", "goblin"],
+      "boss": "mire_colossus",
+      "drop_weapons": ["common_2", "common_1", "uncommon_4", "uncommon_3"]
+    },
+    {
+      "name": "ASHEN RIDGE",
+      "bg": "bg_ridge",
+      "from_stage": 11,
+      "to_stage": 20,
+      "enemies": ["goblin", "slime"],
+      "boss": "ember_titan",
+      "drop_weapons": ["uncommon_2", "uncommon_1", "rare_4", "rare_3"]
+    },
+    {
+      "name": "OBSIDIAN KEEP",
+      "bg": "bg_keep",
+      "from_stage": 21,
+      "to_stage": 9999,
+      "enemies": ["goblin"],
+      "boss": "dread_sentinel",
+      "drop_weapons": ["rare_2", "rare_1", "epic_4", "epic_3"]
+    }
   ],
   "boss_time_limit": 30.0
 }

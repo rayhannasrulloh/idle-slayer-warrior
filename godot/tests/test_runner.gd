@@ -30,7 +30,7 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — Phase 2, 3, 5 & 6 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — v0.2.0 Headless Tests ===")
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript
@@ -38,6 +38,7 @@ func _run_all() -> void:
 	_test_stat_calc()
 	_test_phase3_progression()
 	_test_phase6_promotions_and_offline()
+	_test_v020_features()
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
 	await _test_combat_loop_and_pools()
@@ -164,27 +165,27 @@ func _test_phase3_progression() -> void:
 	st.reset()
 
 	# Equip locked weapon rejected
-	_assert(not EquipSystem.equip_weapon(st, "rare"), "cannot equip locked rare weapon")
+	_assert(not EquipSystem.equip_weapon(st, "rare_4"), "cannot equip locked rare_4 weapon")
 
-	# Batch combine cascade: 25 common -> 5 uncommon -> 1 rare, keeps unlocked passive!
-	st.owned_weapons = { "common": 25 }
-	st.unlocked_weapons = ["common"]
-	st.equipped_weapon_id = "common"
+	# Batch combine cascade across 24 sub-grades: 25 common_4 -> 5 common_3 -> 1 common_2
+	st.owned_weapons = { "common_4": 25 }
+	st.unlocked_weapons = ["common_4"]
+	st.equipped_weapon_id = "common_4"
 	var base_eq_mult: float = StatCalc.equip_atk_multiplier(st)
 	var bres: Dictionary = EquipSystem.batch_combine(st)
-	_assert_eq(int(bres["total_combines"]), 6, "25 common cascades 5 + 1 = 6 combines")
-	_assert_eq(st.get_weapon_count("common"), 0, "all 25 commons consumed")
-	_assert_eq(st.get_weapon_count("rare"), 1, "1 rare forged from cascade")
-	_assert_eq(st.equipped_weapon_id, "rare", "auto-equipped rare when common count reached 0")
-	_assert(st.is_weapon_unlocked("common"), "common remains unlocked for passive")
-	_assert(st.is_weapon_unlocked("uncommon"), "uncommon unlocked through cascade")
+	_assert_eq(int(bres["total_combines"]), 6, "25 common_4 cascades 5 + 1 = 6 combines")
+	_assert_eq(st.get_weapon_count("common_4"), 0, "all 25 common_4 consumed")
+	_assert_eq(st.get_weapon_count("common_2"), 1, "1 common_2 forged from cascade")
+	_assert_eq(st.equipped_weapon_id, "common_2", "auto-equipped common_2 when common_4 reached 0")
+	_assert(st.is_weapon_unlocked("common_4"), "common_4 remains unlocked for passive")
+	_assert(st.is_weapon_unlocked("common_3"), "common_3 unlocked through cascade")
 	_assert(StatCalc.equip_atk_multiplier(st) > base_eq_mult, "equip + owned passives increased ATK mult")
 
 	# Weapon Shard enhance
 	var eq_mult_before_lv: float = StatCalc.equip_atk_multiplier(st)
 	st.shards = BigNumber.from_float(5.0)
-	_assert(EquipSystem.enhance_weapon(st, "rare"), "shard enhance rare Lv.0->1 succeeds")
-	_assert_eq(st.get_weapon_level("rare"), 1, "rare weapon level is 1")
+	_assert(EquipSystem.enhance_weapon(st, "common_2"), "shard enhance common_2 Lv.0->1 succeeds")
+	_assert_eq(st.get_weapon_level("common_2"), 1, "common_2 weapon level is 1")
 	_assert(StatCalc.equip_atk_multiplier(st) > eq_mult_before_lv, "weapon enhance increases equip ATK mult")
 
 	# SummonSystem (deterministic RNG)
@@ -270,6 +271,64 @@ func _test_phase6_promotions_and_offline() -> void:
 	_assert_eq(OfflineProgress.format_duration(3900), "1h 5m", "format_duration 3900s -> 1h 5m")
 
 
+func _test_v020_features() -> void:
+	print("[3c] Testing v0.2.0 24 Weapons, Legacy Migration, Zones & DamageText Stagger...")
+	var weapons: Array = GameData.get_weapons()
+	_assert_eq(weapons.size(), 24, "24 sub-grade weapons loaded")
+	_assert_eq(str(weapons[0].get("id", "")), "common_4", "first weapon is common_4")
+	_assert_eq(str(weapons[23].get("id", "")), "mythic_1", "last weapon is mythic_1")
+	var prev_eq: float = 0.0
+	for w in weapons:
+		var eq_b: float = float(w.get("equipped_atk_bonus", 0.0))
+		_assert(eq_b > prev_eq, "weapon equipped_atk_bonus strictly increases: %s" % str(w.get("id", "")))
+		prev_eq = eq_b
+
+	var total_w: float = 0.0
+	for entry in SummonSystem.WEAPON_WEIGHTS:
+		total_w += float(entry["weight"])
+	_assert(absf(total_w - 100.0) < 1e-6, "24-weapon summon weights sum to 100.0")
+
+	# Legacy v1-v3 weapon ID migration
+	var st := GameState.create_default()
+	st.apply_dict({
+		"version": 3,
+		"equipped_weapon_id": "legendary",
+		"owned_weapons": { "common": 3, "legendary": 1 },
+		"unlocked_weapons": ["common", "rare", "legendary"],
+		"weapon_levels": { "legendary": 5 },
+	})
+	_assert_eq(st.equipped_weapon_id, "legendary_4", "legacy legendary migrated to legendary_4")
+	_assert_eq(st.get_weapon_count("common_4"), 3, "legacy common count migrated")
+	_assert(st.is_weapon_unlocked("rare_4"), "legacy rare unlock migrated")
+	_assert_eq(st.get_weapon_level("legendary_4"), 5, "legacy weapon level migrated")
+
+	# 4 unique zones, biomes, and bosses
+	var z1: Dictionary = GameData.get_zone_for_stage(1)
+	var z2: Dictionary = GameData.get_zone_for_stage(6)
+	var z3: Dictionary = GameData.get_zone_for_stage(11)
+	var z4: Dictionary = GameData.get_zone_for_stage(21)
+	_assert_eq(str(z1.get("bg", "")) + ":" + str(z1.get("boss", "")), "bg_meadow:stone_warden", "zone 1 meadow + stone_warden")
+	_assert_eq(str(z2.get("bg", "")) + ":" + str(z2.get("boss", "")), "bg_hollow:mire_colossus", "zone 2 hollow + mire_colossus")
+	_assert_eq(str(z3.get("bg", "")) + ":" + str(z3.get("boss", "")), "bg_ridge:ember_titan", "zone 3 ridge + ember_titan")
+	_assert_eq(str(z4.get("bg", "")) + ":" + str(z4.get("boss", "")), "bg_keep:dread_sentinel", "zone 4 keep + dread_sentinel")
+	for bid in ["stone_warden", "mire_colossus", "ember_titan", "dread_sentinel"]:
+		var bdef: Dictionary = GameData.get_enemy(bid)
+		_assert(not bdef.is_empty() and ResourceLoader.exists(str(bdef.get("sprite", ""))), "boss sprite exists: %s" % bid)
+
+	# DamageTextPool AoE vertical stagger check
+	var dtp := DamageTextPool.new()
+	dtp.ensure_initialized()
+	dtp.spawn_text(Vector2(200, 200), "100", Color.WHITE, 10)
+	dtp.spawn_text(Vector2(204, 200), "200", Color.WHITE, 10)
+	var active_ys: Array[float] = []
+	for it in dtp.get("_items"):
+		if bool(it["active"]):
+			active_ys.append((it["label"] as Label).position.y)
+	_assert_eq(active_ys.size(), 2, "two AoE labels spawned")
+	_assert(absf(active_ys[0] - active_ys[1]) >= 10.0, "AoE damage labels stagger vertically")
+	dtp.free()
+
+
 func _test_save_manager() -> void:
 	print("[4/5] Testing SaveManager...")
 	var path := "user://test_phase2_save.json"
@@ -290,10 +349,10 @@ func _test_save_manager() -> void:
 	s1.wave_kills = 3
 	s1.auto_boss = true
 	s1.enhance_levels["atk"] = 14
-	s1.equipped_weapon_id = "rare"
-	s1.owned_weapons = { "common": 3, "rare": 1 }
-	s1.unlocked_weapons = ["common", "uncommon", "rare"]
-	s1.weapon_levels = { "rare": 4 }
+	s1.equipped_weapon_id = "rare_4"
+	s1.owned_weapons = { "common_4": 3, "rare_4": 1 }
+	s1.unlocked_weapons = ["common_4", "uncommon_4", "rare_4"]
+	s1.weapon_levels = { "rare_4": 4 }
 	s1.growth_points = 6
 	s1.growth_alloc["str"] = 2
 	s1.unlock_or_level_skill("iron_resolve")
@@ -315,9 +374,9 @@ func _test_save_manager() -> void:
 	_assert_eq(s2.wave_kills, 3, "wave_kills persists")
 	_assert_eq(s2.auto_boss, true, "auto_boss persists")
 	_assert_eq(s2.get_enhance_level("atk"), 14, "enhance_levels persist")
-	_assert_eq(s2.equipped_weapon_id, "rare", "equipped_weapon_id persists")
-	_assert_eq(int(s2.owned_weapons.get("common", 0)), 3, "owned_weapons persist")
-	_assert_eq(s2.get_weapon_level("rare"), 4, "weapon_levels persist")
+	_assert_eq(s2.equipped_weapon_id, "rare_4", "equipped_weapon_id persists")
+	_assert_eq(int(s2.owned_weapons.get("common_4", 0)), 3, "owned_weapons persist")
+	_assert_eq(s2.get_weapon_level("rare_4"), 4, "weapon_levels persist")
 	_assert_eq(s2.growth_points, 6, "growth_points persist")
 	_assert_eq(s2.get_growth_alloc("str"), 2, "growth_alloc persists")
 	_assert_eq(s2.active_skill_preset, 1, "active_skill_preset persists")
@@ -348,7 +407,10 @@ func _test_save_manager() -> void:
 
 func _test_phase5_cloud_offline() -> void:
 	print("[5/6] Testing SupabaseClient LOCAL_ONLY & Sync Conflict Rules...")
-	_assert(not AppConfig.is_cloud_enabled(), "AppConfig defaults to LOCAL_ONLY when config.gd is absent")
+	if ResourceLoader.exists("res://config.gd"):
+		_assert(AppConfig.is_cloud_enabled(), "AppConfig enables cloud when config.gd is present")
+	else:
+		_assert(not AppConfig.is_cloud_enabled(), "AppConfig defaults to LOCAL_ONLY when config.gd is absent")
 
 	var client: Node = _supabase_script.new()
 	root.add_child(client)
@@ -423,10 +485,10 @@ func _test_combat_loop_and_pools() -> void:
 	_assert(int(loop.call("get_skill_cast_count", "cinder_burst")) >= 1, "Cinder Burst (ACTIVE_CD 10s) fired")
 
 	# Verify Phase 3 weapon visual swap & new skill types (static_chain, battle_trance, last_stand)
-	st.add_weapon_copies("legendary", 1)
-	_assert(EquipSystem.equip_weapon(st, "legendary"), "equip legendary weapon")
+	st.add_weapon_copies("legendary_4", 1)
+	_assert(EquipSystem.equip_weapon(st, "legendary_4"), "equip legendary_4 weapon")
 	loop.call("refresh_equipment")
-	_assert_eq(str(loop.get("hero").get("_weapon_id")), "legendary", "HeroController swapped to legendary weapon")
+	_assert_eq(str(loop.get("hero").get("_weapon_id")), "legendary_4", "HeroController swapped to legendary_4 weapon")
 
 	st.max_stage_reached = 7
 	st.unlock_or_level_skill("static_chain")
@@ -470,8 +532,8 @@ func _test_combat_loop_and_pools() -> void:
 	st.reset()
 	st.enhance_levels["atk"] = 500
 	st.enhance_levels["hp"] = 300
-	st.add_weapon_copies("mythic", 1)
-	EquipSystem.equip_weapon(st, "mythic")
+	st.add_weapon_copies("mythic_1", 1)
+	EquipSystem.equip_weapon(st, "mythic_1")
 	var dia_pre_promo: BigNumber = st.diamonds.clone()
 	loop.call("initialize", st, false)
 	_assert(bool(loop.call("start_promotion_trial")), "start_promotion_trial enters PROMO_TRIAL")

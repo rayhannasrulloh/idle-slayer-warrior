@@ -27,7 +27,7 @@ function Invoke-Aseprite {
 
 if ($Regenerate) {
     Write-Host "=== Regenerating .aseprite sources from Lua scripts ==="
-    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua")) {
+    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua", "gen_biomes_v020.lua")) {
         $scriptPath = Join-Path $PSScriptRoot "scripts\$gen"
         Invoke-Aseprite @("-b", "--script", $scriptPath)
     }
@@ -50,8 +50,8 @@ Invoke-Aseprite @(
     "--list-tags", "--list-layers"
 )
 
-# Enemies & Boss
-foreach ($name in @("slime", "goblin", "stone_warden")) {
+# Enemies & Bosses
+foreach ($name in @("slime", "goblin", "stone_warden", "mire_colossus", "ember_titan", "dread_sentinel")) {
     Invoke-Aseprite @(
         "-b", (Join-Path $PSScriptRoot "characters\$name.aseprite"),
         "--sheet", (Join-Path $SpriteOut "enemies\$name.png"),
@@ -65,16 +65,18 @@ foreach ($name in @("slime", "goblin", "stone_warden")) {
 Write-Host "=== Exporting weapons (handled with per-layer horizontal sheets in export_helpers.lua) ==="
 
 Write-Host "=== Exporting background parallax layers ==="
-Invoke-Aseprite @(
-    "-b", (Join-Path $PSScriptRoot "backgrounds\bg_meadow.aseprite"),
-    "--split-layers",
-    "--save-as", (Join-Path $SpriteOut "backgrounds\bg_meadow_{layer}.png")
-)
-# Also export a flattened composite reference for previewing
-Invoke-Aseprite @(
-    "-b", (Join-Path $PSScriptRoot "backgrounds\bg_meadow.aseprite"),
-    "--save-as", (Join-Path $SpriteOut "backgrounds\bg_meadow_composite.png")
-)
+foreach ($bg in @("bg_meadow", "bg_hollow", "bg_ridge", "bg_keep")) {
+    Invoke-Aseprite @(
+        "-b", (Join-Path $PSScriptRoot "backgrounds\$bg.aseprite"),
+        "--split-layers",
+        "--save-as", (Join-Path $SpriteOut "backgrounds\${bg}_{layer}.png")
+    )
+    # Also export a flattened composite reference for previewing
+    Invoke-Aseprite @(
+        "-b", (Join-Path $PSScriptRoot "backgrounds\$bg.aseprite"),
+        "--save-as", (Join-Path $SpriteOut "backgrounds\${bg}_composite.png")
+    )
+}
 
 Write-Host "=== Exporting grayscale VFX sheets ==="
 foreach ($vfx in @("vfx_slash", "vfx_burst", "vfx_bolt", "vfx_aura")) {
