@@ -16,5 +16,7 @@ signal skills_changed
 signal quests_changed
 signal toast_message(text: String)
 signal save_completed
+## Emitted after the whole GameState was replaced (e.g. a newer cloud save won).
+signal state_reloaded
 signal cloud_status_changed(status_text: String)
 signal leaderboard_updated(entries: Array)

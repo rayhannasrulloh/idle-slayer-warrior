@@ -95,8 +95,10 @@ static func batch_combine(state: GameState) -> Dictionary:
 		gained[next_id] = int(gained.get(next_id, 0)) + batches
 
 	if total_combines > 0 and state.get_weapon_count(prev_equipped) == 0:
-		# Equip highest rarity unlocked with remaining copies
-		for i in range(weapons.size() - 1, -1, -1):
+		# Equip the highest grade with remaining copies, but never downgrade:
+		# a weapon with 0 copies stays equippable, so only switch to a better one.
+		var prev_idx: int = GameData.get_weapon_index(prev_equipped)
+		for i in range(weapons.size() - 1, prev_idx, -1):
 			var wid: String = str(weapons[i].get("id", ""))
 			if state.get_weapon_count(wid) > 0:
 				state.equipped_weapon_id = wid

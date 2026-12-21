@@ -2,6 +2,26 @@
 
 All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Cloud sync never chose the newer cloud save:** the local save was compared using a timestamp stamped "now", so it always won. It now uses the time of the last real local write, and the combat scene rebuilds (weapon, skills, biome) when a cloud save is loaded.
+- **Cloud account lost on network errors:** a failed token refresh caused by being offline or a 5xx no longer deletes the session; only a refresh token the server rejects (400/401/403) is dropped.
+- **Offline reward exploit (server):** `rpc_claim_offline_reward` counted time since the last claim, including time spent playing online. Migration `0005_offline_fix.sql` tracks `last_seen_at` on every save and only banks gaps of 300s or more as offline time.
+- **Progress rolled back after summon / combine / offline claim (cloud):** RPC results are now applied as deltas on the live local state instead of replacing it with the server copy, and the local state is always pushed before an RPC.
+- **Android Back quit the app immediately:** `application/config/quit_on_go_back` is now off, so popups consume Back first; exiting via Back saves before quitting.
+- **BGM looped after ~3.2s instead of 8s:** the loop end is computed from the stream length (the WAV is QOA-compressed).
+- **Batch combine could downgrade the equipped weapon** when it had 0 copies (client and server).
+- **Offline popup closed via Back discarded the reward:** Back now claims it.
+- **Summon / combine buttons could lock until restart** when a request failed before reaching the server.
+- **Quest tab rebuilt on every kill:** rows now update in place, so taps are no longer lost.
+- **Display name reverted after restart:** it is now saved in the session file.
+- **Crit Rate sold levels past 100%:** the cap is Lv.950 (was 1000).
+- Hero damage numbers no longer overflow at very high stages; the offline RPC writes save version 4.
+
+### Changed
+- Minimum offline time for rewards is **5 minutes** (was 60s), both locally and on the server, so normal 180s cloud sync gaps are never counted as offline.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

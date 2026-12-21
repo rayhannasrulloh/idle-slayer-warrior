@@ -18,6 +18,9 @@ const MAX_SKILL_SLOTS: int = 6
 const SKILL_PRESET_COUNT: int = 3
 const GROWTH_POINTS_PER_LEVEL: int = 3
 const STARTER_SKILLS: Array[String] = ["ember_arc", "frost_lance", "cinder_burst"]
+## Crit Rate reaches 100% at Lv.950 (5% base + 0.1%/lv); Execute Rate reaches 50% at Lv.500.
+const CRIT_RATE_MAX_LEVEL: int = 950
+const EXECUTE_RATE_MAX_LEVEL: int = 500
 
 var gold: BigNumber = BigNumber.from_float(0.0)
 var diamonds: BigNumber = BigNumber.from_float(100.0)
@@ -268,9 +271,9 @@ func try_buy_enhance(stat_key: String) -> bool:
 	if (stat_key == "execute_rate" or stat_key == "execute_dmg") and max_stage_reached < 20:
 		return false
 	var cur_lv: int = get_enhance_level(stat_key)
-	if stat_key == "crit_rate" and cur_lv >= 1000:
+	if stat_key == "crit_rate" and cur_lv >= CRIT_RATE_MAX_LEVEL:
 		return false
-	if stat_key == "execute_rate" and cur_lv >= 500:
+	if stat_key == "execute_rate" and cur_lv >= EXECUTE_RATE_MAX_LEVEL:
 		return false
 	var cost: BigNumber = StatCalc.enhance_cost(stat_key, cur_lv)
 	if gold.lt(cost):

@@ -181,6 +181,23 @@ func _test_phase3_progression() -> void:
 	_assert(st.is_weapon_unlocked("common_3"), "common_3 unlocked through cascade")
 	_assert(StatCalc.equip_atk_multiplier(st) > base_eq_mult, "equip + owned passives increased ATK mult")
 
+	# Batch combine never downgrades an equipped 0-copy weapon
+	var dg := GameState.create_default()
+	dg.reset()
+	dg.owned_weapons = { "common_4": 5, "legendary_4": 0 }
+	dg.unlocked_weapons = ["common_4", "legendary_4"]
+	dg.equipped_weapon_id = "legendary_4"
+	EquipSystem.batch_combine(dg)
+	_assert_eq(dg.equipped_weapon_id, "legendary_4", "batch combine keeps higher 0-copy weapon equipped")
+
+	# Crit Rate stops selling levels once it reaches 100%
+	var cr := GameState.create_default()
+	cr.reset()
+	cr.enhance_levels["crit_rate"] = GameState.CRIT_RATE_MAX_LEVEL
+	cr.gold = BigNumber.from_parts(1.0, 300)
+	_assert(absf(StatCalc.crit_rate(cr) - 1.0) < 1e-6, "crit max level reaches exactly 100%")
+	_assert(not cr.try_buy_enhance("crit_rate"), "crit_rate cannot be bought past 100%")
+
 	# Weapon Shard enhance
 	var eq_mult_before_lv: float = StatCalc.equip_atk_multiplier(st)
 	st.shards = BigNumber.from_float(5.0)
@@ -255,6 +272,8 @@ func _test_phase6_promotions_and_offline() -> void:
 	# OfflineProgress deterministic math & bounds
 	st.reset()
 	_assert(not bool(OfflineProgress.calculate_reward(st, 59)["eligible"]), "59s offline ineligible")
+	_assert(not bool(OfflineProgress.calculate_reward(st, 299)["eligible"]), "299s offline ineligible (5 min minimum)")
+	_assert(bool(OfflineProgress.calculate_reward(st, 300)["eligible"]), "300s offline eligible")
 	var r1h: Dictionary = OfflineProgress.calculate_reward(st, 3600)
 	_assert(bool(r1h["eligible"]), "1h offline eligible")
 	_assert_eq(int(r1h["kills"]), 900, "1h offline = 900 est kills (4s/kill)")
@@ -436,6 +455,39 @@ func _test_phase5_cloud_offline() -> void:
 	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 300 }, { "last_save_unix": 200 }, true)), "local", "newer local wins")
 	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 200, "max_stage_reached": 2 }, { "last_save_unix": 200, "max_stage_reached": 5 }, true)), "remote", "tie timestamp breaks by higher stage")
 	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 200, "max_stage_reached": 5 }, {}, true)), "local", "empty remote keeps local")
+
+	# Failed requests always answer RPC callers (UI must never stay locked)
+	var fail_errs: Array[String] = []
+	var fail_cb := func(r: Dictionary) -> void: fail_errs.append(str(r.get("error", "")))
+	client.call("_fail_request", { "op": "rpc", "callback": fail_cb }, "REQUEST_ERR")
+	client.call("_fail_request", { "op": "auth_anon", "followup": { "op": "rpc_call", "callback": fail_cb } }, "AUTH_FAILED")
+	_assert_eq(fail_errs, ["REQUEST_ERR", "AUTH_FAILED"], "failed rpc and failed auth both invoke the RPC callback")
+
+	# A network error during token refresh keeps the session (no orphaned cloud account)
+	client.set("refresh_token", "keep-me")
+	client.set("user_id", "user-1")
+	client.set("_current_req", { "op": "auth_refresh", "followup": { "op": "rpc_call", "callback": fail_cb } })
+	client.call("_on_request_completed", HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
+	_assert_eq(str(client.get("refresh_token")), "keep-me", "network failure on refresh keeps refresh token")
+	_assert_eq(str(client.get("user_id")), "user-1", "network failure on refresh keeps user id")
+	_assert_eq(fail_errs.size(), 3, "refresh failure reports AUTH_FAILED to the waiting RPC")
+
+	# Successful RPCs apply as deltas, keeping progress earned while in flight
+	var live := GameState.create_default()
+	live.reset()
+	live.gold = BigNumber.from_float(777.0)
+	live.diamonds = BigNumber.from_float(100.0)
+	var summon_resp := { "ok": true, "kind": "weapon", "count": 1, "cost": { "m": 1.0, "e": 1 }, "results": { "rare_4": 1 } }
+	client.call("apply_rpc_result", "rpc_summon", summon_resp, live)
+	_assert(live.diamonds.eq(BigNumber.from_float(90.0)), "server summon cost deducted locally")
+	_assert_eq(live.get_weapon_count("rare_4"), 1, "server summon result added locally")
+	_assert_eq(live.weapon_summons, 1, "weapon_summons counter incremented")
+	_assert(live.gold.eq(BigNumber.from_float(777.0)), "gold earned during RPC is not rolled back")
+	var offline_resp := { "ok": true, "gold": { "m": 5.0, "e": 1 }, "exp": { "m": 0.0, "e": 0 }, "shards": { "m": 2.0, "e": 0 } }
+	client.call("apply_rpc_result", "rpc_claim_offline_reward", offline_resp, live)
+	_assert(live.gold.eq(BigNumber.from_float(827.0)), "server offline gold added on top of live gold")
+	_assert(live.shards.eq(BigNumber.from_float(2.0)), "server offline shards added")
+	_assert_eq(int(offline_resp.get("levels_gained", -1)), 0, "levels_gained computed locally")
 
 	client.queue_free()
 	await process_frame

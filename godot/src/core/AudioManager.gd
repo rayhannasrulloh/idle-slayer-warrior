@@ -60,9 +60,9 @@ func _preload_streams() -> void:
 			var wav := bgm as AudioStreamWAV
 			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			wav.loop_begin = 0
-			var bytes_per_sample: int = 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
-			var ch: int = 2 if wav.stereo else 1
-			wav.loop_end = int(wav.data.size() / maxi(1, bytes_per_sample * ch))
+			# Derive the frame count from duration: `data` holds compressed bytes for
+			# QOA / IMA-ADPCM imports, so dividing its size by sample width is wrong.
+			wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
 		_bgm_player.stream = bgm
 
 

@@ -157,7 +157,7 @@ func rpc_summon(kind: String, count: int, callback: Callable = Callable()) -> vo
 		"op": "rpc_call",
 		"rpc_name": "rpc_summon",
 		"payload": { "p_kind": kind, "p_count": count },
-		"flush_first": _dirty,
+		"flush_first": true,
 		"callback": callback,
 	})
 
@@ -171,7 +171,7 @@ func rpc_batch_combine(callback: Callable = Callable()) -> void:
 		"op": "rpc_call",
 		"rpc_name": "rpc_batch_combine",
 		"payload": {},
-		"flush_first": _dirty,
+		"flush_first": true,
 		"callback": callback,
 	})
 
@@ -185,9 +185,14 @@ func rpc_claim_offline_reward(callback: Callable = Callable()) -> void:
 		"op": "rpc_call",
 		"rpc_name": "rpc_claim_offline_reward",
 		"payload": {},
-		"flush_first": false,
+		"flush_first": true,
 		"callback": callback,
 	})
+
+
+func set_display_name(raw_name: String) -> void:
+	display_name = _sanitize_display_name(raw_name)
+	_save_session()
 
 
 func clear_session() -> void:
@@ -387,9 +392,24 @@ func _pump_queue() -> void:
 		str(_current_req["body"])
 	)
 	if err != OK:
-		_current_req.clear()
+		var failed: Dictionary = _current_req
+		_current_req = {}
 		_set_status("SYNC ERR")
+		_fail_request(failed, "REQUEST_ERR")
 		_pump_queue()
+
+
+func _fail_request(req: Dictionary, error: String) -> void:
+	# Always answer RPC callers, otherwise the UI keeps waiting forever.
+	var cb: Callable = Callable()
+	if str(req.get("op", "")) == "rpc":
+		cb = req.get("callback", Callable()) as Callable
+	elif req.has("followup"):
+		var fu: Dictionary = req["followup"] as Dictionary
+		if str(fu.get("op", "")) == "rpc_call":
+			cb = fu.get("callback", Callable()) as Callable
+	if cb.is_valid():
+		cb.call({ "ok": false, "error": error })
 
 
 func _on_request_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -399,23 +419,19 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 	var text: String = body.get_string_from_utf8()
 
 	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
-		if op == "auth_refresh" and req.has("followup"):
-			# Refresh token invalid/expired -> fall back to new anonymous session
+		var token_rejected: bool = result == HTTPRequest.RESULT_SUCCESS and (code == 400 or code == 401 or code == 403)
+		if op == "auth_refresh" and req.has("followup") and token_rejected:
+			# Only a refresh token the server rejects is dropped. Network errors and
+			# 5xx keep the session so the player's cloud identity is never orphaned.
 			clear_session()
 			_ensure_auth_then(req["followup"] as Dictionary)
 			_pump_queue()
 			return
 		_set_status("OFFLINE (%d)" % code if code > 0 else "OFFLINE")
 		if op == "rpc":
-			var fail_cb: Callable = req.get("callback", Callable()) as Callable
-			if fail_cb.is_valid():
-				fail_cb.call({ "ok": false, "error": "HTTP_%d" % code if code > 0 else "OFFLINE" })
-		elif req.has("followup"):
-			var fu: Dictionary = req["followup"] as Dictionary
-			if str(fu.get("op", "")) == "rpc_call":
-				var fu_cb: Callable = fu.get("callback", Callable()) as Callable
-				if fu_cb.is_valid():
-					fu_cb.call({ "ok": false, "error": "AUTH_FAILED" })
+			_fail_request(req, "HTTP_%d" % code if code > 0 else "OFFLINE")
+		else:
+			_fail_request(req, "AUTH_FAILED")
 		_pump_queue()
 		return
 
@@ -427,6 +443,7 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 				_enqueue_followup(req["followup"] as Dictionary)
 		else:
 			_set_status("AUTH ERR")
+			_fail_request(req, "AUTH_FAILED")
 	elif op == "upsert_save":
 		last_sync_unix = int(Time.get_unix_time_from_system())
 		_set_status("SYNCED")
@@ -454,14 +471,8 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 	elif op == "rpc":
 		var parsed: Variant = JSON.parse_string(text)
 		var resp: Dictionary = (parsed as Dictionary) if parsed is Dictionary else { "ok": false, "error": "BAD_JSON" }
-		if bool(resp.get("ok", false)) and resp.get("state_json", null) is Dictionary:
-			var sm: Node = get_node_or_null("/root/SaveManager")
-			if sm != null:
-				var st: GameState = sm.get("state") as GameState
-				if st != null:
-					st.apply_dict(resp["state_json"] as Dictionary)
-					var dst_path: String = str(sm.get("DEFAULT_SAVE_PATH"))
-					sm.call("save_to_path", st, dst_path if not dst_path.is_empty() else "user://save.json")
+		if bool(resp.get("ok", false)):
+			apply_rpc_result(str(req.get("rpc_name", "")), resp)
 		last_sync_unix = int(Time.get_unix_time_from_system())
 		_set_status("SYNCED")
 		var cb: Callable = req.get("callback", Callable()) as Callable
@@ -469,6 +480,58 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			cb.call(resp)
 
 	_pump_queue()
+
+
+## Applies a successful RPC as a delta on the live local state instead of replacing it
+## with `state_json`, so gold/EXP/kills earned while the request was in flight survive.
+## The server rolled and validated; the local save stays the source of truth.
+## `target` is for tests; by default the live SaveManager state is updated and saved.
+func apply_rpc_result(rpc_name: String, resp: Dictionary, target: GameState = null) -> void:
+	var sm: Node = get_node_or_null("/root/SaveManager")
+	var st: GameState = target
+	if st == null and sm != null:
+		st = sm.get("state") as GameState
+	if st == null:
+		return
+	var reason: String = "summon"
+	match rpc_name:
+		"rpc_summon":
+			var kind: String = str(resp.get("kind", "weapon"))
+			var count: int = int(resp.get("count", 0))
+			var cost: BigNumber = BigNumber.from_dict(resp.get("cost", null))
+			if cost.is_zero():
+				cost = SummonSystem.get_weapon_cost(count) if kind == "weapon" else SummonSystem.get_skill_cost(count)
+			st.diamonds = st.diamonds.sub_clamped(cost)
+			var results: Variant = resp.get("results", {})
+			if results is Dictionary:
+				for id in (results as Dictionary).keys():
+					var n: int = int(results[id])
+					if kind == "weapon":
+						st.add_weapon_copies(str(id), n)
+					else:
+						for _i in range(n):
+							st.unlock_or_level_skill(str(id))
+			if kind == "weapon":
+				st.weapon_summons += count
+			else:
+				st.skill_summons += count
+		"rpc_batch_combine":
+			reason = "combine"
+			var local_res: Dictionary = EquipSystem.batch_combine(st)
+			resp["auto_equipped_id"] = str(local_res.get("auto_equipped_id", ""))
+		"rpc_claim_offline_reward":
+			reason = "offline_claim"
+			st.add_gold(BigNumber.from_dict(resp.get("gold", null)))
+			st.add_shards(BigNumber.from_dict(resp.get("shards", null)))
+			var lv_up: int = st.add_exp(BigNumber.from_dict(resp.get("exp", null)))
+			if lv_up > 0:
+				st.hero_hp = StatCalc.max_hp(st)
+			st.last_offline_claim_unix = int(Time.get_unix_time_from_system())
+			resp["levels_gained"] = lv_up
+		_:
+			return
+	if target == null and sm != null:
+		sm.call("save_game", "user://save.json", reason)
 
 
 func _apply_auth_response(data: Dictionary) -> void:

@@ -72,6 +72,7 @@ var _btn_w10: Button
 var _btn_s1: Button
 var _btn_s10: Button
 var _rpc_in_flight: bool = false
+var _quest_rows: Dictionary = {}
 
 var _lbl_footer: Label
 var _btn_rank: Button
@@ -575,6 +576,7 @@ func _build_summon_tab() -> void:
 func _rebuild_quest_tab() -> void:
 	var quest_page: VBoxContainer = _tab_pages["quest"] as VBoxContainer
 	_clear_container(quest_page)
+	_quest_rows.clear()
 
 	for q in GameData.get_quests():
 		var qid: String = str(q.get("id", ""))
@@ -612,6 +614,28 @@ func _rebuild_quest_tab() -> void:
 		btn.pressed.connect(_on_claim_quest.bind(qid))
 		hbox.add_child(btn)
 		quest_page.add_child(row)
+		_quest_rows[qid] = { "def": q, "title": title, "btn": btn }
+
+
+## Updates quest progress text and buttons without recreating nodes, so a kill
+## (which emits quests_changed) never frees a button the player is pressing.
+func _refresh_quest_rows() -> void:
+	if _quest_rows.is_empty():
+		_rebuild_quest_tab()
+		return
+	for qid in _quest_rows.keys():
+		var r: Dictionary = _quest_rows[qid]
+		var q: Dictionary = r["def"] as Dictionary
+		var claimed: bool = QuestSystem.is_claimed(_state, str(qid))
+		var claimable: bool = QuestSystem.is_claimable(_state, q)
+		var cur: int = QuestSystem.get_metric_value(_state, str(q.get("metric", "")))
+		var target: int = int(q.get("target", 1))
+		var title: Label = r["title"] as Label
+		title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
+		title.text = "%s  (%d/%d)" % [str(q.get("title", "")), mini(cur, target), target]
+		var btn: Button = r["btn"] as Button
+		btn.text = "DONE" if claimed else ("CLAIM" if claimable else "...")
+		btn.disabled = not claimable
 
 
 func _connect_signals() -> void:
@@ -685,7 +709,7 @@ func _on_buy_enhance(stat_key: String) -> void:
 		_update_footer()
 		_refresh_tab_badges()
 		if _active_tab == "quest":
-			_rebuild_quest_tab()
+			_refresh_quest_rows()
 		SaveManager.save_game()
 
 
@@ -923,7 +947,7 @@ func _on_skills_changed() -> void:
 func _on_quests_changed() -> void:
 	_refresh_tab_badges()
 	if _active_tab == "quest":
-		_rebuild_quest_tab()
+		_refresh_quest_rows()
 
 
 func _refresh_all() -> void:
@@ -1051,7 +1075,7 @@ func _refresh_hero_rows() -> void:
 				desc_lbl.text = "%.0f%% DMG  (+5%%/lv)" % (StatCalc.execute_mult(_state) * 100.0)
 
 		var stage_locked: bool = (k == "execute_rate" or k == "execute_dmg") and not exec_unlocked
-		var maxed: bool = (k == "crit_rate" and lv >= 1000) or (k == "execute_rate" and lv >= 500)
+		var maxed: bool = (k == "crit_rate" and lv >= GameState.CRIT_RATE_MAX_LEVEL) or (k == "execute_rate" and lv >= GameState.EXECUTE_RATE_MAX_LEVEL)
 		if stage_locked:
 			btn.text = "STG 20"
 			btn.disabled = true
@@ -1378,7 +1402,10 @@ func _handle_popup_back() -> bool:
 		_close_cloud_popup()
 		return true
 	if _offline_overlay != null and _offline_overlay.visible:
-		_offline_overlay.visible = false
+		# Back collects the reward instead of silently discarding it (the popup
+		# cannot be reopened and the next autosave would reset the offline timer).
+		if _btn_offline_claim != null and not _btn_offline_claim.disabled:
+			_on_claim_offline_pressed()
 		return true
 	return false
 
@@ -1401,7 +1428,7 @@ func _close_cloud_popup() -> void:
 func _on_cloud_sync_pressed() -> void:
 	var raw_name: String = _edit_display_name.text.strip_edges()
 	if raw_name.length() >= 2:
-		SupabaseClient.display_name = raw_name.left(20)
+		SupabaseClient.set_display_name(raw_name.left(20))
 	if not SaveManager.sync_cloud_now():
 		_show_toast("LOCAL_ONLY: configure godot/config.gd")
 		return

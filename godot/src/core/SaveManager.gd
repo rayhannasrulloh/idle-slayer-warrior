@@ -37,7 +37,11 @@ func _on_remote_save_loaded(remote_dict: Dictionary) -> void:
 	var cloud: Node = get_node_or_null("/root/SupabaseClient")
 	var winner: String = "local"
 	if cloud != null:
-		winner = str(cloud.call("choose_newer_save", state.to_dict(), remote_dict, had_local_save))
+		# to_dict() stamps last_save_unix with "now", so compare against the timestamp
+		# of the last real local write instead; otherwise local would always win.
+		var local_dict: Dictionary = state.to_dict()
+		local_dict["last_save_unix"] = state.last_save_unix
+		winner = str(cloud.call("choose_newer_save", local_dict, remote_dict, had_local_save))
 	if winner == "remote":
 		state.apply_dict(remote_dict)
 		save_to_path(state, DEFAULT_SAVE_PATH)
@@ -47,6 +51,7 @@ func _on_remote_save_loaded(remote_dict: Dictionary) -> void:
 		EventBus.equipment_changed.emit()
 		EventBus.skills_changed.emit()
 		EventBus.quests_changed.emit()
+		EventBus.state_reloaded.emit()
 		EventBus.toast_message.emit("Cloud save synced!")
 
 
@@ -68,6 +73,7 @@ func save_game(path: String = DEFAULT_SAVE_PATH, reason: String = "auto") -> boo
 	var ok: bool = save_to_path(state, path)
 	if ok:
 		if path == DEFAULT_SAVE_PATH:
+			state.last_save_unix = int(Time.get_unix_time_from_system())
 			had_local_save = true
 			_notify_cloud_dirty(reason)
 		EventBus.save_completed.emit()
@@ -78,7 +84,8 @@ func sync_cloud_now() -> bool:
 	var cloud: Node = get_node_or_null("/root/SupabaseClient")
 	if cloud == null or not bool(cloud.call("is_enabled")):
 		return false
-	save_to_path(state, DEFAULT_SAVE_PATH)
+	if save_to_path(state, DEFAULT_SAVE_PATH):
+		state.last_save_unix = int(Time.get_unix_time_from_system())
 	had_local_save = true
 	cloud.call("sync_now", state.to_dict(), {
 		"max_stage_reached": maxi(1, state.max_stage_reached),

@@ -45,6 +45,10 @@ func _handle_go_back() -> void:
 			return
 	back_requested.emit()
 	if OS.has_feature("android"):
+		# quit() skips NOTIFICATION_WM_CLOSE_REQUEST, so persist progress first.
+		var sm: Node = get_node_or_null("/root/SaveManager")
+		if sm != null:
+			sm.call("save_game", "user://save.json", "close")
 		get_tree().quit()
 
 

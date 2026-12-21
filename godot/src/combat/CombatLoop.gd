@@ -87,9 +87,21 @@ func initialize(target_state: GameState, enable_saves: bool = true) -> void:
 
 	_init_skill_runtime()
 	_initialized = true
+	if not EventBus.state_reloaded.is_connected(_on_state_reloaded):
+		EventBus.state_reloaded.connect(_on_state_reloaded)
 	_apply_zone_biome(state.stage)
 	_enter_farming(false)
 	_emit_full_ui_sync()
+
+
+func _on_state_reloaded() -> void:
+	# The whole GameState was replaced (cloud save won): rebuild weapon, skills,
+	# biome and wave from the new data instead of continuing the stale fight.
+	if state == null:
+		return
+	_promo_target_rank = -1
+	_transition_timer = 0.0
+	initialize(state, auto_save_on_events)
 
 
 func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect, sky: TextureRect = null) -> void:
@@ -273,7 +285,7 @@ func step(delta: float) -> void:
 	if incoming_dmg > 0.0:
 		state.hero_hp = maxf(0.0, state.hero_hp - incoming_dmg)
 		hero.play_hit()
-		dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 38.0), "-%d" % int(round(incoming_dmg)), Color(0.88, 0.32, 0.36), 9)
+		dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 38.0), "-%s" % BigNumber.from_float(roundf(incoming_dmg)).format(1), Color(0.88, 0.32, 0.36), 9)
 		if state.hero_hp <= 0.0:
 			_handle_hero_defeat()
 			return
