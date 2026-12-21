@@ -73,6 +73,18 @@ powershell -ExecutionPolicy Bypass -File scripts/create_release_keystore.ps1
 
 Deploy `build/web/` to Vercel Hobby (with Cloudflare set to **DNS-only / Grey Cloud**).
 
+### Auto-Deploy Web via GitHub Actions
+
+Every push to `main` touching `godot/`, `web/`, `scripts/build_web.ps1`, or [.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml) automatically exports the single-threaded Godot 4.6.2 Web build (with SHA-256 cache-busted filenames) and deploys it to Vercel Production.
+
+Required **GitHub Actions Secrets** (`Settings → Secrets and variables → Actions`):
+- `VERCEL_TOKEN` — Vercel Account Token (`https://vercel.com/account/tokens`)
+- `VERCEL_ORG_ID` — from `build/web/.vercel/project.json` (`orgId`)
+- `VERCEL_PROJECT_ID` — from `build/web/.vercel/project.json` (`projectId`)
+- *(Optional)* `SUPABASE_URL` & `SUPABASE_ANON_KEY` — injected ephemerally into `godot/config.gd` during export so production Web builds run in `CLOUD` mode (never committed).
+
+*(If those secrets are unset, e.g. on forks, the workflow skips cleanly with exit `0`.)*
+
 ### Release `v0.2.0` Artifacts & Tests
 
 - See [CHANGELOG.md](CHANGELOG.md) for the full `v0.2.0` & `v0.1.0` summary.

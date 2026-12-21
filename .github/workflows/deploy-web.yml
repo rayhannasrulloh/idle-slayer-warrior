@@ -1,0 +1,174 @@
+name: Deploy Web (Vercel)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - "web/**"
+      - "scripts/build_web.ps1"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.6.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Vercel secrets
+        id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Vercel secrets (VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID) are unset; skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache Godot binary & Web export templates
+        if: steps.check.outputs.ready == 'true'
+        id: cache-godot-web
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-web-${{ env.GODOT_VERSION }}-stable-v1
+
+      - name: Download Godot binary & Web export templates
+        if: steps.check.outputs.ready == 'true' && steps.cache-godot-web.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+          if [ ! -x /tmp/godot/godot ]; then
+            curl -sSL -o /tmp/godot.zip \
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -q /tmp/godot.zip -d /tmp/godot
+            mv "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /tmp/godot/godot
+            chmod +x /tmp/godot/godot
+            rm -f /tmp/godot.zip
+          fi
+
+          # Download export templates and keep only single-threaded Web templates to keep cache compact.
+          curl -sSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz \
+            "templates/web_nothreads_release.zip" \
+            "templates/web_nothreads_debug.zip" \
+            "templates/version.txt" \
+            -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          rm -f /tmp/templates.tpz
+          ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Inject Supabase config (optional, never committed)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+          if url and key:
+              content = (
+                  "extends RefCounted\n"
+                  f"const SUPABASE_URL: String = {json.dumps(url)}\n"
+                  f"const SUPABASE_ANON_KEY: String = {json.dumps(key)}\n"
+              )
+              pathlib.Path("godot/config.gd").write_text(content, encoding="utf-8")
+              print("Injected godot/config.gd (CLOUD mode enabled)")
+          else:
+              print("SUPABASE secrets unset; exporting Web build in LOCAL_ONLY mode")
+          PY
+
+      - name: Export single-threaded Web build with cache-busted filenames
+        if: steps.check.outputs.ready == 'true'
+        env:
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          /tmp/godot/godot --headless --path godot --import
+          /tmp/godot/godot --headless --path godot --export-release "Web" "../build/web/index.html"
+
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib, shutil
+
+          out_dir = pathlib.Path("build/web")
+          exts = [".js", ".wasm", ".pck", ".audio.worklet.js", ".audio.position.worklet.js"]
+          h = hashlib.sha256()
+          for ext in exts:
+              p = out_dir / f"index{ext}"
+              if p.exists():
+                  h.update(p.read_bytes())
+          digest = h.hexdigest()[:8]
+          prefix = f"index.{digest}"
+
+          for ext in exts:
+              src = out_dir / f"index{ext}"
+              if src.exists():
+                  src.rename(out_dir / f"{prefix}{ext}")
+
+          html_path = out_dir / "index.html"
+          html = html_path.read_text(encoding="utf-8")
+          html = html.replace('<script src="index.js"></script>', f'<script src="{prefix}.js"></script>')
+          html = html.replace('"executable":"index"', f'"executable":"{prefix}"')
+          html = html.replace('"index.pck"', f'"{prefix}.pck"')
+          html = html.replace('"index.wasm"', f'"{prefix}.wasm"')
+          for tok in (
+              f'<script src="{prefix}.js"></script>',
+              f'"executable":"{prefix}"',
+              f'"{prefix}.pck"',
+              f'"{prefix}.wasm"',
+              "GODOT_THREADS_ENABLED = false",
+              '"ensureCrossOriginIsolationHeaders":false',
+          ):
+              assert tok in html, f"Missing expected token in index.html: {tok}"
+          html_path.write_text(html, encoding="utf-8")
+
+          meta = {
+              "prefix": prefix,
+              "hash": digest,
+              "ref": os.environ.get("BUILD_SHA", ""),
+              "built_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          (out_dir / "version.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+          shutil.copy2("web/vercel.json", out_dir / "vercel.json")
+          print(f"Cache-busted Web export ready: {prefix}")
+          PY
+          ls -lh build/web
+
+      - name: Setup Node.js
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Vercel CLI deploy
+        if: steps.check.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          npm install -g vercel@latest
+          cd build/web
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN"
+
+      - name: Clean temporary config.gd
+        if: always()
+        run: rm -f godot/config.gd
