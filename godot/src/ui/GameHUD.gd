@@ -272,7 +272,7 @@ func _build_hero_tab() -> void:
 		var lbl := Label.new()
 		lbl.add_theme_font_size_override("font_size", 8)
 		var sub := Label.new()
-		sub.add_theme_font_size_override("font_size", 7)
+		sub.add_theme_font_size_override("font_size", 8)
 		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 		sub.text = str(gs["unit"])
 		info.add_child(lbl)
@@ -337,11 +337,11 @@ func _rebuild_equip_tab() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 9)
 		title.add_theme_color_override("font_color", Color.from_string(str(w.get("color", "#ffffff")), Color.WHITE))
-		title.text = "%s  Lv.%d  ×%d" % [str(w.get("name", "")), wlv, count]
+		title.text = "%s  Lv.%d  x%d" % [str(w.get("name", "")), wlv, count]
 		var sub := Label.new()
-		sub.add_theme_font_size_override("font_size", 7)
+		sub.add_theme_font_size_override("font_size", 8)
 		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-		sub.text = "Eq +%d%% · Own +%d%% ATK (%s)" % [
+		sub.text = "Eq +%d%% | Own +%d%% ATK (%s)" % [
 			int(round(StatCalc.weapon_equipped_bonus(_state, wid) * 100.0)),
 			int(round(StatCalc.weapon_owned_bonus(_state, wid) * 100.0)),
 			str(w.get("rarity", "")),
@@ -430,10 +430,10 @@ func _rebuild_skill_tab() -> void:
 		title.add_theme_font_size_override("font_size", 8)
 		title.add_theme_color_override("font_color", Color.from_string(str(sk.get("tint", "#fce47e")), Color.WHITE))
 		var lv_tag: String = "Lv.%d" % slv if unlocked else "LOCKED"
-		title.text = "%s · %s · %s" % [str(sk.get("name", "")), str(sk.get("element", "")), lv_tag]
+		title.text = "%s | %s | %s" % [str(sk.get("name", "")), str(sk.get("element", "")), lv_tag]
 		var desc := Label.new()
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 7)
+		desc.add_theme_font_size_override("font_size", 8)
 		desc.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
 		desc.text = str(sk.get("desc", ""))
 		info.add_child(title)
@@ -467,15 +467,15 @@ func _build_summon_tab() -> void:
 	w_title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
 	w_title.text = "WEAPON SUMMON"
 	var w_rates := Label.new()
-	w_rates.add_theme_font_size_override("font_size", 7)
+	w_rates.add_theme_font_size_override("font_size", 8)
 	w_rates.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-	w_rates.text = "Rates: 60% C · 25% U · 10% R · 3.8% E · 1% L · 0.2% M"
+	w_rates.text = "Rates: 60%C | 25%U | 10%R | 3.8%E | 1%L | 0.2%M"
 	var w_btns := HBoxContainer.new()
 	w_btns.add_theme_constant_override("separation", 6)
-	_btn_w1 = _make_btn("SUMMON ×1 (10 ◆)", Vector2(0, 26), 8)
+	_btn_w1 = _make_btn("PULL x1 (10 Dia)", Vector2(0, 26), 8)
 	_btn_w1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_w1.pressed.connect(_on_summon_weapons.bind(1))
-	_btn_w10 = _make_btn("SUMMON ×10 (90 ◆)", Vector2(0, 26), 8)
+	_btn_w10 = _make_btn("PULL x10 (90 Dia)", Vector2(0, 26), 8)
 	_btn_w10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_w10.pressed.connect(_on_summon_weapons.bind(10))
 	w_btns.add_child(_btn_w1)
@@ -495,15 +495,15 @@ func _build_summon_tab() -> void:
 	s_title.add_theme_color_override("font_color", Color(0.44, 0.78, 0.91))
 	s_title.text = "SKILL SUMMON"
 	var s_desc := Label.new()
-	s_desc.add_theme_font_size_override("font_size", 7)
+	s_desc.add_theme_font_size_override("font_size", 8)
 	s_desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 	s_desc.text = "Unlocks all 8 starter skills; duplicates level up skill power!"
 	var s_btns := HBoxContainer.new()
 	s_btns.add_theme_constant_override("separation", 6)
-	_btn_s1 = _make_btn("SUMMON ×1 (15 ◆)", Vector2(0, 26), 8)
+	_btn_s1 = _make_btn("PULL x1 (15 Dia)", Vector2(0, 26), 8)
 	_btn_s1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_s1.pressed.connect(_on_summon_skills.bind(1))
-	_btn_s10 = _make_btn("SUMMON ×10 (135 ◆)", Vector2(0, 26), 8)
+	_btn_s10 = _make_btn("PULL x10 (135 Dia)", Vector2(0, 26), 8)
 	_btn_s10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_s10.pressed.connect(_on_summon_skills.bind(10))
 	s_btns.add_child(_btn_s1)
@@ -550,9 +550,9 @@ func _rebuild_quest_tab() -> void:
 		title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
 		title.text = "%s  (%d/%d)" % [str(q.get("title", "")), mini(cur, target), target]
 		var desc := Label.new()
-		desc.add_theme_font_size_override("font_size", 7)
+		desc.add_theme_font_size_override("font_size", 8)
 		desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-		desc.text = "%s  ·  +%d %s" % [str(q.get("desc", "")), r_amt, r_unit]
+		desc.text = "%s | +%d %s" % [str(q.get("desc", "")), r_amt, r_unit]
 		info.add_child(title)
 		info.add_child(desc)
 		hbox.add_child(info)
@@ -673,7 +673,7 @@ func _on_batch_combine() -> void:
 	var res: Dictionary = EquipSystem.batch_combine(_state)
 	var total: int = int(res["total_combines"])
 	if total > 0:
-		_show_toast("Batch combined %d×!" % total)
+		_show_toast("Batch combined %dx!" % total)
 		if _combat != null:
 			_combat.refresh_equipment()
 		_rebuild_equip_tab()
@@ -717,8 +717,8 @@ func _on_summon_weapons(count: int) -> void:
 	var parts: PackedStringArray = []
 	for wid in (res["results"] as Dictionary).keys():
 		var w: Dictionary = GameData.get_weapon(str(wid))
-		parts.append("%s ×%d" % [str(w.get("rarity", wid)), int(res["results"][wid])])
-	_last_pull_text = "Weapon Pull (×%d): %s" % [count, ", ".join(parts)]
+		parts.append("%s x%d" % [str(w.get("rarity", wid)), int(res["results"][wid])])
+	_last_pull_text = "Weapon Pull (x%d): %s" % [count, ", ".join(parts)]
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
 	_refresh_currencies()
@@ -737,8 +737,8 @@ func _on_summon_skills(count: int) -> void:
 	var parts: PackedStringArray = []
 	for sid in (res["results"] as Dictionary).keys():
 		var sk: Dictionary = GameData.get_skill(str(sid))
-		parts.append("%s ×%d" % [str(sk.get("name", sid)), int(res["results"][sid])])
-	_last_pull_text = "Skill Pull (×%d): %s" % [count, ", ".join(parts)]
+		parts.append("%s x%d" % [str(sk.get("name", sid)), int(res["results"][sid])])
+	_last_pull_text = "Skill Pull (x%d): %s" % [count, ", ".join(parts)]
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
 	_refresh_currencies()
@@ -933,7 +933,8 @@ func _on_exp_changed(level: int, exp_cur: BigNumber, exp_req: BigNumber) -> void
 
 
 func _on_stage_changed(stage: int, zone_name: String) -> void:
-	_lbl_stage.text = "%s · STAGE %d" % [zone_name, stage]
+	_lbl_stage.text = "%s | STAGE %d" % [zone_name, stage]
+	_update_footer()
 
 
 func _on_wave_changed(kills: int, quota: int) -> void:
@@ -1014,7 +1015,7 @@ func _update_footer() -> void:
 		return
 	var buff_bonus: float = _combat.get_active_buff_atk_bonus() if _combat != null else 0.0
 	var dps: String = StatCalc.estimated_dps(_state, buff_bonus).format(1)
-	var saved_tag: String = "  ·  Saved" if _save_flash_timer > 0.0 else ""
-	_lbl_footer.text = "%s  ·  DPS %s  ·  Stage %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
+	var saved_tag: String = " | Saved" if _save_flash_timer > 0.0 else ""
+	_lbl_footer.text = "%s | DPS %s | Stage %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
 	if _combat != null and _combat.mode != CombatLoop.MODE_BOSS:
 		_btn_boss.text = "BOSS"

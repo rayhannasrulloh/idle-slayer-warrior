@@ -6,6 +6,6 @@ All original sprites, UI art, VFX, and source code in **IDLE SLAYER WARRIOR** ar
 
 | Asset / Addon | Author | License | Source |
 |---|---|---|---|
-| *(none added yet)* | — | — | — |
+| **VCR OSD Mono** (`VCR_OSD_MONO_1.001.ttf`) | Riciery Leal (`MrManet`) | 100% Free (personal & commercial) | https://www.dafont.com/vcr-osd-mono.font |
 
 > When adding a font, SFX, BGM, or Godot addon, always record its author, license, and source URL here.

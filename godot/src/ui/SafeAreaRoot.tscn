@@ -226,7 +226,7 @@ theme_override_colors/font_color = Color(0.988235, 0.894118, 0.494118, 1)
 theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 10
-text = "SUNLIT MEADOW · STAGE 1"
+text = "SUNLIT MEADOW | STAGE 1"
 horizontal_alignment = 1
 
 [node name="WaveBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
@@ -305,7 +305,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="MpBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow"]
-custom_minimum_size = Vector2(0, 9)
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 color = Color(0.113725, 0.176471, 0.305882, 1)
 
@@ -321,13 +321,13 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 8
 text = "MP 100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="ExpBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow"]
-custom_minimum_size = Vector2(0, 9)
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 color = Color(0.23, 0.15, 0.12, 1)
 
@@ -343,7 +343,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 8
 text = "Lv.1  EXP 0 / 45"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -551,5 +551,5 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_override_colors/font_color = Color(0.529412, 0.501961, 0.619608, 1)
 theme_override_font_sizes/font_size = 8
-text = "LOCAL_ONLY  ·  DPS 24.2  ·  Stage 1"
+text = "LOCAL_ONLY | DPS 24.2 | Stage 1"
 horizontal_alignment = 1

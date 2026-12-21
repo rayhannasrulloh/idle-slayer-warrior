@@ -37,6 +37,28 @@ powershell -ExecutionPolicy Bypass -File art_source/export_assets.ps1
 
 Pass `-Regenerate` to rebuild the `.aseprite` source files from `art_source/scripts/` before exporting.
 
+### Exporting Web (Single-Threaded) & Android APK
+
+Requires Godot 4.6.2 export templates (`4.6.2.stable`) and, for Android, JDK 17 + Android SDK configured in Godot Editor Settings (`Export -> Android`). Build outputs land in `build/` (gitignored).
+
+```powershell
+$godot = "C:\Games\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64_console.exe"
+
+# Web (single-threaded, no COOP/COEP headers required)
+New-Item -ItemType Directory -Force build/web | Out-Null
+& $godot --headless --path godot --export-release "Web" "../build/web/index.html"
+Copy-Item web/vercel.json build/web/vercel.json -Force
+
+# Android Debug APK (portrait, arm64-v8a)
+New-Item -ItemType Directory -Force build/android | Out-Null
+& $godot --headless --path godot --export-debug "Android" "../build/android/idle-slayer-warrior.apk"
+
+# Install on a USB-connected Android device
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build/android/idle-slayer-warrior.apk
+```
+
+Deploy `build/web/` to Vercel Hobby (with Cloudflare set to **DNS-only / Grey Cloud**).
+
 ## Licenses
 
 - **Code, scripts, shaders, configs:** [MIT License](LICENSE)
