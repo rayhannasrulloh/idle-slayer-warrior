@@ -112,7 +112,7 @@ var _btn_notation_toggle: Button
 # First-session tips (HintSystem)
 const HINT_CHECK_SEC: float = 1.0
 const HINT_START_DELAY_SEC: float = 3.0
-var _hint_panel: PanelContainer
+var _hint_panel: Panel
 var _lbl_hint: Label
 var _hint_id: String = ""
 var _hint_check_timer: float = HINT_START_DELAY_SEC
@@ -1911,34 +1911,37 @@ func _on_toggle_notation() -> void:
 
 
 func _build_hint_panel() -> void:
+	# Fixed-size panel (not a container): an autowrapping Label inside containers
+	# sized itself from a zero width first and left the banner far too tall.
+	# Every tip fits in two lines at this width.
 	var cv: Control = get_node(combat_viewport_path) as Control
-	_hint_panel = PanelContainer.new()
+	_hint_panel = Panel.new()
 	_hint_panel.add_theme_stylebox_override("panel", _style_panel)
 	# Below the toast line (y 74..96), above the fighters, so it hides no combat.
 	_hint_panel.position = Vector2(8, 100)
-	_hint_panel.size = Vector2(344, 0)
-	_hint_panel.custom_minimum_size = Vector2(344, 0)
+	_hint_panel.size = Vector2(344, 62)
 	_hint_panel.visible = false
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	cv.add_child(_hint_panel)
 
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	_hint_panel.add_child(vb)
 	_lbl_hint = Label.new()
+	_lbl_hint.position = Vector2(8, 5)
+	_lbl_hint.size = Vector2(328, 26)
 	_lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_hint.clip_text = true
 	_lbl_hint.add_theme_font_size_override("font_size", 8)
-	vb.add_child(_lbl_hint)
-	var btns := HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 6)
-	btns.alignment = BoxContainer.ALIGNMENT_END
+	_hint_panel.add_child(_lbl_hint)
+
 	var skip_btn := _make_btn("SKIP TIPS", Vector2(76, 20), 7)
+	skip_btn.position = Vector2(192, 36)
+	skip_btn.size = Vector2(76, 20)
 	skip_btn.pressed.connect(_on_hint_skip_all)
+	_hint_panel.add_child(skip_btn)
 	var ok_btn := _make_btn("GOT IT", Vector2(64, 20), 7)
+	ok_btn.position = Vector2(272, 36)
+	ok_btn.size = Vector2(64, 20)
 	ok_btn.pressed.connect(_dismiss_hint)
-	btns.add_child(skip_btn)
-	btns.add_child(ok_btn)
-	vb.add_child(btns)
+	_hint_panel.add_child(ok_btn)
 
 
 func _hint_blocked() -> bool:
@@ -1959,10 +1962,6 @@ func _maybe_show_hint() -> void:
 	_hint_id = id
 	_lbl_hint.text = "TIP: " + str(hint.get("text", ""))
 	_hint_panel.visible = true
-	# Shrink to the wrapped text once layout has run; otherwise the panel keeps
-	# the tallest size it ever had (empty space under the buttons).
-	_hint_panel.size = Vector2(344, 0)
-	_hint_panel.reset_size.call_deferred()
 	_set_hint_target(_hint_target_control(str(hint.get("target", ""))))
 
 
