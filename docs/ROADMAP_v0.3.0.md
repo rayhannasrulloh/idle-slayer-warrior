@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.3.0 "Beyond the Keep"
 
-> **Status:** approved (2026-12-21), decisions in §5. M0, M1 and M2 done; M3 next. Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
+> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2 and M3 (3.1–3.3) done; M4 next. Migration `0008` must be applied and live-tested before release. Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
 > **Theme:** turn Stage 21+ into a real journey up to the Mythril promotion (Stage 170), keep player progress safe across devices, and give players a reason to come back every day.
 
 ## 1. Where v0.2.2 Stands
@@ -44,12 +44,12 @@ Sizes: **S** ≈ ≤1 day, **M** ≈ 2–4 days, **L** ≈ 1–2 weeks of focuse
 | 2.5 | Milestone quests extended to Stage 200, Level 150, every promotion rank | S | ≥ 25 milestone quests; the last one needs Mythril | ✅ 28 quests, new `promotion_rank` metric, last = Mythril |
 
 ### M3 — Systems
-| # | Item | Size | Done when |
-|---|---|---|---|
-| 3.1 | **Elemental affinities:** each enemy gets an element (Ember / Frost / Gale / Storm); counter element ×1.5, same element ×0.75. New `ElementMultiplier` bucket in `BALANCE_DESIGN.md`; zone banner shows the zone element | M | Unit tests for the multiplier; skill tab hints which skills counter the current zone |
-| 3.2 | **Daily missions + login streak:** 5 dailies (kills, skills cast, boss clears, enhance, summon) reset at **00:00 WIB (UTC+7)**; claimed via `rpc_claim_daily` (server date, once per day) so Diamonds stay inside the `0006` growth limits | M | Migration `0008_dailies.sql`; changing the device clock cannot claim twice; works in `LOCAL_ONLY` with the device clock |
-| 3.3 | **Account linking:** "Secure account" in the Cloud popup converts the anonymous user to a permanent one with **email + 6-digit OTP** (Supabase Auth), and "Sign in on another device" restores it with the same OTP | M | Device B signs in with OTP and pulls Device A's save; works on Web and Android without deep links |
-| 3.4 | *(Moved to v0.4.0, §5)* **Ascension (prestige):** unlocks at Stage 100; resets stage and Gold enhancements, keeps weapons/skills/promotion; grants *Soul Embers* from best stage, spent on a permanent bonus tree. Server-side `rpc_ascend` computes Embers; `0006` limits extended to Embers | L | Simulator shows ascending beats pushing at the target point; tests for reset/keep rules |
+| # | Item | Size | Done when | Status |
+|---|---|---|---|---|
+| 3.1 | **Elemental affinities:** each enemy gets an element (Ember / Frost / Gale / Storm); counter element ×1.5, same element ×0.75. New `ElementMultiplier` bucket in `BALANCE_DESIGN.md`; zone banner shows the zone element | M | Unit tests for the multiplier; skill tab hints which skills counter the current zone | ✅ Cycle Ember→Frost→Storm→Gale→Ember; zone tag beside the wave bar; skill tab shows COUNTERS / RESISTED; `WEAK` / `RESIST` damage text. Zone toughness `hp_mult` keeps pacing in the gate |
+| 3.2 | **Daily missions + login streak:** 5 dailies (kills, skills cast, boss clears, enhance, summon) reset at **00:00 WIB (UTC+7)**; claimed via `rpc_claim_daily` (server date, once per day) so Diamonds stay inside the `0006` growth limits | M | Migration `0008_dailies.sql`; changing the device clock cannot claim twice; works in `LOCAL_ONLY` with the device clock | ✅ `DailySystem` + `dailies.json` (5 dailies, 7-day streak); `0008_dailies.sql` with `rpc_claim_daily`, `daily_claims`, `login_streaks`; CI checks rewards match the SQL. Boss daily counts *challenges* so late-game players can always finish it. Live test pending until `0008` is applied |
+| 3.3 | **Account linking:** "Secure account" in the Cloud popup converts the anonymous user to a permanent one with **email + 6-digit OTP** (Supabase Auth), and "Sign in on another device" restores it with the same OTP | M | Device B signs in with OTP and pulls Device A's save; works on Web and Android without deep links | ✅ Client done (`PUT /auth/v1/user` + `verify type=email_change`; `POST /auth/v1/otp` + `verify type=email`). Needs the Supabase email templates to include `{{ .Token }}` and a working SMTP; two-device test pending |
+| 3.4 | *(Moved to v0.4.0, §5)* **Ascension (prestige):** unlocks at Stage 100; resets stage and Gold enhancements, keeps weapons/skills/promotion; grants *Soul Embers* from best stage, spent on a permanent bonus tree. Server-side `rpc_ascend` computes Embers; `0006` limits extended to Embers | L | Simulator shows ascending beats pushing at the target point; tests for reset/keep rules | v0.4.0 |
 
 ### M4 — Polish & Performance
 | # | Item | Size | Done when |

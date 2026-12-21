@@ -24,14 +24,16 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
   - 8 skills over 4 elements and 4 trigger types, with 6 slots and 3 presets.
   - Weapon and skill summons.
 - **Promotion ranks `Wood` → `Mythril`** (up to `300x` ATK/HP). Each trial is fought against the boss of its recommended zone.
-- **28 milestone quests**, ending with Mythril.
+- **Elemental affinities:** Ember → Frost → Storm → Gale → Ember; counter hits ×1.5, same element ×0.75, zone element shown in the HUD and counter hints in the Skill tab.
+- **28 milestone quests**, ending with Mythril, plus **5 daily missions and a 7-day login streak** (reset 00:00 WIB; server-dated in cloud mode).
+- **Account linking:** secure a guest save with email + 6-digit code and sign in on another device.
 - **Offline rewards:** `50%` efficiency, `8h` cap.
 - **Pacing kept honest by a balance simulator:**
   - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
   - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.
 - **Optional cloud and anti-cheat:**
   - `LOCAL_ONLY` by default; Supabase cloud saves with RLS, explicit grants and a leaderboard.
-  - Server-authoritative `rpc_summon`, `rpc_batch_combine` and `rpc_claim_offline_reward` (`SECURITY DEFINER`, row locking, server clock and RNG).
+  - Server-authoritative `rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward` and `rpc_claim_daily` (`SECURITY DEFINER`, row locking, server clock and RNG).
   - Plausibility limits on direct save writes.
 
 Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN.md) (game, art and UX design).
@@ -59,8 +61,9 @@ Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), and [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), and [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), and [0008_dailies.sql](supabase/migrations/0008_dailies.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
+   For account linking (email + 6-digit code): under **Authentication → Emails → Templates**, put `{{ .Token }}` in the *Change Email Address* and *Magic Link* templates, and set up a custom SMTP (Supabase's built-in mailer only sends to your team's addresses and is heavily rate-limited).
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
 4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
 

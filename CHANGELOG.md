@@ -11,12 +11,18 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - **14 new enemies** (original CC0 pixel art): two farm mobs for Obsidian Keep and each new zone (Gloom Imp, Dusk Bat, Frost Jelly, Rime Wolf, Tide Crab, Drowned Raider, Volt Wisp, Spire Lancer, Void Ooze, Abyss Hound) and four zone bosses (Rimeclaw Behemoth, Coral Juggernaut, Storm Herald, Abyssal Sovereign), plus four new parallax backgrounds.
 - **Per-zone music:** every zone has its own chiptune loop; the music crossfades when you enter a new zone.
 - **Project docs:** `SPEC.md` (technical and functional spec), `DESIGN.md` (game, art, audio and UX design) and `AGENTS.md` (hard rules, commands and conventions for contributors and AI coding agents).
+- **Elemental affinities:** every enemy and zone has an element (Ember, Frost, Storm, Gale). A skill hit on the element it counters deals ×1.5 (`WEAK`), on its own element ×0.75 (`RESIST`); basic attacks are neutral. The zone element shows next to the wave bar and the Skill tab marks which skills counter or are resisted in the current zone.
+- **Daily missions and login streak:** five dailies (defeat 200 monsters, cast 40 skills, challenge 3 bosses, buy 10 enhancements, summon 5 times) and a 7-day login streak (10 → 40 Diamonds) in the Quest tab, resetting at 00:00 WIB. In cloud mode they are claimed through the new `rpc_claim_daily` on the server date, so moving the device clock cannot claim twice.
+- **Account linking (cloud mode):** *Secure account* turns the anonymous player into a permanent account with an email and a 6-digit code; *Sign in (other device)* loads that account's cloud save on a new phone or browser. No links or app deep links needed.
+- Migration `0008_dailies.sql`: `daily_claims` and `login_streaks` tables (read-only for players, RLS), `wib_today()` and `rpc_claim_daily`. CI checks that `dailies.json` rewards match the SQL.
 - **18 new milestone quests** (28 in total) for stages up to 200, levels up to 150, kills, boss clears and every promotion rank up to Mythril.
 
 ### Changed
 - **Rebalanced progression** so the game no longer hits a hard wall at Stage 55–60 (the boss killed the hero in every attempt and farming could not fix it). ATK and HP enhancements now compound (`×1.055` and `×1.01` per level on top of `+10` / `+80`), the first ATK level costs 25,000 Gold, base ATK is 500 with mob HP scaled to match (Stage 1 feels the same), mob HP grows `×1.307` and mob ATK `×1.035` per stage. Gold and EXP formulas are unchanged (the server mirrors them).
-- **Promotion stages:** Silver 95→105, Gold 130→140, Mythril 175→170. Measured pacing with the Stage 200 content (16-seed median): Copper 4 min, Iron 2.6 h, Bronze 1 day, Silver 3.3 days, Gold 9.7 days, Mythril 21 days.
+- **Promotion stages:** Silver 95→105, Gold 130→140, Mythril 175→170. Measured pacing with the Stage 200 content, elements and dailies (16-seed median): Copper 4 min, Iron 2.8 h, Bronze 1 day, Silver 3.4 days, Gold 8.6 days, Mythril 22 days.
 - Enhance tab shows the compounding part (`+10, +5.5%/lv`).
+- **Zone toughness:** zones from Stage 21 have extra monster HP (×1.1–×1.6) because each is built to be countered by an element.
+- Save format version 5 (daily progress, claims and login streak); older saves load with empty dailies.
 - **Weapon drops** step up one grade per zone: Epic I in the Sunken Bastion, Legendary from Stormspire Heights and Mythic IV in the Abyssal Throne.
 - **Promotion trials** fight the boss of the rank's recommended zone instead of always the Stone Warden.
 - Sunlit Meadow also spawns Moss Goblins, so every zone has at least two enemy types.

@@ -33,6 +33,9 @@ const FF_LONG_SEC: float = 900.0
 const LONG_STUCK_SEC: float = 1800.0
 const RETRY_AFTER_SEC: float = 600.0
 const INSTALL_HOUR: float = 8.0
+## Unix time of calendar second 0: 2026-01-01 08:00 WIB, so daily missions and
+## the login streak roll over at the simulated 00:00 WIB.
+const SIM_EPOCH_UNIX: int = 1767229200
 const RETRY_POWER_GAIN: float = 1.10
 const DEFAULT_DAYS: int = 35
 const DEFAULT_SEED: int = 20261221
@@ -215,6 +218,8 @@ func _fast_forward(chunk: float) -> void:
 	var e0: BigNumber = st.exp
 	var sh0: BigNumber = st.shards
 	var k0: int = st.total_kills
+	var dk0: int = DailySystem.get_progress(st, "kills")
+	var ds0: int = DailySystem.get_progress(st, "skills")
 	var sample: float = minf(SAMPLE_SEC, chunk)
 	_run_real(sample)
 	if str(loop.get("mode")) != mode_farming or st.level != e_lv0:
@@ -226,6 +231,8 @@ func _fast_forward(chunk: float) -> void:
 	st.add_gold(st.gold.sub_clamped(g0).mul_float(factor).floor_val())
 	st.add_shards(st.shards.sub_clamped(sh0).mul_float(factor).floor_val())
 	st.total_kills += int(float(st.total_kills - k0) * factor)
+	DailySystem.record(st, "kills", int(float(DailySystem.get_progress(st, "kills") - dk0) * factor))
+	DailySystem.record(st, "skills", int(float(DailySystem.get_progress(st, "skills") - ds0) * factor))
 	if st.add_exp(st.exp.sub_clamped(e0).mul_float(factor).floor_val()) > 0:
 		_allocate_growth()
 	_advance_clock(rest)
@@ -317,6 +324,12 @@ func _claim_quests() -> void:
 		var qd: Dictionary = q
 		if QuestSystem.is_claimable(st, qd):
 			QuestSystem.claim_quest(st, str(qd.get("id", "")))
+	# A regular player also collects the login streak and finished dailies.
+	var now: int = SIM_EPOCH_UNIX + int(cal_sec)
+	DailySystem.ensure_day(st, now)
+	DailySystem.claim_login(st, now)
+	for m in GameData.get_daily_missions():
+		DailySystem.claim_mission(st, str((m as Dictionary).get("id", "")))
 
 
 func _spend_diamonds() -> void:

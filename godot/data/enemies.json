@@ -3,6 +3,7 @@
     "slime": {
       "id": "slime",
       "name": "Meadow Slime",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/slime.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -41,6 +42,7 @@
     "goblin": {
       "id": "goblin",
       "name": "Moss Goblin",
+      "element": "Gale",
       "sprite": "res://assets/sprites/enemies/goblin.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -79,6 +81,7 @@
     "stone_warden": {
       "id": "stone_warden",
       "name": "Stone Warden",
+      "element": "Gale",
       "sprite": "res://assets/sprites/enemies/stone_warden.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -118,6 +121,7 @@
     "mire_colossus": {
       "id": "mire_colossus",
       "name": "Mire Colossus",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/mire_colossus.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -157,6 +161,7 @@
     "ember_titan": {
       "id": "ember_titan",
       "name": "Ember Titan",
+      "element": "Ember",
       "sprite": "res://assets/sprites/enemies/ember_titan.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -196,6 +201,7 @@
     "dread_sentinel": {
       "id": "dread_sentinel",
       "name": "Dread Sentinel",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/dread_sentinel.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -235,6 +241,7 @@
     "gloom_imp": {
       "id": "gloom_imp",
       "name": "Gloom Imp",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/gloom_imp.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -273,6 +280,7 @@
     "dusk_bat": {
       "id": "dusk_bat",
       "name": "Dusk Bat",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/dusk_bat.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -311,6 +319,7 @@
     "frost_jelly": {
       "id": "frost_jelly",
       "name": "Frost Jelly",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/frost_jelly.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -349,6 +358,7 @@
     "rime_wolf": {
       "id": "rime_wolf",
       "name": "Rime Wolf",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/rime_wolf.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -387,6 +397,7 @@
     "tide_crab": {
       "id": "tide_crab",
       "name": "Tide Crab",
+      "element": "Gale",
       "sprite": "res://assets/sprites/enemies/tide_crab.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -425,6 +436,7 @@
     "drowned_raider": {
       "id": "drowned_raider",
       "name": "Drowned Raider",
+      "element": "Gale",
       "sprite": "res://assets/sprites/enemies/drowned_raider.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -463,6 +475,7 @@
     "volt_wisp": {
       "id": "volt_wisp",
       "name": "Volt Wisp",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/volt_wisp.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -501,6 +514,7 @@
     "spire_lancer": {
       "id": "spire_lancer",
       "name": "Spire Lancer",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/spire_lancer.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -539,6 +553,7 @@
     "void_ooze": {
       "id": "void_ooze",
       "name": "Void Ooze",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/void_ooze.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -577,6 +592,7 @@
     "abyss_hound": {
       "id": "abyss_hound",
       "name": "Abyss Hound",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/abyss_hound.png",
       "frame_w": 32,
       "frame_h": 32,
@@ -615,6 +631,7 @@
     "rimeclaw_behemoth": {
       "id": "rimeclaw_behemoth",
       "name": "Rimeclaw Behemoth",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/rimeclaw_behemoth.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -654,6 +671,7 @@
     "coral_juggernaut": {
       "id": "coral_juggernaut",
       "name": "Coral Juggernaut",
+      "element": "Gale",
       "sprite": "res://assets/sprites/enemies/coral_juggernaut.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -693,6 +711,7 @@
     "storm_herald": {
       "id": "storm_herald",
       "name": "Storm Herald",
+      "element": "Storm",
       "sprite": "res://assets/sprites/enemies/storm_herald.png",
       "frame_w": 80,
       "frame_h": 80,
@@ -732,6 +751,7 @@
     "abyssal_sovereign": {
       "id": "abyssal_sovereign",
       "name": "Abyssal Sovereign",
+      "element": "Frost",
       "sprite": "res://assets/sprites/enemies/abyssal_sovereign.png",
       "frame_w": 80,
       "frame_h": 80,

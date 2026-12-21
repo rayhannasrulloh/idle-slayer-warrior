@@ -1,0 +1,11 @@
+{
+  "reset_utc_offset_hours": 7,
+  "missions": [
+    { "id": "d_kills", "title": "Daily Hunt", "desc": "Defeat 200 monsters.", "metric": "kills", "target": 200, "reward_dia": 15 },
+    { "id": "d_skills", "title": "Spellwork", "desc": "Cast 40 skills.", "metric": "skills", "target": 40, "reward_dia": 10 },
+    { "id": "d_boss_fights", "title": "Boss Challenger", "desc": "Challenge 3 stage bosses.", "metric": "boss_fights", "target": 3, "reward_dia": 15 },
+    { "id": "d_enhance", "title": "Tempering", "desc": "Buy 10 enhancements.", "metric": "enhance", "target": 10, "reward_dia": 10 },
+    { "id": "d_summon", "title": "Call of Steel", "desc": "Summon 5 times.", "metric": "summons", "target": 5, "reward_dia": 10 }
+  ],
+  "streak_rewards": [10, 10, 15, 15, 20, 20, 40]
+}

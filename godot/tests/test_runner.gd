@@ -42,6 +42,7 @@ func _run_all() -> void:
 	_test_v030_zones()
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
+	await _test_v030_m3_systems()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -478,6 +479,181 @@ func _test_v030_zones() -> void:
 		var qid: String = str(q.get("id", ""))
 		_assert(not qids.has(qid), "quest id unique: %s" % qid)
 		qids[qid] = true
+
+
+func _test_v030_m3_systems() -> void:
+	print("[5b] Testing v0.3.0 elements, dailies, login streak & account linking...")
+	# --- Elements ---------------------------------------------------------
+	_assert_eq(StatCalc.element_mult("Ember", "Frost"), 1.5, "Ember counters Frost x1.5")
+	_assert_eq(StatCalc.element_mult("Frost", "Storm"), 1.5, "Frost counters Storm x1.5")
+	_assert_eq(StatCalc.element_mult("Storm", "Gale"), 1.5, "Storm counters Gale x1.5")
+	_assert_eq(StatCalc.element_mult("Gale", "Ember"), 1.5, "Gale counters Ember x1.5")
+	_assert_eq(StatCalc.element_mult("Frost", "Frost"), 0.75, "same element x0.75")
+	_assert_eq(StatCalc.element_mult("Ember", "Storm"), 1.0, "unrelated elements x1.0")
+	_assert_eq(StatCalc.element_mult("", "Frost"), 1.0, "neutral attack x1.0")
+	_assert_eq(StatCalc.element_mult("Ember", ""), 1.0, "neutral target x1.0")
+	var countered: Dictionary = {}
+	for el in StatCalc.ELEMENTS:
+		var c: String = StatCalc.counter_element_for(el)
+		_assert(StatCalc.ELEMENTS.has(c) and c != el, "%s has a counter element" % el)
+		countered[c] = true
+	_assert_eq(countered.size(), 4, "each element counters exactly one other")
+	for eid in ["slime", "goblin", "stone_warden", "abyssal_sovereign", "volt_wisp", "tide_crab"]:
+		_assert(StatCalc.ELEMENTS.has(GameData.get_enemy_element(eid)), "enemy has an element: %s" % eid)
+	var prev_name: String = ""
+	for stage in range(1, 201):
+		var z: Dictionary = GameData.get_zone_for_stage(stage)
+		if str(z.get("name", "")) == prev_name:
+			continue
+		prev_name = str(z.get("name", ""))
+		var zel: String = GameData.get_zone_element(stage)
+		_assert(StatCalc.ELEMENTS.has(zel), "%s has an element" % prev_name)
+		_assert_eq(GameData.get_enemy_element(str(z.get("boss", ""))), zel, "%s boss shares the zone element" % prev_name)
+		for eid in z.get("enemies", []):
+			_assert(StatCalc.ELEMENTS.has(GameData.get_enemy_element(str(eid))), "%s mob has an element: %s" % [prev_name, str(eid)])
+		if stage >= 21:
+			var has_counter: bool = false
+			for sk in GameData.get_skills():
+				if float(sk.get("coeff", 0.0)) > 0.0 and StatCalc.element_mult(str(sk.get("element", "")), zel) > 1.0:
+					has_counter = true
+			_assert(has_counter, "%s (stage %d+) has a damaging counter skill" % [prev_name, stage])
+
+	# Zone toughness multiplies mob, boss and trial HP of that zone only.
+	var zt: float = GameData.get_zone_hp_mult(41)
+	_assert(zt > 1.0, "Frostfang has extra toughness")
+	_assert_eq(GameData.get_zone_hp_mult(1), 1.0, "Sunlit Meadow has no toughness bonus")
+	var raw41: float = StatCalc.MOB_HP_BASE * pow(StatCalc.MOB_HP_GROWTH, 40.0)
+	_assert(absf(StatCalc.mob_hp(41).to_float() / raw41 - zt) < 0.001, "mob HP includes zone toughness")
+	_assert(absf(StatCalc.boss_hp(41).to_float() / StatCalc.mob_hp(41).to_float() - 20.0) < 0.001, "boss HP inherits zone toughness")
+	# Skill hits apply the element bucket in combat (Frost Lance vs a Frost mob = x0.75).
+	var el_state := GameState.create_default()
+	el_state.reset()
+	el_state.stage = 41
+	el_state.max_stage_reached = 41
+	var el_loop: Node = _combat_loop_script.new()
+	root.add_child(el_loop)
+	await process_frame
+	el_loop.call("initialize", el_state, false)
+	var pool: Object = el_loop.get("enemy_pool")
+	pool.call("release_all")
+	var mob: Object = pool.call("spawn", "frost_jelly", BigNumber.from_parts(1.0, 30), 1.0, BigNumber.zero(), BigNumber.zero(), Vector2(200, 240))
+	_assert_eq(str((mob.get("def") as Dictionary).get("element", "")), "Frost", "spawned mob carries its element")
+	el_loop.free()
+
+	# --- Dailies ------------------------------------------------------------
+	var t0: int = 1767200400  # 2026-01-01 00:00 WIB
+	_assert_eq(DailySystem.day_key(t0), "2026-01-01", "WIB midnight starts the new day")
+	_assert_eq(DailySystem.day_key(t0 - 1), "2025-12-31", "23:59:59 WIB is still the previous day")
+	_assert_eq(DailySystem.day_key(t0 + 16 * 3600 + 59 * 60), "2026-01-01", "16:59 UTC+0 is still the same WIB day")
+	var ds := GameState.create_default()
+	ds.reset()
+	_assert(DailySystem.ensure_day(ds, t0), "first ensure_day starts a cycle")
+	_assert(not DailySystem.ensure_day(ds, t0 + 3600), "same day does not reset")
+	_assert_eq(GameData.get_daily_missions().size(), 5, "5 daily missions")
+	var m_kills: Dictionary = GameData.get_daily_mission("d_kills")
+	_assert(not DailySystem.is_claimable(ds, m_kills), "unfinished mission not claimable")
+	DailySystem.record(ds, "kills", int(m_kills.get("target", 200)))
+	_assert(DailySystem.is_claimable(ds, m_kills), "finished mission claimable")
+	var dia0: float = ds.diamonds.to_float()
+	var cr: Dictionary = DailySystem.claim_mission(ds, "d_kills")
+	_assert(bool(cr.get("ok", false)), "daily claim succeeds")
+	_assert(absf(ds.diamonds.to_float() - (dia0 + float(m_kills.get("reward_dia", 0)))) < 1e-6, "daily reward paid")
+	_assert(not bool(DailySystem.claim_mission(ds, "d_kills").get("ok", true)), "daily cannot be claimed twice")
+	_assert(DailySystem.ensure_day(ds, t0 + 86400), "next WIB day resets dailies")
+	_assert_eq(DailySystem.get_progress(ds, "kills"), 0, "progress reset on rollover")
+	_assert(not DailySystem.is_claimed(ds, "d_kills"), "claims reset on rollover")
+	# Event hooks feed the counters
+	ds.gold = BigNumber.from_float(1.0e6)
+	ds.try_buy_enhance("hp")
+	_assert_eq(DailySystem.get_progress(ds, "enhance"), 1, "enhance purchase counts for the daily")
+	ds.diamonds = BigNumber.from_float(1000.0)
+	SummonSystem.summon_weapons(ds, 10, null)
+	_assert_eq(DailySystem.get_progress(ds, "summons"), 10, "10x summon counts 10 pulls")
+
+	# Login streak
+	var ls := GameState.create_default()
+	ls.reset()
+	var rewards: Array = GameData.get_streak_rewards()
+	_assert_eq(rewards.size(), 7, "7-day streak reward cycle")
+	var l1: Dictionary = DailySystem.claim_login(ls, t0 + 3600)
+	_assert(bool(l1.get("ok", false)) and int(l1.get("streak", 0)) == 1, "first login claim is day 1")
+	_assert(not bool(DailySystem.claim_login(ls, t0 + 7200).get("ok", true)), "login claim once per day")
+	var l2: Dictionary = DailySystem.claim_login(ls, t0 + 86400 + 60)
+	_assert_eq(int(l2.get("streak", 0)), 2, "next day continues the streak")
+	var l3: Dictionary = DailySystem.claim_login(ls, t0 + 3 * 86400 + 60)
+	_assert_eq(int(l3.get("streak", 0)), 1, "missed day restarts the streak")
+	_assert_eq(DailySystem.streak_reward(8), int(rewards[0]), "day 8 wraps to the day-1 reward")
+	_assert_eq(DailySystem.streak_reward(7), int(rewards[6]), "day 7 pays the top reward")
+
+	# Save v5 round-trip and v4 defaults
+	var sv := GameState.create_default()
+	sv.reset()
+	DailySystem.ensure_day(sv, t0)
+	DailySystem.record(sv, "skills", 7)
+	DailySystem.mark_claimed(sv, "d_enhance")
+	sv.login_streak = 4
+	sv.login_last_day = "2026-01-01"
+	var sv2 := GameState.create_default()
+	sv2.apply_dict(sv.to_dict())
+	_assert_eq(int(sv.to_dict().get("version", 0)), 5, "save version is 5")
+	_assert_eq(sv2.daily_day, "2026-01-01", "daily_day persists")
+	_assert_eq(DailySystem.get_progress(sv2, "skills"), 7, "daily progress persists")
+	_assert(DailySystem.is_claimed(sv2, "d_enhance"), "daily claims persist")
+	_assert_eq(sv2.login_streak, 4, "login streak persists")
+	var sv4 := GameState.create_default()
+	sv4.apply_dict({ "version": 4, "stage": 3 })
+	_assert_eq(sv4.login_streak, 0, "v4 save defaults login streak")
+	_assert(sv4.daily_claimed.is_empty(), "v4 save defaults daily claims")
+
+	# --- Cloud: daily RPC deltas & account validation -----------------------
+	var client: Node = _supabase_script.new()
+	root.add_child(client)
+	await process_frame
+	client.call("configure", "", "", "user://test_sb_m3.json")
+	var errs: Array[String] = []
+	client.call("rpc_claim_daily", "d_kills", func(r: Dictionary) -> void: errs.append(str(r.get("error", ""))))
+	client.call("request_signin_code", "a@b.co", func(r: Dictionary) -> void: errs.append(str(r.get("error", ""))))
+	_assert(errs.size() == 2 and errs[0] == "LOCAL_ONLY" and errs[1] == "LOCAL_ONLY", "daily RPC & account calls answer LOCAL_ONLY offline")
+	var live := GameState.create_default()
+	live.reset()
+	live.diamonds = BigNumber.from_float(100.0)
+	client.call("apply_rpc_result", "rpc_claim_daily", { "ok": true, "id": "d_skills", "reward_dia": 10 }, live)
+	_assert(live.diamonds.eq(BigNumber.from_float(110.0)), "server daily reward added")
+	_assert(DailySystem.is_claimed(live, "d_skills"), "server daily claim marked locally")
+	client.call("apply_rpc_result", "rpc_claim_daily", { "ok": true, "id": "login", "reward_dia": 15, "streak": 3 }, live)
+	_assert_eq(live.login_streak, 3, "server login streak applied")
+	_assert(live.diamonds.eq(BigNumber.from_float(125.0)), "server login reward added")
+	_assert(not bool(DailySystem.login_status(live, DailySystem.now_unix()).get("claimable", true)), "login not claimable again today")
+
+	_assert(_supabase_script.call("is_valid_email", "slayer@example.com"), "valid email accepted")
+	_assert(not _supabase_script.call("is_valid_email", "not-an-email"), "invalid email rejected")
+	_assert(not _supabase_script.call("is_valid_email", "a b@c.d"), "email with space rejected")
+	_assert(_supabase_script.call("is_valid_otp", "123456"), "6-digit code accepted")
+	_assert(not _supabase_script.call("is_valid_otp", "12ab56"), "non-numeric code rejected")
+	_assert(not _supabase_script.call("is_valid_otp", "123"), "short code rejected")
+	_assert_eq(str(_supabase_script.call("auth_error_text", "{\"msg\":\"Token has expired or is invalid\"}", 403)), "Token has expired or is invalid", "auth error message parsed")
+	_assert_eq(str(_supabase_script.call("auth_error_text", "", 0)), "OFFLINE", "auth network error reported")
+
+	# A verified sign-in switches the session to the permanent account.
+	client.set("base_url", "https://example.invalid")
+	client.set("anon_key", "k")
+	var verified: Array[Dictionary] = []
+	client.set("_current_req", { "op": "auth_call", "auth_kind": "signin_verify", "callback": func(r: Dictionary) -> void: verified.append(r) })
+	var body := JSON.stringify({ "access_token": "at", "refresh_token": "rt", "expires_in": 3600, "user": { "id": "user-a", "email": "a@b.co", "is_anonymous": false } })
+	client.call("_on_request_completed", HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), body.to_utf8_buffer())
+	_assert(verified.size() == 1 and bool(verified[0].get("ok", false)), "verify success reported")
+	_assert_eq(str(client.get("user_id")), "user-a", "session switched to the account user")
+	_assert(not bool(client.get("is_anonymous")), "account is permanent after verify")
+	_assert_eq(str(client.get("account_email")), "a@b.co", "account email stored")
+	client.set("_current_req", { "op": "auth_call", "auth_kind": "signin_verify", "callback": func(r: Dictionary) -> void: verified.append(r) })
+	client.call("_on_request_completed", HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), "{\"msg\":\"Token has expired or is invalid\"}".to_utf8_buffer())
+	_assert(verified.size() == 2 and not bool(verified[1].get("ok", true)), "rejected code reported as failure")
+	_assert_eq(str(client.get("user_id")), "user-a", "rejected code keeps the session")
+	client.queue_free()
+	await process_frame
+	for f in ["user://test_sb_m3.json"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 
 
 func _test_save_manager() -> void:

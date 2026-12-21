@@ -33,6 +33,16 @@ jobs:
               assert isinstance(parsed, dict) and parsed, f"Invalid JSON root in {p}"
           print(f"JSON OK: {len(data_files)} files")
 
+          # 1b. Daily rewards are paid by rpc_claim_daily: data and SQL must match
+          dailies = json.loads(pathlib.Path("godot/data/dailies.json").read_text(encoding="utf-8"))
+          sql_all = "\n".join(p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("supabase/migrations").glob("*.sql")))
+          sql_flat = re.sub(r"\s+", "", sql_all)
+          for m in dailies["missions"]:
+              assert f"when'{m['id']}'then{m['reward_dia']}" in sql_flat, f"daily {m['id']} reward differs from SQL"
+          streak = ",".join(str(x) for x in dailies["streak_rewards"])
+          assert f"v_streak_rewardsinteger[]:=array[{streak}]" in sql_flat, "streak rewards differ from SQL"
+          print(f"DAILIES OK: {len(dailies['missions'])} missions + {len(dailies['streak_rewards'])}-day streak match SQL")
+
           # 2. SQL migrations (RLS, no service_role, RPC hardening)
           sql_files = sorted(pathlib.Path("supabase/migrations").glob("*.sql"))
           assert sql_files, "No SQL migrations found"

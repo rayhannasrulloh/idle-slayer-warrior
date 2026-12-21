@@ -28,6 +28,14 @@ const MOB_HP_BASE: float = 1400.0
 const MOB_HP_GROWTH: float = 1.307
 const MOB_ATK_GROWTH: float = 1.035
 
+## Elemental affinities (v0.3.0). Only skill hits carry an element; basic
+## attacks are neutral. Each element counters exactly one other element:
+## Ember melts Frost, Frost grounds Storm, Storm scatters Gale, Gale smothers Ember.
+const ELEMENTS: PackedStringArray = ["Ember", "Frost", "Storm", "Gale"]
+const ELEMENT_BEATS := { "Ember": "Frost", "Frost": "Storm", "Storm": "Gale", "Gale": "Ember" }
+const ELEMENT_COUNTER_MULT: float = 1.5
+const ELEMENT_SAME_MULT: float = 0.75
+
 
 static func base_atk(state: GameState) -> BigNumber:
 	var lv: int = state.get_enhance_level("atk")
@@ -164,6 +172,26 @@ static func skill_coeff_effective(state: GameState, skill_id: String) -> float:
 	return base_coeff * (1.0 + float(slv - 1) * 0.15)
 
 
+## ElementMultiplier bucket: x1.5 when the attack counters the target's element,
+## x0.75 against the same element, x1.0 otherwise (or when either side is neutral).
+static func element_mult(attack_element: String, target_element: String) -> float:
+	if attack_element.is_empty() or target_element.is_empty():
+		return 1.0
+	if str(ELEMENT_BEATS.get(attack_element, "")) == target_element:
+		return ELEMENT_COUNTER_MULT
+	if attack_element == target_element:
+		return ELEMENT_SAME_MULT
+	return 1.0
+
+
+## The attack element that counters `target_element` ("" if unknown).
+static func counter_element_for(target_element: String) -> String:
+	for el in ELEMENT_BEATS.keys():
+		if str(ELEMENT_BEATS[el]) == target_element:
+			return str(el)
+	return ""
+
+
 static func weapon_equipped_bonus(state: GameState, wid: String) -> float:
 	var w: Dictionary = GameData.get_weapon(wid)
 	var base_val: float = float(w.get("equipped_atk_bonus", 0.0))
@@ -282,9 +310,12 @@ static func stage_wave_quota(stage: int) -> int:
 	return clampi(5 + int(floor(float(s - 1) / 15.0)), 5, 14)
 
 
+## Includes the zone's toughness (`hp_mult` in stages.json), so stage bosses and
+## promotion trials (both derived from mob_hp) inherit it too.
 static func mob_hp(stage: int, hp_mult: float = 1.0) -> BigNumber:
 	var s: int = maxi(1, stage)
-	return BigNumber.from_float(MOB_HP_BASE).mul(BigNumber.pow_base(MOB_HP_GROWTH, float(s - 1))).mul_float(hp_mult).floor_val()
+	var zone_mult: float = GameData.get_zone_hp_mult(s)
+	return BigNumber.from_float(MOB_HP_BASE).mul(BigNumber.pow_base(MOB_HP_GROWTH, float(s - 1))).mul_float(hp_mult * zone_mult).floor_val()
 
 
 static func mob_atk(stage: int, atk_mult: float = 1.0) -> float:

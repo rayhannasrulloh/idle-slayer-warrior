@@ -11,7 +11,12 @@ static var _promotions: Array = []
 static var _boss_time_limit: float = 30.0
 static var _loop_after_stage: int = 200
 static var _loop_length: int = 50
+static var _daily_missions: Array = []
+static var _streak_rewards: Array = []
+static var _daily_utc_offset_hours: int = 7
 static var _loaded: bool = false
+
+const ELEMENT_COLORS := { "Ember": "#f27c3d", "Frost": "#70c7e8", "Storm": "#fce47e", "Gale": "#8ec763" }
 
 
 static func ensure_loaded() -> void:
@@ -33,6 +38,11 @@ static func ensure_loaded() -> void:
 	var p_data: Variant = _load_json("res://data/promotions.json")
 	if p_data is Dictionary:
 		_promotions = p_data.get("promotions", [])
+	var d_data: Variant = _load_json("res://data/dailies.json")
+	if d_data is Dictionary:
+		_daily_missions = d_data.get("missions", [])
+		_streak_rewards = d_data.get("streak_rewards", [])
+		_daily_utc_offset_hours = int(d_data.get("reset_utc_offset_hours", 7))
 	var st_data: Variant = _load_json("res://data/stages.json")
 	if st_data is Dictionary:
 		_zones = st_data.get("zones", [])
@@ -83,6 +93,29 @@ static func get_skill(id: String) -> Dictionary:
 		if s.get("id", "") == id:
 			return s
 	return {}
+
+
+static func get_daily_missions() -> Array:
+	ensure_loaded()
+	return _daily_missions
+
+
+static func get_daily_mission(id: String) -> Dictionary:
+	ensure_loaded()
+	for m in _daily_missions:
+		if str(m.get("id", "")) == id:
+			return m
+	return {}
+
+
+static func get_streak_rewards() -> Array:
+	ensure_loaded()
+	return _streak_rewards
+
+
+static func get_daily_utc_offset_hours() -> int:
+	ensure_loaded()
+	return _daily_utc_offset_hours
 
 
 static func get_quests() -> Array:
@@ -148,6 +181,24 @@ static func get_zone_name(stage: int) -> String:
 	var zone_name: String = str(zone.get("name", "SUNLIT MEADOW"))
 	var loop_n: int = get_zone_loop(stage)
 	return zone_name if loop_n <= 0 else "%s +%d" % [zone_name, loop_n]
+
+
+## Zone element shown on the banner; the zone boss shares it.
+static func get_zone_element(stage: int) -> String:
+	return str(get_zone_for_stage(stage).get("element", ""))
+
+
+## Zone toughness: extra HP for zones built around an element counter (v0.3.0).
+static func get_zone_hp_mult(stage: int) -> float:
+	return maxf(0.1, float(get_zone_for_stage(stage).get("hp_mult", 1.0)))
+
+
+static func get_enemy_element(enemy_id: String) -> String:
+	return str(get_enemy(enemy_id).get("element", ""))
+
+
+static func get_element_color(element: String) -> Color:
+	return Color.from_string(str(ELEMENT_COLORS.get(element, "#b5b1c9")), Color.WHITE)
 
 
 static func get_zone_loop(stage: int) -> int:

@@ -68,7 +68,11 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 - Up to 6 slots unlock early (Stage 2, 4 and 7). There are 3 presets, for example a boss burst build versus a fast farm build.
 - MP (100, regenerating 6/s) is the tension that makes passive picks matter.
 - Duplicates from summons level a skill up to Lv.50; past the cap, duplicates turn into shards.
-- *Planned (M3):* elemental affinities, where the counter element deals ×1.5 and the same element ×0.75.
+- **Elemental affinities:** every enemy and zone has an element. Skills hit with their element; basic attacks are neutral.
+  - The cycle is **Ember → Frost → Storm → Gale → Ember**: Ember melts Frost, Frost grounds Storm, Storm scatters Gale, Gale smothers Ember.
+  - Countering an enemy deals ×1.5 (`WEAK`); hitting your own element deals ×0.75 (`RESIST`).
+  - The zone element sits next to the wave bar, and the Skill tab marks *COUNTERS* and *RESISTED* for the current zone, so swapping a preset before a new zone is a real choice.
+  - Zones from Stage 21 are **tougher** (extra HP) because they are built to be countered: a player who adapts keeps the target pace, one who ignores elements goes slower.
 
 ### 3.5 World and stages
 
@@ -76,16 +80,16 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 - Losing is gentle: there is no penalty, farming continues and you can retry right away.
 - Eight zones lead to Stage 200. After that the last zone loops as `ABYSSAL THRONE +1`, `+2`, … every 50 stages, keeping its look while the numbers keep climbing.
 
-| # | Zone | Stages | Mood | Farm mobs | Boss | Music |
-|---|---|---|---|---|---|---|
-| 1 | **Sunlit Meadow** | 1–5 | Gentle dawn fields | Meadow Slime, Moss Goblin | Stone Warden | D minor, 120 BPM |
-| 2 | **Mossy Hollow** | 6–10 | Damp forest | Meadow Slime, Moss Goblin | Mire Colossus | E minor, 108 BPM, forest lilt |
-| 3 | **Ashen Ridge** | 11–20 | Volcanic ridge | Moss Goblin, Meadow Slime | Ember Titan | A minor, 128 BPM, march |
-| 4 | **Obsidian Keep** | 21–40 | Dark castle | Gloom Imp, Dusk Bat | Dread Sentinel | C minor, 96 BPM, dread |
-| 5 | **Frostfang Pass** | 41–70 | Aurora, ice peaks | Frost Jelly, Rime Wolf | Rimeclaw Behemoth | F♯ minor, 112 BPM, icy shimmer |
-| 6 | **Sunken Bastion** | 71–110 | Drowned ruins, light shafts | Tide Crab, Drowned Raider | Coral Juggernaut | G minor, 90 BPM, underwater sway |
-| 7 | **Stormspire Heights** | 111–150 | Lightning spires, bridges | Volt Wisp, Spire Lancer | Storm Herald | B minor, 140 BPM, storm drive |
-| 8 | **Abyssal Throne** | 151–200 (+loop) | Black sun, crimson void | Void Ooze, Abyss Hound | Abyssal Sovereign | E♭ minor, 100 BPM, heavy |
+| # | Zone | Stages | Element | Mood | Farm mobs | Boss | Music |
+|---|---|---|---|---|---|---|---|
+| 1 | **Sunlit Meadow** | 1–5 | Gale | Gentle dawn fields | Meadow Slime, Moss Goblin | Stone Warden | D minor, 120 BPM |
+| 2 | **Mossy Hollow** | 6–10 | Frost | Damp forest | Meadow Slime, Moss Goblin | Mire Colossus | E minor, 108 BPM, forest lilt |
+| 3 | **Ashen Ridge** | 11–20 | Ember | Volcanic ridge | Moss Goblin, Meadow Slime | Ember Titan | A minor, 128 BPM, march |
+| 4 | **Obsidian Keep** | 21–40 | Storm | Dark castle | Gloom Imp, Dusk Bat | Dread Sentinel | C minor, 96 BPM, dread |
+| 5 | **Frostfang Pass** | 41–70 | Frost | Aurora, ice peaks | Frost Jelly, Rime Wolf | Rimeclaw Behemoth | F♯ minor, 112 BPM, icy shimmer |
+| 6 | **Sunken Bastion** | 71–110 | Gale | Drowned ruins, light shafts | Tide Crab, Drowned Raider | Coral Juggernaut | G minor, 90 BPM, underwater sway |
+| 7 | **Stormspire Heights** | 111–150 | Storm | Lightning spires, bridges | Volt Wisp, Spire Lancer | Storm Herald | B minor, 140 BPM, storm drive |
+| 8 | **Abyssal Throne** | 151–200 (+loop) | Frost (void chill) | Black sun, crimson void | Void Ooze, Abyss Hound | Abyssal Sovereign | E♭ minor, 100 BPM, heavy |
 
 **Enemy roles inside a zone.** Each zone pairs a sturdier, slower mob (more HP, more gold) with a faster, hard-hitting one (more ATK). Each pair averages about ×1.35 HP and ×1.2 ATK of the base curve, so zones vary in feel without breaking pacing.
 
@@ -95,7 +99,8 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 
 - **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 8 hours. It is shown in a welcome-back popup with a single CLAIM button.
 - **Milestone quests (28):** they point the player at every system early (first summon, first combine, first enhance), then mark the long arc: stages 20–200, levels 25–150, kill and boss counts, and every promotion rank. The final quest requires Mythril. Rewards are deliberately modest so they celebrate progress without skipping it.
-- *Planned (M3):* daily missions and a login streak, with the reset at 00:00 WIB (UTC+7).
+- **Daily missions (5) and a login streak**, reset at 00:00 WIB (UTC+7). The dailies ask for things a normal session already does (kills, skills, boss challenges, enhancements, summons), so they reward showing up rather than grinding. The boss daily counts *challenges*, not wins, so it never blocks a stuck player. The streak pays 10 → 40 Diamonds over a 7-day cycle and forgives nothing: a missed day restarts at day 1. In total about 80 Diamonds a day.
+- **Account linking:** a guest can secure their save with an email and a 6-digit code, then sign in on another device with the same email. No passwords, no links to tap.
 
 ### 3.7 Pacing targets
 
@@ -167,7 +172,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 ┌──────────────────────────────┐
 │ [G 1.2M] [◆ 340] [✦ 52] AUTO BOSS │  ← TopHUD: currency chips + AUTO / BOSS buttons
 │   FROSTFANG PASS | STAGE 52   │  ← StageBanner (gold text, dark outline)
-│ ▓▓▓▓▓▓▓░░░ wave 7/8           │  ← WaveBar (or boss HP + timer during fights)
+│ ▓▓▓▓▓▓▓░░░ wave 7/8    FROST  │  ← WaveBar (or boss HP + timer) + zone element tag
 │                              │
 │   hero ⟶   ← enemies          │  ← CombatViewport, parallax background
 │                              │
@@ -187,7 +192,9 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - **SUMMON:** weapon and skill pulls (1× and 10×).
   - **QUEST:** milestone list with CLAIM buttons.
 - **Footer:** the build and cloud status line, plus a RANK button that opens the *Cloud, Rank & Audio* popup (leaderboard, display name, manual sync, SFX/BGM toggles).
-- **Badges:** `HERO*` when growth points are unspent, `EQUIP*` when a combine is possible, `QUEST*` when a reward is claimable.
+- **Badges:** `HERO*` when growth points are unspent, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.
+- **QUEST tab:** a DAILY section (login streak + 5 dailies) above the MILESTONES list.
+- **Cloud popup:** an ACCOUNT section (email, *Secure account*, *Sign in (other device)*, code + *Verify*). Signing in warns that it replaces this device's progress.
 - **Feedback:**
   - A toast line for important events (boss, drop, level up, promotion, errors such as "Clear the wave first!").
   - Floating numbers for combat.
@@ -224,7 +231,5 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 ## 8. Roadmap pointer
 
 v0.3.0 milestones are in [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md). Status:
-- **Done:** M0 (release operations), M1 (balance simulator and rework), M2 (content to Stage 200).
-- **Next:**
-  - M3: elemental affinities, daily missions and login streak.
-  - M4: polish and size.
+- **Done:** M0 (release operations), M1 (balance simulator and rework), M2 (content to Stage 200), M3 (elements, dailies and login streak, account linking).
+- **Next:** M4 (onboarding hints, settings, equip tab polish, web size). Ascension (prestige) is planned for v0.4.0.

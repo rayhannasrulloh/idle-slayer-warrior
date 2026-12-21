@@ -16,6 +16,10 @@ var refresh_token: String = ""
 var user_id: String = ""
 var expires_at: int = 0
 var display_name: String = "Slayer"
+## Account linking (v0.3.0): an anonymous user becomes permanent once an email is
+## verified with a 6-digit OTP; the same OTP flow signs in on another device.
+var account_email: String = ""
+var is_anonymous: bool = true
 var status_text: String = "LOCAL_ONLY"
 var last_sync_unix: int = 0
 var leaderboard: Array = []
@@ -49,6 +53,8 @@ func configure(url: String, key: String, sess_path: String = DEFAULT_SESSION_PAT
 	refresh_token = ""
 	user_id = ""
 	expires_at = 0
+	account_email = ""
+	is_anonymous = true
 	_dirty = false
 	_pending_immediate = false
 	_sync_accum = 0.0
@@ -190,6 +196,119 @@ func rpc_claim_offline_reward(callback: Callable = Callable()) -> void:
 	})
 
 
+## Claims a daily mission (`d_*`) or the login streak (`login`) on the server date.
+func rpc_claim_daily(id: String, callback: Callable = Callable()) -> void:
+	if not is_enabled():
+		if callback.is_valid():
+			callback.call({ "ok": false, "error": "LOCAL_ONLY" })
+		return
+	_ensure_auth_then({
+		"op": "rpc_call",
+		"rpc_name": "rpc_claim_daily",
+		"payload": { "p_id": id },
+		"flush_first": true,
+		"callback": callback,
+	})
+
+
+static func is_valid_email(email: String) -> bool:
+	var re := RegEx.new()
+	re.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+	return email.length() <= 254 and re.search(email.strip_edges()) != null
+
+
+static func is_valid_otp(code: String) -> bool:
+	var c: String = code.strip_edges()
+	return c.length() >= 6 and c.length() <= 10 and c.is_valid_int()
+
+
+## Step 1 of "Secure account": attach an email to the current (anonymous) user.
+## Supabase emails a code ("Change Email Address" template must include {{ .Token }}).
+func request_link_email(email: String, callback: Callable) -> void:
+	if not _check_account_input(email, "0000000", callback):
+		return
+	_ensure_auth_then({
+		"op": "auth_call",
+		"auth_kind": "link_request",
+		"method": HTTPClient.METHOD_PUT,
+		"path": "/auth/v1/user",
+		"body": { "email": email.strip_edges() },
+		"bearer": true,
+		"callback": callback,
+	})
+
+
+## Step 2 of "Secure account": verify the emailed code; the user stays the same
+## (same user_id and cloud save) but is no longer anonymous.
+func verify_link_email(email: String, code: String, callback: Callable) -> void:
+	if not _check_account_input(email, code, callback):
+		return
+	_enqueue_auth_call("link_verify", HTTPClient.METHOD_POST, "/auth/v1/verify",
+		{ "type": "email_change", "email": email.strip_edges(), "token": code.strip_edges() }, false, callback)
+
+
+## Step 1 of "Sign in on another device": email a code to an existing account
+## ("Magic Link" template must include {{ .Token }}). Never creates a new user.
+func request_signin_code(email: String, callback: Callable) -> void:
+	if not _check_account_input(email, "0000000", callback):
+		return
+	_enqueue_auth_call("signin_request", HTTPClient.METHOD_POST, "/auth/v1/otp",
+		{ "email": email.strip_edges(), "create_user": false }, false, callback)
+
+
+## Step 2 of "Sign in on another device": the session switches to that account.
+## The caller then loads the account's cloud save (SaveManager.load_account_save).
+func verify_signin_code(email: String, code: String, callback: Callable) -> void:
+	if not _check_account_input(email, code, callback):
+		return
+	_enqueue_auth_call("signin_verify", HTTPClient.METHOD_POST, "/auth/v1/verify",
+		{ "type": "email", "email": email.strip_edges(), "token": code.strip_edges() }, false, callback)
+
+
+func _check_account_input(email: String, code: String, callback: Callable) -> bool:
+	var err: String = ""
+	if not is_enabled():
+		err = "LOCAL_ONLY"
+	elif not is_valid_email(email):
+		err = "INVALID_EMAIL"
+	elif not is_valid_otp(code):
+		err = "INVALID_CODE"
+	if err.is_empty():
+		return true
+	if callback.is_valid():
+		callback.call({ "ok": false, "error": err })
+	return false
+
+
+func _enqueue_auth_call(kind: String, method: int, path: String, body: Dictionary, bearer: bool, callback: Callable) -> void:
+	var headers := PackedStringArray([
+		"apikey: %s" % anon_key,
+		"Content-Type: application/json",
+	])
+	if bearer:
+		headers.append("Authorization: Bearer %s" % access_token)
+	_enqueue({
+		"op": "auth_call",
+		"auth_kind": kind,
+		"method": method,
+		"url": base_url + path,
+		"headers": headers,
+		"body": JSON.stringify(body),
+		"callback": callback,
+	})
+
+
+## Supabase Auth error bodies use `msg`, `error_description` or `message`.
+static func auth_error_text(text: String, code: int) -> String:
+	var parsed: Variant = JSON.parse_string(text) if text.strip_edges().begins_with("{") else null
+	if parsed is Dictionary:
+		for k in ["msg", "error_description", "message", "error"]:
+			var v: String = str((parsed as Dictionary).get(k, ""))
+			if not v.is_empty():
+				return v
+	return "HTTP_%d" % code if code > 0 else "OFFLINE"
+
+
 func set_display_name(raw_name: String) -> void:
 	display_name = _sanitize_display_name(raw_name)
 	_save_session()
@@ -200,6 +319,8 @@ func clear_session() -> void:
 	refresh_token = ""
 	user_id = ""
 	expires_at = 0
+	account_email = ""
+	is_anonymous = true
 	if FileAccess.file_exists(session_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(session_path))
 	if is_enabled():
@@ -330,6 +451,9 @@ func _enqueue_followup(followup: Dictionary) -> void:
 			"headers": headers,
 			"body": "",
 		})
+	elif op == "auth_call":
+		_enqueue_auth_call(str(followup["auth_kind"]), int(followup["method"]), str(followup["path"]),
+			followup["body"] as Dictionary, bool(followup.get("bearer", false)), followup.get("callback", Callable()) as Callable)
 	elif op == "rpc_call":
 		if bool(followup.get("flush_first", false)):
 			var sm: Node = get_node_or_null("/root/SaveManager")
@@ -399,6 +523,25 @@ func _pump_queue() -> void:
 		_pump_queue()
 
 
+func _finish_auth_call(req: Dictionary, result: int, code: int, text: String) -> void:
+	var cb: Callable = req.get("callback", Callable()) as Callable
+	var kind: String = str(req.get("auth_kind", ""))
+	var resp: Dictionary = {}
+	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
+		resp = { "ok": false, "error": auth_error_text(text, code), "code": code, "kind": kind }
+	else:
+		var parsed: Variant = JSON.parse_string(text) if text.strip_edges().begins_with("{") else null
+		var data: Dictionary = (parsed as Dictionary) if parsed is Dictionary else {}
+		if data.has("access_token"):
+			_apply_auth_response(data)
+		elif data.has("id") and kind == "link_request":
+			_apply_user_object(data)
+		resp = { "ok": true, "kind": kind, "email": account_email, "is_anonymous": is_anonymous }
+	_set_status("ACCOUNT OK" if bool(resp["ok"]) else "ACCOUNT ERR")
+	if cb.is_valid():
+		cb.call(resp)
+
+
 func _fail_request(req: Dictionary, error: String) -> void:
 	# Always answer RPC callers, otherwise the UI keeps waiting forever.
 	var cb: Callable = Callable()
@@ -406,7 +549,7 @@ func _fail_request(req: Dictionary, error: String) -> void:
 		cb = req.get("callback", Callable()) as Callable
 	elif req.has("followup"):
 		var fu: Dictionary = req["followup"] as Dictionary
-		if str(fu.get("op", "")) == "rpc_call":
+		if str(fu.get("op", "")) == "rpc_call" or str(fu.get("op", "")) == "auth_call":
 			cb = fu.get("callback", Callable()) as Callable
 	if cb.is_valid():
 		cb.call({ "ok": false, "error": error })
@@ -417,6 +560,11 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 	_current_req = {}
 	var op: String = str(req.get("op", ""))
 	var text: String = body.get_string_from_utf8()
+
+	if op == "auth_call":
+		_finish_auth_call(req, result, code, text)
+		_pump_queue()
+		return
 
 	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
 		var token_rejected: bool = result == HTTPRequest.RESULT_SUCCESS and (code == 400 or code == 401 or code == 403)
@@ -516,10 +664,20 @@ func apply_rpc_result(rpc_name: String, resp: Dictionary, target: GameState = nu
 				st.weapon_summons += count
 			else:
 				st.skill_summons += count
+			DailySystem.record(st, "summons", count)
 		"rpc_batch_combine":
 			reason = "combine"
 			var local_res: Dictionary = EquipSystem.batch_combine(st)
 			resp["auto_equipped_id"] = str(local_res.get("auto_equipped_id", ""))
+		"rpc_claim_daily":
+			reason = "daily_claim"
+			var id: String = str(resp.get("id", ""))
+			var reward: int = maxi(0, int(resp.get("reward_dia", 0)))
+			if id == DailySystem.LOGIN_ID:
+				DailySystem.apply_login_claim(st, int(resp.get("streak", 1)), reward, DailySystem.now_unix())
+			else:
+				st.add_diamonds(BigNumber.from_float(float(reward)))
+				DailySystem.mark_claimed(st, id)
 		"rpc_claim_offline_reward":
 			reason = "offline_claim"
 			st.add_gold(BigNumber.from_dict(resp.get("gold", null)))
@@ -542,9 +700,21 @@ func _apply_auth_response(data: Dictionary) -> void:
 	expires_at = int(Time.get_unix_time_from_system()) + exp_in
 	var user_obj: Variant = data.get("user", {})
 	if user_obj is Dictionary:
-		user_id = str((user_obj as Dictionary).get("id", user_id))
+		_apply_user_object(user_obj as Dictionary, false)
 	display_name = _sanitize_display_name(display_name)
 	_save_session()
+
+
+func _apply_user_object(user: Dictionary, persist: bool = true) -> void:
+	user_id = str(user.get("id", user_id))
+	# A pending email change shows up as `new_email` until the code is verified.
+	account_email = str(user.get("email", account_email))
+	if user.has("is_anonymous"):
+		is_anonymous = bool(user.get("is_anonymous", true))
+	else:
+		is_anonymous = account_email.is_empty()
+	if persist:
+		_save_session()
 
 
 func _save_session() -> void:
@@ -557,6 +727,8 @@ func _save_session() -> void:
 		"user_id": user_id,
 		"expires_at": expires_at,
 		"display_name": display_name,
+		"account_email": account_email,
+		"is_anonymous": is_anonymous,
 	}, "\t"))
 	fh.flush()
 
@@ -573,6 +745,8 @@ func _load_session() -> void:
 	user_id = str(d.get("user_id", ""))
 	expires_at = int(d.get("expires_at", 0))
 	display_name = str(d.get("display_name", "Slayer"))
+	account_email = str(d.get("account_email", ""))
+	is_anonymous = bool(d.get("is_anonymous", account_email.is_empty()))
 
 
 func _set_status(text_val: String) -> void:

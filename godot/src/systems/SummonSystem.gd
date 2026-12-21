@@ -76,6 +76,7 @@ static func summon_weapons(state: GameState, count: int, rng: RandomNumberGenera
 		results[picked] = int(results.get(picked, 0)) + 1
 
 	state.weapon_summons += n
+	DailySystem.record(state, "summons", n)
 	return { "ok": true, "results": results, "cost": cost }
 
 
@@ -110,4 +111,5 @@ static func summon_skills(state: GameState, count: int, rng: RandomNumberGenerat
 		results[picked] = int(results.get(picked, 0)) + 1
 
 	state.skill_summons += n
+	DailySystem.record(state, "summons", n)
 	return { "ok": true, "results": results, "cost": cost, "overflow_shards": overflow_shards }

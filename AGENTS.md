@@ -12,7 +12,7 @@ An original, open-source 2D pixel-art idle action RPG built with **Godot 4.6.2**
 2. **Licensing.** New code is MIT. New art and audio under `art_source/` or `godot/assets/` must be CC0 and made from scratch, by the Aseprite Lua pipeline or `scripts/gen_audio.py`. Any third-party asset must be listed in `CREDITS.md` with its license and source URL before it is committed.
 3. **Secrets.** Never commit `godot/config.gd`, `*.jks`, `*.keystore`, `.env*` or keystore credentials. Never put a Supabase `service_role` key anywhere: client code, SQL migrations or CI. CI (`ci.yml`) fails if it finds one.
 4. **`LOCAL_ONLY` must always work.** Every feature must run with no `config.gd` and no network. Cloud code is optional.
-5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs and the combine rules. Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
+5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs, the combine rules, and daily/streak rewards (`dailies.json` ↔ `0008_dailies.sql`; CI compares them). Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, zone toughness (`hp_mult`), element multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
 6. **Do not push to `main` without the owner's approval.** A push to `main` touching `godot/**` auto-deploys the live web build. Work on a branch and open a PR. Never merge a PR the owner asked you to hold.
 7. **Numbers that can exceed ~1e15** (gold, EXP, damage, HP of mobs and bosses, diamonds, shards) must use `BigNumber`, never `int` or `float`.
 8. **No per-hit allocation in combat.** Enemies, VFX and damage text are pooled (`EnemyPool`, `VfxPool`, `DamageTextPool`). Do not call `instantiate()` or `queue_free()` per hit or per kill.
@@ -35,12 +35,12 @@ godot/
                                    GameState, GameData, BigNumber, AppConfig)
   src/combat/                      CombatLoop, HeroController, EnemyActor/Pool, BossController, pools
   src/systems/                     pure static rules: StatCalc, EquipSystem, SummonSystem,
-                                   QuestSystem, OfflineProgress
+                                   QuestSystem, DailySystem, OfflineProgress
   src/net/SupabaseClient.gd        REST/Auth/RPC client (autoload)
   src/ui/                          LoadingScreen, SafeAreaRoot.tscn (main UI), GameHUD.gd
   tests/test_runner.gd             headless unit/integration tests
   tests/balance_sim.gd             headless pacing simulator
-supabase/migrations/0001..0007     schema, RLS, triggers, RPCs; append only, never edit old ones
+supabase/migrations/0001..0008     schema, RLS, triggers, RPCs; append only, never edit old ones
 scripts/                           build_web.ps1, build_android.ps1, create_release_keystore.ps1,
                                    gen_audio.py, balance_check.py
 web/                               Vercel config
@@ -113,11 +113,14 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 
 - Migrations are append-only: add `supabase/migrations/00NN_name.sql` and never edit an applied one. Every table needs RLS. RPCs are `SECURITY DEFINER` with `set search_path = public, pg_temp`, and `revoke all ... from public, anon`. CI checks this.
 - The owner applies migrations by hand in the Supabase SQL editor. Say clearly in the PR which migration must be run, and in what order relative to the deploy.
-- The economy RPCs (`rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward`) are authoritative in cloud mode. The client applies their results as deltas (`SupabaseClient.apply_rpc_result`). Keep the client and SQL rules identical.
+- The economy RPCs (`rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward`, `rpc_claim_daily`) are authoritative in cloud mode. The client applies their results as deltas (`SupabaseClient.apply_rpc_result`). Keep the client and SQL rules identical.
 
 ## 9. Known gotchas
 
 - GDScript `String %` has no `%g`; format big values with `BigNumber.format()`.
+- `test_runner.gd` and `balance_sim.gd` are `SceneTree` scripts compiled before autoloads exist: never use `CombatLoop`, `GameHUD` or other autoload-dependent classes as static types there; load the script and use `call()` / `get()`.
+- Daily days are WIB dates (`DailySystem.day_key`), never the device's local time zone. Pass the clock in (`now` arguments) so tests and the sim can control it.
+- `JSON.parse_string` prints an engine error on empty or non-JSON text; check that the text starts with `{` or `[` first.
 - A class's static vars cannot be changed with `set()`; assign them directly.
 - WAV imports are QOA-compressed, so compute `loop_end` from `get_length() * mix_rate`, not from the data size.
 - Web export is **single-threaded** (no `SharedArrayBuffer`), and audio starts only after the first user gesture.

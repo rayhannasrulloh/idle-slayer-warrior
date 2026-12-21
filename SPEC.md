@@ -1,6 +1,6 @@
 # SPEC.md: IDLE SLAYER WARRIOR Technical & Functional Specification
 
-> **Status:** describes the code on the v0.3.0 development line (M0–M2 done: balance rework and content to Stage 200). The last released version is `v0.2.2`. Where this spec and the code disagree, the code and its tests win; fix whichever is wrong.
+> **Status:** describes the code on the v0.3.0 development line (M0–M3 done: balance rework, content to Stage 200, elements, dailies and account linking). The last released version is `v0.2.2`. Where this spec and the code disagree, the code and its tests win; fix whichever is wrong.
 > Related: [AGENTS.md](AGENTS.md) (how to work in the repo), [DESIGN.md](DESIGN.md) (game and visual design), [docs/BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md) (formulas and pacing), [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md) (milestones).
 
 ## 1. Product scope
@@ -40,7 +40,7 @@
   - `BossController`: the boss timer and outcome.
   - `VfxPool`: 4 grayscale VFX, tinted at runtime.
   - `DamageTextPool`: pooled floating numbers; AoE hits stagger vertically.
-- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `OfflineProgress`).
+- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `DailySystem`, `OfflineProgress`).
 - `src/core/`:
   - `GameState`: the player state.
   - `GameData`: a static JSON content loader.
@@ -55,7 +55,7 @@ Systems and combat emit; UI listens. Systems never reference UI nodes.
 
 ## 3. Data model
 
-### 3.1 `GameState` (save format `SAVE_VERSION = 4`)
+### 3.1 `GameState` (save format `SAVE_VERSION = 5`)
 
 | Group | Fields |
 |---|---|
@@ -66,23 +66,26 @@ Systems and combat emit; UI listens. Systems never reference UI nodes.
 | Skills | `skill_levels{id:lv}` (starters `ember_arc`, `frost_lance`, `cinder_burst`), `skill_presets` (3 presets × 6 slots), `active_skill_preset`, `active_skill_ids` |
 | Counters | `weapon_summons`, `skill_summons`, `combines_done`, `total_kills`, `bosses_defeated`, `claimed_quests[]` |
 | Vitals / time | `hero_hp`, `hero_mp`, `last_save_unix`, `last_offline_claim_unix` |
+| Dailies (v5) | `daily_day` (WIB date `YYYY-MM-DD`), `daily_progress{kills,skills,boss_fights,enhance,summons}`, `daily_claimed[]`, `login_streak`, `login_last_day` |
 
 Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `{m, e}`. `apply_dict` must accept every older version:
 - Legacy weapon IDs from v1–v3 are migrated (for example `legendary` becomes `legendary_4`).
 - Unknown weapon IDs are dropped.
 - An unknown equipped weapon falls back to `common_4`.
 - Skill levels are clamped to Lv.50.
+- v5 fields are read by presence, not by `version` (server RPCs still stamp `version: 4`); a v4 save loads with empty dailies.
 
 ### 3.2 Content files (`godot/data/*.json`, loaded by `GameData`)
 
 | File | Root | Entry fields |
 |---|---|---|
-| `enemies.json` | `enemies{id:…}` | `id, name, sprite, frame_w, frame_h, hframes, ground_offset_y, hp_mult, atk_mult, gold_mult, exp_mult, speed, attack_range, attack_interval, [is_boss], tags{idle,move,attack,dead:[from,to]}` |
-| `stages.json` | `zones[]`, `boss_time_limit` (30.0), `loop_after_stage` (200), `loop_length` (50) | zone: `name, bg, bgm, from_stage, to_stage, enemies[] (≥2), boss, drop_weapons[]` |
+| `enemies.json` | `enemies{id:…}` | `id, name, element, sprite, frame_w, frame_h, hframes, ground_offset_y, hp_mult, atk_mult, gold_mult, exp_mult, speed, attack_range, attack_interval, [is_boss], tags{idle,move,attack,dead:[from,to]}` |
+| `stages.json` | `zones[]`, `boss_time_limit` (30.0), `loop_after_stage` (200), `loop_length` (50) | zone: `name, element, [hp_mult], bg, bgm, from_stage, to_stage, enemies[] (≥2), boss, drop_weapons[]` |
 | `weapons.json` | `weapons[]` (24, ordered weakest → strongest) | `id (rarity_grade, e.g. epic_3), name, rarity, grade (IV..I), inhand, icon, equipped_atk_bonus, owned_atk_bonus, color` |
 | `skills.json` | `skills[]` (8) | `id, name, element, trigger_type, req_strikes, cooldown, duration, mp_cost, coeff, max_targets, tint, rarity` + trigger-specific (`atk_spd_bonus`, `total_atk_bonus`, `cd_reduce_ratio`, `buff_atk_base`, `buff_atk_missing_hp`) |
 | `promotions.json` | `promotions[]` (7) | `rank, id, name, rec_stage, stat_mult, exp_bonus, gold_bonus, trial_reward_dia, color` |
 | `quests.json` | `quests[]` (28) | `id, title, desc, metric, target, reward_type (gold/diamonds/shards), reward_amount` |
+| `dailies.json` | `reset_utc_offset_hours` (7), `missions[]` (5), `streak_rewards[]` (7) | mission: `id, title, desc, metric, target, reward_dia`. **Mirrored in `0008_dailies.sql`; CI checks they match** |
 
 Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, `bosses_defeated`, `weapon_summons`, `skill_summons`, `combines_done`, `max_stage_reached`, `level`, `promotion_rank`.
 
@@ -93,6 +96,8 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
 - `get_trial_boss_id(rank)`: the boss of the zone containing that rank's `rec_stage`.
 - `get_weapon_index(id)`
 - `get_boss_time_limit()`
+- `get_zone_element(stage)`, `get_enemy_element(id)`, `get_element_color(el)`, `get_zone_hp_mult(stage)`
+- `get_daily_missions()`, `get_daily_mission(id)`, `get_streak_rewards()`, `get_daily_utc_offset_hours()`
 
 ### 3.3 `BigNumber`
 
@@ -133,14 +138,18 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
 ### 4.2 Damage
 
 ```text
-damage = BaseATK × EquipMult × SkillATKMult × PromotionMult × CritMult × ExecuteMult × SkillCoeff
+damage = BaseATK × EquipMult × SkillATKMult × PromotionMult × CritMult × ExecuteMult × SkillCoeff × ElementMult
 BaseATK       = (500 + 5·(Lv-1) + 5·STR + 10·ATKLv) × 1.055^ATKLv          (BigNumber)
 EquipMult     = 1 + equipped_atk_bonus·(1+0.05·wLv) + Σ_unlocked owned_atk_bonus·(1+0.02·wLv)
 SkillATKMult  = 1 + Σ passive total_atk_bonus + active buff bonus
 Crit          = rate 5% + 0.1%/lv (max 100%); mult 1.5 + 0.02/lv + 0.002·CRI
 Execute       = unlocked at max stage 20; rate 0.1%/lv (max 50%); mult 2.0 + 0.05/lv
 SkillCoeff    = 1.0 for basic attacks; skill coeff × (1 + 0.15·(skillLv-1))
+ElementMult   = skill hits only: 1.5 if the skill's element counters the target's, 0.75 if equal, else 1.0
+                counter cycle: Ember → Frost → Storm → Gale → Ember (A → B means A counters B)
 ```
+
+Zone elements: Sunlit Meadow Gale, Mossy Hollow Frost, Ashen Ridge Ember, Obsidian Keep Storm, Frostfang Pass Frost, Sunken Bastion Gale, Stormspire Heights Storm, Abyssal Throne Frost. Each zone boss shares its zone's element. Gale skills are passive, so only Ember zones (Ashen Ridge) lack a damaging counter. Skill hits that counter show `WEAK`, resisted hits `RESIST`.
 
 Hero survivability:
 - `MaxHP = (250 + 30·(Lv-1) + 30·HPpts + 80·HPLv) × 1.01^HPLv × PromotionMult`
@@ -150,7 +159,7 @@ Hero survivability:
 
 | Quantity | Formula | Server-mirrored? |
 |---|---|---|
-| Mob HP | `1400 × 1.307^(s-1) × hp_mult` | no |
+| Mob HP | `1400 × 1.307^(s-1) × hp_mult × zone hp_mult` (zone toughness: Keep 1.15, Frostfang 1.3, Sunken 1.1, Stormspire 1.15, Abyssal 1.6) | no |
 | Mob ATK | `(9 + 4.5·(s-1)) × 1.035^(s-1) × atk_mult` | no |
 | Mob gold | `8 × 1.19^(s-1) × gold_mult × area` (area = `1.25^floor((s-50)/20)` past 50) | **yes** |
 | Mob EXP | `14 × 1.16^(s-1) × exp_mult` | **yes** |
@@ -214,7 +223,25 @@ Hero survivability:
 - The list ends with `q_promo_mythril` (`promotion_rank ≥ 6`).
 - The QUEST tab shows a `*` badge when a quest is claimable.
 
-### 4.8 Offline progress
+### 4.8 Daily missions and login streak (`DailySystem`)
+
+- **Day:** the WIB date (UTC+7). `ensure_day` starts a new cycle (progress and claims reset) when the date changes; it runs at boot, on every autosave tick (10 s) and when the Quest tab refreshes.
+- **Missions** (`dailies.json`), one claim each per day:
+
+  | ID | Goal | Reward |
+  |---|---|---|
+  | `d_kills` | Defeat 200 monsters | 15 Diamonds |
+  | `d_skills` | Cast 40 skills | 10 |
+  | `d_boss_fights` | Challenge 3 stage bosses (started fights, so it is always possible) | 15 |
+  | `d_enhance` | Buy 10 enhancements | 10 |
+  | `d_summon` | Summon 5 times (a 10× pull counts 10) | 10 |
+
+- **Login streak:** claim once per day. The streak continues if the last claim was yesterday, otherwise restarts at 1. Rewards by streak day cycle every 7 days: 10, 10, 15, 15, 20, 20, 40.
+- **LOCAL_ONLY:** claimed locally with the device clock.
+- **Cloud:** claimed through `rpc_claim_daily(p_id)` on the server's WIB date (`daily_claims` primary key `(user_id, day, mission)`, `login_streaks`). The server pays the Diamonds inside the RPC. `ALREADY_CLAIMED` marks the mission claimed locally, so a changed device clock cannot claim twice. Progress is counted on the client; the server bounds the payout (at most one day's rewards per day).
+- The Quest tab lists the dailies above the milestones; the `QUEST*` badge includes claimable dailies.
+
+### 4.9 Offline progress
 
 - **Trigger:** at boot, `elapsed = now − max(last_save_unix, last_offline_claim_unix)`.
 - **Eligibility:** at least 300 s away. Time counted is capped at 8 h.
@@ -241,8 +268,13 @@ Hero survivability:
 - **Sync:**
   - The client pushes a dirty state every 180 s, or immediately for the reasons in §5.1 (minimum 2 s apart).
   - At boot the client pulls the cloud save. `choose_newer_save` picks the newer `last_save_unix`, breaking ties with `max_stage_reached`. If there is no local file, the remote save wins.
+- **Account linking** (email + 6-digit code, no deep links):
+  - *Secure account:* `PUT /auth/v1/user {email}` on the current anonymous session, then `POST /auth/v1/verify {type: "email_change", email, token}`. The user ID and cloud save stay the same; the account becomes permanent.
+  - *Sign in (other device):* `POST /auth/v1/otp {email, create_user: false}`, then `POST /auth/v1/verify {type: "email", email, token}`. The session switches to that account and `SaveManager.load_account_save()` makes the account's cloud save replace local progress (an account without a save adopts the local progress instead).
+  - The session file stores `account_email` and `is_anonymous`. Errors from Supabase Auth (`msg`, `error_description`) are shown in a toast.
+  - **Project setup:** the Supabase email templates *Change Email Address* and *Magic Link* must contain `{{ .Token }}`, and a custom SMTP is needed beyond Supabase's built-in test mailer.
 - **Leaderboard:** `leaderboard_entries`, top 10 by stage, then level. Display names are sanitized to 2–20 characters.
-- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()` and `rpc_claim_offline_reward()`. The client pushes local state first, then applies the RPC result as a delta to the live state.
+- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()`, `rpc_claim_offline_reward()` and `rpc_claim_daily(id)`. The client pushes local state first, then applies the RPC result as a delta to the live state.
 
 ### 5.3 Database (`supabase/migrations`, applied in order, append-only)
 
@@ -255,6 +287,7 @@ Hero survivability:
 | `0005_offline_fix` | `last_seen_at`; offline counts only gaps of 300 s or more |
 | `0006_design_rules` | Bounded growth of `max_stage_reached` and diamonds on direct writes; leaderboard cannot exceed the player's own save; skill cap; combine auto-equip rule |
 | `0007_upsert_limits_fix` | First-insert limits apply only when no save row exists |
+| `0008_dailies` | `daily_claims`, `login_streaks` (select-own RLS, no client writes), `wib_today()`, `rpc_claim_daily(p_id)` |
 
 Security properties:
 - RLS on every table.
@@ -293,7 +326,7 @@ Combat itself is client-side; the server limits are a mitigation, not full autho
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `godot-tests`: headless import, `test_runner.gd`, smoke boot |
+| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, daily rewards match `0008` SQL, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `godot-tests`: headless import, `test_runner.gd`, smoke boot |
 | `balance.yml` | push or PR to `main` touching `godot/src/**`, `godot/data/**`, the sim, the checker or the workflow | 16-seed balance sim; fails on pacing drift beyond ±25% or a survivability breach |
 | `deploy-web.yml` | push to `main` touching `godot/**`, `web/**`, the build script or the workflow | Exports the web build, injects the optional Supabase config, deploys to Vercel production. Skips visibly when secrets are missing |
 | `supabase-keepalive.yml` | cron every 3 days | Pings Supabase so the free tier does not pause |
@@ -302,14 +335,17 @@ Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release s
 
 ## 9. Testing and acceptance
 
-- **`godot/tests/test_runner.gd`** (headless; 636 assertions on this line) covers:
+- **`godot/tests/test_runner.gd`** (headless; 747 assertions on this line) covers:
   - BigNumber math and formatting; StatCalc formulas; progression; promotions; offline rewards.
   - Weapons (24, ordered, weights sum to 100) and legacy save migration.
   - Zones: stages 1–200 covered, ≥ 2 mob types per zone, every sprite, background and BGM exists, drop tables never regress, `+N` loop names, trial bosses.
   - Quests: at least 25, unique IDs, the last one requires Mythril.
+  - Elements: multiplier table, counter cycle, every enemy and zone has an element, bosses share the zone element, every zone from Stage 21 has a damaging counter skill, zone toughness applies to mob and boss HP.
+  - Dailies: WIB day boundary, rollover reset, claim once, event hooks (enhance, summon), login streak continue/restart/7-day wrap, save v5 round-trip and v4 defaults, server daily deltas.
+  - Account: email/code validation, Auth error parsing, verified sign-in switches the session, rejected codes keep it.
   - Save round-trip; the cloud offline/RPC delta application; the combat loop and pools.
 - **`godot/tests/balance_sim.gd`** plus **`scripts/balance_check.py`**:
-  - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, over 35 days.
+  - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, finished dailies and the login streak, over 35 days.
   - Gate: the median over 16 seeds of every promotion time is within ±25% of target (Copper 4 min, Iron 3 h, Bronze 24 h, Silver 4 d, Gold 10 d, Mythril 24.5 d).
   - Lost boss fights ending in death must be ≤ 50%, and farming deaths ≤ 3 per hour.
 - **Before a release:**

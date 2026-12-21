@@ -30,6 +30,8 @@ var _lbl_gold: Label
 var _lbl_diamonds: Label
 var _lbl_shards: Label
 var _lbl_stage: Label
+var _lbl_zone_element: Label
+var _zone_element: String = ""
 var _lbl_wave: Label
 var _bar_wave_fill: ColorRect
 var _btn_boss: Button
@@ -73,6 +75,7 @@ var _btn_s1: Button
 var _btn_s10: Button
 var _rpc_in_flight: bool = false
 var _quest_rows: Dictionary = {}
+var _daily_rows: Dictionary = {}
 
 var _lbl_footer: Label
 var _btn_rank: Button
@@ -87,6 +90,14 @@ var _pending_offline_reward: Dictionary = {}
 var _cloud_overlay: Control
 var _lbl_cloud_status: Label
 var _edit_display_name: LineEdit
+var _lbl_account: Label
+var _edit_email: LineEdit
+var _edit_code: LineEdit
+var _btn_secure: Button
+var _btn_signin: Button
+var _btn_verify: Button
+var _account_flow: String = ""  # "", "link" or "signin": which code we are waiting for
+var _account_busy: bool = false
 var _btn_cloud_sync: Button
 var _btn_cloud_refresh: Button
 var _btn_sfx_toggle: Button
@@ -168,6 +179,16 @@ func _cache_nodes() -> void:
 	_lbl_stage = cv.get_node("StageBanner") as Label
 	_bar_wave_fill = cv.get_node("WaveBar/Fill") as ColorRect
 	_lbl_wave = cv.get_node("WaveBar/Label") as Label
+	# Zone element tag, right of the wave bar (x 280..356).
+	_lbl_zone_element = Label.new()
+	_lbl_zone_element.position = Vector2(282, 51)
+	_lbl_zone_element.size = Vector2(74, 14)
+	_lbl_zone_element.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_lbl_zone_element.add_theme_font_size_override("font_size", 8)
+	_lbl_zone_element.add_theme_constant_override("outline_size", 3)
+	_lbl_zone_element.add_theme_color_override("font_outline_color", Color(0.078, 0.063, 0.122, 1.0))
+	_lbl_zone_element.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.add_child(_lbl_zone_element)
 	_lbl_toast = cv.get_node("ToastLabel") as Label
 
 	_bar_hp_fill = bp.get_node("Body/VitalsRow/HpBar/Fill") as ColorRect
@@ -490,6 +511,14 @@ func _rebuild_skill_tab() -> void:
 		desc.text = str(sk.get("desc", ""))
 		info.add_child(title)
 		info.add_child(desc)
+		var hint: String = _skill_element_hint(sk)
+		if not hint.is_empty():
+			var hint_lbl := Label.new()
+			hint_lbl.add_theme_font_size_override("font_size", 7)
+			var counters: bool = hint.begins_with("COUNTERS")
+			hint_lbl.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56) if counters else Color(0.82, 0.25, 0.27))
+			hint_lbl.text = hint
+			info.add_child(hint_lbl)
 		hbox.add_child(info)
 
 		var btn_label: String = "LOCKED"
@@ -576,10 +605,32 @@ func _build_summon_tab() -> void:
 	summon_page.add_child(r_card)
 
 
+## "COUNTERS FROST ZONE x1.5" / "RESISTED HERE x0.75" for damaging skills, "" otherwise.
+func _skill_element_hint(sk: Dictionary) -> String:
+	if float(sk.get("coeff", 0.0)) <= 0.0 or _state == null:
+		return ""
+	var zone_el: String = GameData.get_zone_element(_state.stage)
+	var m: float = StatCalc.element_mult(str(sk.get("element", "")), zone_el)
+	if m > 1.0:
+		return "COUNTERS %s ZONE  x%s" % [zone_el.to_upper(), str(StatCalc.ELEMENT_COUNTER_MULT)]
+	if m < 1.0:
+		return "RESISTED IN %s ZONE  x%s" % [zone_el.to_upper(), str(StatCalc.ELEMENT_SAME_MULT)]
+	return ""
+
+
 func _rebuild_quest_tab() -> void:
 	var quest_page: VBoxContainer = _tab_pages["quest"] as VBoxContainer
 	_clear_container(quest_page)
 	_quest_rows.clear()
+	_daily_rows.clear()
+	DailySystem.ensure_day(_state, DailySystem.now_unix())
+
+	quest_page.add_child(_make_section_label("DAILY  (resets 00:00 WIB)"))
+	var login_def := { "id": DailySystem.LOGIN_ID }
+	_add_daily_row(quest_page, login_def)
+	for m in GameData.get_daily_missions():
+		_add_daily_row(quest_page, m)
+	quest_page.add_child(_make_section_label("MILESTONES"))
 
 	for q in GameData.get_quests():
 		var qid: String = str(q.get("id", ""))
@@ -620,12 +671,119 @@ func _rebuild_quest_tab() -> void:
 		_quest_rows[qid] = { "def": q, "title": title, "btn": btn }
 
 
+func _make_section_label(text_val: String) -> Label:
+	var lbl := Label.new()
+	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	lbl.text = text_val
+	return lbl
+
+
+func _add_daily_row(page: VBoxContainer, def: Dictionary) -> void:
+	var row := _make_card()
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	row.add_child(hbox)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 0)
+	var title := Label.new()
+	title.add_theme_font_size_override("font_size", 9)
+	var desc := Label.new()
+	desc.add_theme_font_size_override("font_size", 8)
+	desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
+	info.add_child(title)
+	info.add_child(desc)
+	hbox.add_child(info)
+	var id: String = str(def.get("id", ""))
+	var btn := _make_btn("...", Vector2(54, 26), 8)
+	btn.pressed.connect(_on_claim_daily.bind(id))
+	hbox.add_child(btn)
+	page.add_child(row)
+	_daily_rows[id] = { "def": def, "title": title, "desc": desc, "btn": btn }
+	_update_daily_row(id)
+
+
+func _update_daily_row(id: String) -> void:
+	var r: Dictionary = _daily_rows.get(id, {})
+	if r.is_empty():
+		return
+	var title: Label = r["title"] as Label
+	var desc: Label = r["desc"] as Label
+	var btn: Button = r["btn"] as Button
+	var claimable: bool = false
+	var claimed: bool = false
+	if id == DailySystem.LOGIN_ID:
+		var ls: Dictionary = DailySystem.login_status(_state, DailySystem.now_unix())
+		claimable = bool(ls.get("claimable", false))
+		claimed = not claimable
+		title.text = "Login Streak  (Day %d)" % (int(ls.get("streak", 0)) if claimable else _state.login_streak)
+		desc.text = ("Come back daily | +%d Dia" % int(ls.get("reward_dia", 0))) if claimable else "Claimed today | streak resets after a missed day"
+	else:
+		var def: Dictionary = r["def"] as Dictionary
+		var cur: int = DailySystem.get_progress(_state, str(def.get("metric", "")))
+		var target: int = int(def.get("target", 1))
+		claimed = DailySystem.is_claimed(_state, id)
+		claimable = DailySystem.is_claimable(_state, def)
+		title.text = "%s  (%d/%d)" % [str(def.get("title", "")), mini(cur, target), target]
+		desc.text = "%s | +%d Dia" % [str(def.get("desc", "")), int(def.get("reward_dia", 0))]
+	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
+	btn.text = "DONE" if claimed else ("CLAIM" if claimable else "...")
+	btn.disabled = not claimable or _rpc_in_flight
+
+
+func _on_claim_daily(id: String) -> void:
+	if _rpc_in_flight:
+		return
+	if SupabaseClient.is_enabled():
+		_rpc_in_flight = true
+		_update_daily_row(id)
+		SupabaseClient.rpc_claim_daily(id, _on_rpc_daily_done.bind(id))
+		return
+	var now: int = DailySystem.now_unix()
+	var res: Dictionary = DailySystem.claim_login(_state, now) if id == DailySystem.LOGIN_ID else DailySystem.claim_mission(_state, id)
+	_after_daily_claim(id, res)
+	if bool(res.get("ok", false)):
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "daily_claim")
+
+
+func _on_rpc_daily_done(res: Dictionary, id: String) -> void:
+	_rpc_in_flight = false
+	if not bool(res.get("ok", false)) and str(res.get("error", "")) == "ALREADY_CLAIMED":
+		# The server date decides; a moved device clock cannot claim twice.
+		if id == DailySystem.LOGIN_ID:
+			_state.login_last_day = DailySystem.day_key(DailySystem.now_unix())
+			_state.login_streak = maxi(_state.login_streak, int(res.get("streak", _state.login_streak)))
+		else:
+			DailySystem.mark_claimed(_state, id)
+		SaveManager.save_game()
+	_after_daily_claim(id, res)
+
+
+func _after_daily_claim(id: String, res: Dictionary) -> void:
+	if bool(res.get("ok", false)):
+		var extra: String = (" (Day %d)" % int(res.get("streak", 1))) if id == DailySystem.LOGIN_ID else ""
+		_show_toast("Daily +%d Dia%s!" % [int(res.get("reward_dia", 0)), extra])
+		_play_sfx("level_up")
+	else:
+		_show_toast("Daily claim failed: %s" % str(res.get("error", "ERR")))
+	_refresh_currencies()
+	_refresh_summon_buttons()
+	_refresh_quest_rows()
+	_refresh_tab_badges()
+
+
 ## Updates quest progress text and buttons without recreating nodes, so a kill
 ## (which emits quests_changed) never frees a button the player is pressing.
 func _refresh_quest_rows() -> void:
 	if _quest_rows.is_empty():
 		_rebuild_quest_tab()
 		return
+	if DailySystem.ensure_day(_state, DailySystem.now_unix()):
+		_rebuild_quest_tab()
+		return
+	for id in _daily_rows.keys():
+		_update_daily_row(str(id))
 	for qid in _quest_rows.keys():
 		var r: Dictionary = _quest_rows[qid]
 		var q: Dictionary = r["def"] as Dictionary
@@ -994,7 +1152,8 @@ func _refresh_tab_badges() -> void:
 		return
 	(_tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 else TAB_LABELS["hero"]
 	(_tab_buttons["equip"] as Button).text = "EQUIP*" if EquipSystem.can_any_batch_combine(_state) else TAB_LABELS["equip"]
-	(_tab_buttons["quest"] as Button).text = "QUEST*" if QuestSystem.count_claimable(_state) > 0 else TAB_LABELS["quest"]
+	var q_ready: int = QuestSystem.count_claimable(_state) + DailySystem.count_claimable(_state, DailySystem.now_unix())
+	(_tab_buttons["quest"] as Button).text = "QUEST*" if q_ready > 0 else TAB_LABELS["quest"]
 
 
 func _refresh_skill_bar_icons() -> void:
@@ -1116,6 +1275,14 @@ func _on_exp_changed(level: int, exp_cur: BigNumber, exp_req: BigNumber) -> void
 func _on_stage_changed(stage: int, zone_name: String) -> void:
 	_lbl_stage.text = "%s | STAGE %d" % [zone_name, stage]
 	_update_footer()
+	var el: String = GameData.get_zone_element(stage)
+	if _lbl_zone_element != null:
+		_lbl_zone_element.text = el.to_upper()
+		_lbl_zone_element.add_theme_color_override("font_color", GameData.get_element_color(el))
+	if el != _zone_element:
+		_zone_element = el
+		if _tab_pages.has("skill"):
+			_rebuild_skill_tab()
 	var am: Node = get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_stage_bgm"):
 		am.call("play_stage_bgm", stage)
@@ -1326,7 +1493,7 @@ func _build_cloud_popup() -> void:
 	_cloud_overlay.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(316, 400)
+	panel.custom_minimum_size = Vector2(316, 470)
 	panel.add_theme_stylebox_override("panel", _style_panel)
 	center.add_child(panel)
 
@@ -1377,6 +1544,41 @@ func _build_cloud_popup() -> void:
 	_btn_cloud_sync.pressed.connect(_on_cloud_sync_pressed)
 	name_row.add_child(_btn_cloud_sync)
 	vb.add_child(name_row)
+
+	_lbl_account = Label.new()
+	_lbl_account.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_account.add_theme_font_size_override("font_size", 8)
+	vb.add_child(_lbl_account)
+	_edit_email = LineEdit.new()
+	_edit_email.placeholder_text = "Email"
+	_edit_email.max_length = 254
+	_edit_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	_edit_email.add_theme_font_size_override("font_size", 8)
+	vb.add_child(_edit_email)
+	var acc_row := HBoxContainer.new()
+	acc_row.add_theme_constant_override("separation", 4)
+	_btn_secure = _make_btn("SECURE ACCOUNT", Vector2(0, 24), 7)
+	_btn_secure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_secure.pressed.connect(_on_account_request.bind("link"))
+	_btn_signin = _make_btn("SIGN IN (OTHER DEVICE)", Vector2(0, 24), 7)
+	_btn_signin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_signin.pressed.connect(_on_account_request.bind("signin"))
+	acc_row.add_child(_btn_secure)
+	acc_row.add_child(_btn_signin)
+	vb.add_child(acc_row)
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 4)
+	_edit_code = LineEdit.new()
+	_edit_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_code.placeholder_text = "6-digit code"
+	_edit_code.max_length = 10
+	_edit_code.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	_edit_code.add_theme_font_size_override("font_size", 8)
+	code_row.add_child(_edit_code)
+	_btn_verify = _make_btn("VERIFY", Vector2(72, 24), 8)
+	_btn_verify.pressed.connect(_on_account_verify)
+	code_row.add_child(_btn_verify)
+	vb.add_child(code_row)
 
 	var lb_hdr := HBoxContainer.new()
 	var lb_title := Label.new()
@@ -1490,6 +1692,8 @@ func _refresh_cloud_popup() -> void:
 	else:
 		_lbl_cloud_status.text = "Mode: LOCAL_ONLY (user://save.json)\nSet godot/config.gd to enable Supabase sync."
 
+	_refresh_account_section(enabled)
+
 	_clear_container(_lb_list)
 	var entries: Array = SupabaseClient.leaderboard
 	if entries.is_empty():
@@ -1529,6 +1733,86 @@ func _refresh_cloud_popup() -> void:
 		hb.add_child(nm_lbl)
 		hb.add_child(st_lbl)
 		_lb_list.add_child(row)
+
+
+func _refresh_account_section(enabled: bool) -> void:
+	if _lbl_account == null:
+		return
+	var anon: bool = bool(SupabaseClient.is_anonymous)
+	var email: String = str(SupabaseClient.account_email)
+	if not enabled:
+		_lbl_account.text = "ACCOUNT: cloud mode required."
+	elif _account_flow == "link":
+		_lbl_account.text = "ACCOUNT: code sent to your email. Enter it to secure this account."
+	elif _account_flow == "signin":
+		_lbl_account.text = "ACCOUNT: code sent. Signing in REPLACES this device's progress with the account's cloud save."
+	elif not anon and not email.is_empty():
+		_lbl_account.text = "ACCOUNT: secured (%s). Use SIGN IN with this email on another device." % _mask_email(email)
+	else:
+		_lbl_account.text = "ACCOUNT: guest. Secure it with your email to keep your save and play on other devices."
+	_lbl_account.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56) if (enabled and not anon) else Color(0.75, 0.73, 0.84))
+	var idle: bool = enabled and not _account_busy
+	_edit_email.editable = idle
+	_btn_secure.disabled = not idle or not anon
+	_btn_signin.disabled = not idle
+	_edit_code.editable = idle and not _account_flow.is_empty()
+	_btn_verify.disabled = not idle or _account_flow.is_empty()
+
+
+static func _mask_email(email: String) -> String:
+	var at: int = email.find("@")
+	if at <= 1:
+		return email
+	return email.left(1) + "***" + email.substr(at)
+
+
+func _on_account_request(flow: String) -> void:
+	var email: String = _edit_email.text.strip_edges()
+	_account_busy = true
+	_refresh_account_section(SupabaseClient.is_enabled())
+	if flow == "link":
+		SupabaseClient.request_link_email(email, _on_account_code_sent.bind(flow))
+	else:
+		SupabaseClient.request_signin_code(email, _on_account_code_sent.bind(flow))
+
+
+func _on_account_code_sent(res: Dictionary, flow: String) -> void:
+	_account_busy = false
+	if bool(res.get("ok", false)):
+		_account_flow = flow
+		_edit_code.text = ""
+		_show_toast("Code sent! Check your email.")
+	else:
+		_show_toast("Account: %s" % str(res.get("error", "ERR")))
+	_refresh_account_section(SupabaseClient.is_enabled())
+
+
+func _on_account_verify() -> void:
+	var email: String = _edit_email.text.strip_edges()
+	var code: String = _edit_code.text.strip_edges()
+	_account_busy = true
+	_refresh_account_section(SupabaseClient.is_enabled())
+	if _account_flow == "link":
+		SupabaseClient.verify_link_email(email, code, _on_account_verified.bind("link"))
+	else:
+		SupabaseClient.verify_signin_code(email, code, _on_account_verified.bind("signin"))
+
+
+func _on_account_verified(res: Dictionary, flow: String) -> void:
+	_account_busy = false
+	if not bool(res.get("ok", false)):
+		_show_toast("Code rejected: %s" % str(res.get("error", "ERR")))
+		_refresh_account_section(SupabaseClient.is_enabled())
+		return
+	_account_flow = ""
+	_edit_code.text = ""
+	if flow == "signin":
+		_show_toast("Signed in! Loading your cloud save...")
+		SaveManager.load_account_save()
+	else:
+		_show_toast("Account secured!")
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "manual")
+	_refresh_cloud_popup()
 
 
 ## "1.055" -> "5.5", "1.01" -> "1": compounding growth shown as a percentage.
