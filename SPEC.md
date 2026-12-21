@@ -40,7 +40,7 @@
   - `BossController`: the boss timer and outcome.
   - `VfxPool`: 4 grayscale VFX, tinted at runtime.
   - `DamageTextPool`: pooled floating numbers; AoE hits stagger vertically.
-- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `DailySystem`, `OfflineProgress`).
+- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `DailySystem`, `HintSystem`, `OfflineProgress`).
 - `src/core/`:
   - `GameState`: the player state.
   - `GameData`: a static JSON content loader.
@@ -67,6 +67,7 @@ Systems and combat emit; UI listens. Systems never reference UI nodes.
 | Counters | `weapon_summons`, `skill_summons`, `combines_done`, `total_kills`, `bosses_defeated`, `claimed_quests[]` |
 | Vitals / time | `hero_hp`, `hero_mp`, `last_save_unix`, `last_offline_claim_unix` |
 | Dailies (v5) | `daily_day` (WIB date `YYYY-MM-DD`), `daily_progress{kills,skills,boss_fights,enhance,summons}`, `daily_claimed[]`, `login_streak`, `login_last_day` |
+| Tips (v5) | `hints_seen[]` (HintSystem ids; read by presence, older saves start empty) |
 
 Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `{m, e}`. `apply_dict` must accept every older version:
 - Legacy weapon IDs from v1–v3 are migrated (for example `legendary` becomes `legendary_4`).
@@ -307,6 +308,8 @@ Combat itself is client-side; the server limits are a mitigation, not full autho
   - The loop end is computed from the stream length (the files are QOA-compressed).
 - On Web, music starts after the first input event (browser autoplay rules).
 - The SFX and BGM toggles persist in `user://audio.cfg`.
+- Display settings (`GameSettings`) persist in `user://settings.cfg`, section `display`: `damage_numbers` (floating hit numbers on the hero and enemies), `screen_shake` and `notation` (`suffix` = `12.3K`, `scientific` = `1.23e4` from 1,000 up). They are device-local, never synced, and only the HUD loads them, so tests and the sim always use the defaults. Turning shake off still draws the shake offsets from the RNG, so seeded runs do not change.
+- **First-session tips** (`HintSystem`): five one-time tips (`enhance`, `boss`, `summon`, `equip`, `skills`), each shown the first time its situation applies (affordable enhancement, cleared wave without AUTO, Diamonds for a pull, a stronger unlocked weapon, an empty slot with an unused skill). One tip at a time in a banner under the toast line, never during boss fights or popups; its target button pulses. GOT IT or doing the action marks it seen; SKIP TIPS marks all five. Seen tips live in the save.
 
 ## 7. Platform requirements
 
@@ -335,14 +338,15 @@ Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release s
 
 ## 9. Testing and acceptance
 
-- **`godot/tests/test_runner.gd`** (headless; 747 assertions on this line) covers:
+- **`godot/tests/test_runner.gd`** (headless; 774 assertions on this line) covers:
   - BigNumber math and formatting; StatCalc formulas; progression; promotions; offline rewards.
   - Weapons (24, ordered, weights sum to 100) and legacy save migration.
   - Zones: stages 1–200 covered, ≥ 2 mob types per zone, every sprite, background and BGM exists, drop tables never regress, `+N` loop names, trial bosses.
   - Quests: at least 25, unique IDs, the last one requires Mythril.
   - Elements: multiplier table, counter cycle, every enemy and zone has an element, bosses share the zone element, every zone from Stage 21 has a damaging counter skill, zone toughness applies to mob and boss HP.
   - Dailies: WIB day boundary, rollover reset, claim once, event hooks (enhance, summon), login streak continue/restart/7-day wrap, save v5 round-trip and v4 defaults, server daily deltas.
-  - Account: email/code validation, Auth error parsing, verified sign-in switches the session, rejected codes keep it.
+  - Account: email/code validation, Auth error parsing, verified sign-in switches the session, rejected codes keep it; the HTTP client never inflates gzip itself (Web).
+  - Settings and tips: scientific notation, settings.cfg round-trip, seeded combat identical with shake and damage numbers off, tip triggers and order, skip all, `hints_seen` save round-trip.
   - Save round-trip; the cloud offline/RPC delta application; the combat loop and pools.
 - **`godot/tests/balance_sim.gd`** plus **`scripts/balance_check.py`**:
   - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, finished dailies and the login streak, over 35 days.

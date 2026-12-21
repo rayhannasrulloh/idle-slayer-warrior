@@ -43,6 +43,7 @@ func _run_all() -> void:
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
 	await _test_v030_m3_systems()
+	await _test_v030_m4_polish()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -479,6 +480,103 @@ func _test_v030_zones() -> void:
 		var qid: String = str(q.get("id", ""))
 		_assert(not qids.has(qid), "quest id unique: %s" % qid)
 		qids[qid] = true
+
+
+func _test_v030_m4_polish() -> void:
+	print("[M4] Testing settings, notation, hints and equip refresh...")
+	# --- Settings + number notation ----------------------------------------
+	GameSettings.reset_defaults()
+	_assert(GameSettings.damage_numbers and GameSettings.screen_shake, "settings default to damage numbers and shake on")
+	_assert(BigNumber.from_float(12345.0).format(2).ends_with("K"), "suffix notation by default")
+	GameSettings.set_notation(GameSettings.NOTATION_SCIENTIFIC)
+	_assert_eq(BigNumber.from_float(12345.0).format(2), "1.23e4", "scientific notation 12345 -> 1.23e4")
+	_assert_eq(BigNumber.from_float(12345.0).format(0), "1.2e4", "scientific keeps one decimal at format(0)")
+	_assert_eq(BigNumber.from_float(999.0).format(2), "999", "values under 1000 stay plain in scientific")
+	_assert_eq(BigNumber.from_float(999999.0).format(2), "1.00e6", "scientific rounding carries into the exponent")
+	_assert_eq(BigNumber.from_parts(4.5, 40).format(1), "4.5e40", "scientific works past the suffix table")
+	GameSettings.set_notation("bogus")
+	_assert_eq(GameSettings.notation, GameSettings.NOTATION_SUFFIX, "unknown notation falls back to suffix")
+	_assert(not BigNumber.scientific_notation, "suffix notation clears the BigNumber flag")
+
+	var cfg_path: String = "user://test_settings_m4.cfg"
+	var other := ConfigFile.new()
+	other.set_value("other", "keep", 7)
+	other.save(cfg_path)
+	GameSettings.damage_numbers = false
+	GameSettings.screen_shake = false
+	GameSettings.set_notation(GameSettings.NOTATION_SCIENTIFIC)
+	GameSettings.save_to_disk(cfg_path)
+	GameSettings.reset_defaults()
+	GameSettings.load_from_disk(cfg_path)
+	_assert(not GameSettings.damage_numbers and not GameSettings.screen_shake, "settings round-trip through settings.cfg")
+	_assert(BigNumber.scientific_notation, "loading scientific notation sets the BigNumber flag")
+	var reread := ConfigFile.new()
+	reread.load(cfg_path)
+	_assert_eq(int(reread.get_value("other", "keep", 0)), 7, "saving settings keeps other sections")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
+	GameSettings.load_from_disk("user://missing_settings_m4.cfg")
+	_assert(GameSettings.damage_numbers and not BigNumber.scientific_notation, "missing settings file means defaults")
+
+	# --- Shake/damage-number toggles do not change seeded combat -------------
+	var outcomes: Array[String] = []
+	var texts_seen: Array[int] = []
+	for flags_on in [true, false]:
+		GameSettings.damage_numbers = flags_on
+		GameSettings.screen_shake = flags_on
+		var st := GameState.create_default()
+		st.reset()
+		var loop: Node = _combat_loop_script.new()
+		root.add_child(loop)
+		await process_frame
+		loop.call("initialize", st, false)
+		(loop.get("rng") as RandomNumberGenerator).seed = 4242
+		var max_texts: int = 0
+		for _t in range(600):
+			loop.call("step", 0.05)
+			var active: int = 0
+			for it in (loop.get("dmg_pool").get("_items") as Array):
+				if bool((it as Dictionary)["active"]):
+					active += 1
+			max_texts = maxi(max_texts, active)
+		outcomes.append("%s|%s|%d|%d" % [st.gold.format(4), st.exp.format(4), st.stage, st.wave_kills])
+		texts_seen.append(max_texts)
+		loop.free()
+	GameSettings.reset_defaults()
+	_assert_eq(outcomes[0], outcomes[1], "seeded combat is identical with shake and damage numbers off")
+	_assert(texts_seen[0] > texts_seen[1], "turning damage numbers off spawns fewer floating texts")
+
+	# --- Hints ----------------------------------------------------------------
+	var hs := GameState.create_default()
+	hs.reset()
+	hs.gold = BigNumber.zero()
+	hs.wave_kills = 0
+	_assert_eq(HintSystem.ids().size(), 5, "five first-session tips")
+	_assert_eq(HintSystem.next_hint(hs), "summon", "a new player with Diamonds gets the summon tip first")
+	HintSystem.mark_seen(hs, "summon")
+	_assert_eq(HintSystem.next_hint(hs), "", "no tip while nothing else applies")
+	hs.gold = BigNumber.from_float(1000.0)
+	_assert_eq(HintSystem.next_hint(hs), "enhance", "affordable enhancement shows the enhance tip")
+	HintSystem.mark_seen(hs, "enhance")
+	hs.wave_kills = StatCalc.stage_wave_quota(hs.stage)
+	hs.auto_boss = true
+	_assert_eq(HintSystem.next_hint(hs), "", "boss tip skipped while AUTO boss is on")
+	hs.auto_boss = false
+	_assert_eq(HintSystem.next_hint(hs), "boss", "cleared wave shows the boss tip")
+	HintSystem.mark_seen(hs, "boss")
+	hs.add_weapon_copies("rare_4", 1)
+	_assert_eq(HintSystem.next_hint(hs), "equip", "owning a stronger weapon shows the equip tip")
+	HintSystem.mark_seen(hs, "equip")
+	HintSystem.mark_seen(hs, "nonexistent")
+	_assert(not hs.hints_seen.has("nonexistent"), "unknown tip ids are not stored")
+	var round_trip := GameState.new()
+	round_trip.apply_dict(hs.to_dict())
+	_assert_eq(round_trip.hints_seen.size(), 4, "seen tips survive a save round-trip")
+	var old_dict: Dictionary = hs.to_dict()
+	old_dict.erase("hints_seen")
+	round_trip.apply_dict(old_dict)
+	_assert(round_trip.hints_seen.is_empty(), "saves without hints_seen start with no tips seen")
+	HintSystem.skip_all(hs)
+	_assert(HintSystem.all_seen(hs) and HintSystem.next_hint(hs).is_empty(), "skip all silences every tip")
 
 
 func _test_v030_m3_systems() -> void:

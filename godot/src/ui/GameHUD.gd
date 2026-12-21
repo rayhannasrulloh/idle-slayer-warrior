@@ -75,6 +75,9 @@ var _btn_s1: Button
 var _btn_s10: Button
 var _rpc_in_flight: bool = false
 var _quest_rows: Dictionary = {}
+var _equip_rows: Dictionary = {}
+var _lbl_equip_summary: Label
+var _btn_batch_combine: Button
 var _daily_rows: Dictionary = {}
 
 var _lbl_footer: Label
@@ -102,22 +105,37 @@ var _btn_cloud_sync: Button
 var _btn_cloud_refresh: Button
 var _btn_sfx_toggle: Button
 var _btn_bgm_toggle: Button
+var _btn_dmg_toggle: Button
+var _btn_shake_toggle: Button
+var _btn_notation_toggle: Button
+
+# First-session tips (HintSystem)
+const HINT_CHECK_SEC: float = 1.0
+const HINT_START_DELAY_SEC: float = 3.0
+var _hint_panel: PanelContainer
+var _lbl_hint: Label
+var _hint_id: String = ""
+var _hint_check_timer: float = HINT_START_DELAY_SEC
+var _hint_target: Control
+var _hint_tween: Tween
 var _lb_list: VBoxContainer
 var _style_panel: StyleBoxTexture
 
 
 func _ready() -> void:
 	_state = SaveManager.state
+	GameSettings.load_from_disk()
 	_lock_tex = load("res://assets/sprites/ui/icon_lock.png") as Texture2D
 	_load_styles()
 	_cache_nodes()
 	_build_hero_tab()
-	_rebuild_equip_tab()
+	_build_equip_tab()
 	_rebuild_skill_tab()
 	_build_summon_tab()
 	_rebuild_quest_tab()
 	_build_offline_popup()
 	_build_cloud_popup()
+	_build_hint_panel()
 	_connect_signals()
 
 	if _combat != null:
@@ -146,6 +164,11 @@ func _process(delta: float) -> void:
 		_save_flash_timer -= delta
 		if _save_flash_timer <= 0.0:
 			_update_footer()
+	if _hint_id.is_empty():
+		_hint_check_timer -= delta
+		if _hint_check_timer <= 0.0:
+			_hint_check_timer = HINT_CHECK_SEC
+			_maybe_show_hint()
 
 
 func _load_styles() -> void:
@@ -359,33 +382,28 @@ func _build_hero_tab() -> void:
 		_growth_rows[gkey] = { "name": str(gs["name"]), "lbl": lbl, "btn": btn }
 
 
-func _rebuild_equip_tab() -> void:
+func _build_equip_tab() -> void:
+	# Rows are built once and refreshed in place: shard drops and equip changes
+	# used to rebuild all 24 rows, which churned nodes and could eat a tap.
 	var equip_page: VBoxContainer = _tab_pages["equip"] as VBoxContainer
 	_clear_container(equip_page)
+	_equip_rows.clear()
 
 	var top_bar := HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 4)
-	var summary := Label.new()
-	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary.add_theme_font_size_override("font_size", 8)
-	summary.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
-	summary.text = "EQUIP BONUS: +%d%% ATK" % int(round((StatCalc.equip_atk_multiplier(_state) - 1.0) * 100.0))
-	top_bar.add_child(summary)
+	_lbl_equip_summary = Label.new()
+	_lbl_equip_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_equip_summary.add_theme_font_size_override("font_size", 8)
+	_lbl_equip_summary.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	top_bar.add_child(_lbl_equip_summary)
 
-	var batch_btn := _make_btn("BATCH COMBINE", Vector2(104, 24), 8)
-	batch_btn.disabled = not EquipSystem.can_any_batch_combine(_state)
-	batch_btn.pressed.connect(_on_batch_combine)
-	top_bar.add_child(batch_btn)
+	_btn_batch_combine = _make_btn("BATCH COMBINE", Vector2(104, 24), 8)
+	_btn_batch_combine.pressed.connect(_on_batch_combine)
+	top_bar.add_child(_btn_batch_combine)
 	equip_page.add_child(top_bar)
 
 	for w in GameData.get_weapons():
 		var wid: String = str(w.get("id", ""))
-		var unlocked: bool = _state.is_weapon_unlocked(wid)
-		var count: int = _state.get_weapon_count(wid)
-		var wlv: int = _state.get_weapon_level(wid)
-		var is_eq: bool = (wid == _state.equipped_weapon_id)
-		var enh_cost: BigNumber = StatCalc.weapon_enhance_cost(wlv)
-
 		var row := _make_card()
 		var vbox := VBoxContainer.new()
 		vbox.add_theme_constant_override("separation", 3)
@@ -399,7 +417,6 @@ func _rebuild_equip_tab() -> void:
 		icon.custom_minimum_size = Vector2(22, 22)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = load(str(w.get("icon", ""))) as Texture2D
-		icon.modulate = Color.WHITE if unlocked else Color(0.42, 0.42, 0.52)
 		top.add_child(icon)
 
 		var info := VBoxContainer.new()
@@ -408,15 +425,9 @@ func _rebuild_equip_tab() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 9)
 		title.add_theme_color_override("font_color", Color.from_string(str(w.get("color", "#ffffff")), Color.WHITE))
-		title.text = "%s  Lv.%d  x%d" % [str(w.get("name", "")), wlv, count]
 		var sub := Label.new()
 		sub.add_theme_font_size_override("font_size", 8)
 		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-		sub.text = "Eq +%d%% | Own +%d%% ATK (%s)" % [
-			int(round(StatCalc.weapon_equipped_bonus(_state, wid) * 100.0)),
-			int(round(StatCalc.weapon_owned_bonus(_state, wid) * 100.0)),
-			str(w.get("rarity", "")),
-		]
 		info.add_child(title)
 		info.add_child(sub)
 		top.add_child(info)
@@ -425,23 +436,57 @@ func _rebuild_equip_tab() -> void:
 		actions.add_theme_constant_override("separation", 4)
 		vbox.add_child(actions)
 
-		var eq_btn := _make_btn("EQUIPPED" if is_eq else ("EQUIP" if unlocked else "LOCKED"), Vector2(72, 22), 7)
-		eq_btn.disabled = (not unlocked) or is_eq
+		var eq_btn := _make_btn("EQUIP", Vector2(72, 22), 7)
 		eq_btn.pressed.connect(_on_equip_weapon.bind(wid))
 		actions.add_child(eq_btn)
 
-		var lv_btn := _make_btn("MAX" if wlv >= EquipSystem.MAX_WEAPON_LEVEL else "+LV (%sS)" % enh_cost.format(0), Vector2(78, 22), 7)
-		lv_btn.disabled = not EquipSystem.can_enhance(_state, wid)
+		var lv_btn := _make_btn("+LV", Vector2(78, 22), 7)
 		lv_btn.pressed.connect(_on_enhance_weapon.bind(wid))
 		actions.add_child(lv_btn)
 
+		var cmb_btn: Button = null
 		if wid != "mythic_1":
-			var cmb_btn := _make_btn("5->1 (%d/5)" % mini(count, 5), Vector2(74, 22), 7)
-			cmb_btn.disabled = not EquipSystem.can_combine(_state, wid)
+			cmb_btn = _make_btn("5->1", Vector2(74, 22), 7)
 			cmb_btn.pressed.connect(_on_combine_weapon.bind(wid))
 			actions.add_child(cmb_btn)
 
 		equip_page.add_child(row)
+		_equip_rows[wid] = {
+			"def": w, "icon": icon, "title": title, "sub": sub,
+			"eq_btn": eq_btn, "lv_btn": lv_btn, "cmb_btn": cmb_btn,
+		}
+	_refresh_equip_rows()
+
+
+func _refresh_equip_rows() -> void:
+	if _lbl_equip_summary == null:
+		return
+	_lbl_equip_summary.text = "EQUIP BONUS: +%d%% ATK" % int(round((StatCalc.equip_atk_multiplier(_state) - 1.0) * 100.0))
+	_btn_batch_combine.disabled = not EquipSystem.can_any_batch_combine(_state)
+	for wid in _equip_rows.keys():
+		var r: Dictionary = _equip_rows[wid] as Dictionary
+		var w: Dictionary = r["def"] as Dictionary
+		var unlocked: bool = _state.is_weapon_unlocked(wid)
+		var count: int = _state.get_weapon_count(wid)
+		var wlv: int = _state.get_weapon_level(wid)
+		var is_eq: bool = (wid == _state.equipped_weapon_id)
+		(r["icon"] as TextureRect).modulate = Color.WHITE if unlocked else Color(0.42, 0.42, 0.52)
+		(r["title"] as Label).text = "%s  Lv.%d  x%d" % [str(w.get("name", "")), wlv, count]
+		(r["sub"] as Label).text = "Eq +%d%% | Own +%d%% ATK (%s)" % [
+			int(round(StatCalc.weapon_equipped_bonus(_state, wid) * 100.0)),
+			int(round(StatCalc.weapon_owned_bonus(_state, wid) * 100.0)),
+			str(w.get("rarity", "")),
+		]
+		var eq_btn: Button = r["eq_btn"] as Button
+		eq_btn.text = "EQUIPPED" if is_eq else ("EQUIP" if unlocked else "LOCKED")
+		eq_btn.disabled = (not unlocked) or is_eq
+		var lv_btn: Button = r["lv_btn"] as Button
+		lv_btn.text = "MAX" if wlv >= EquipSystem.MAX_WEAPON_LEVEL else "+LV (%sS)" % StatCalc.weapon_enhance_cost(wlv).format(0)
+		lv_btn.disabled = not EquipSystem.can_enhance(_state, wid)
+		var cmb_btn: Button = r["cmb_btn"] as Button
+		if cmb_btn != null:
+			cmb_btn.text = "5->1 (%d/5)" % mini(count, 5)
+			cmb_btn.disabled = not EquipSystem.can_combine(_state, wid)
 
 
 func _rebuild_skill_tab() -> void:
@@ -833,6 +878,7 @@ func _play_sfx(sfx_name: String) -> void:
 
 func _select_tab(tab_name: String) -> void:
 	_active_tab = tab_name
+	_complete_hint_for("tab:" + tab_name)
 	_play_sfx("click")
 	for t in TAB_NAMES:
 		var is_active: bool = (t == tab_name)
@@ -841,7 +887,7 @@ func _select_tab(tab_name: String) -> void:
 		btn.add_theme_stylebox_override("hover", _style_tab_active if is_active else _style_tab_inactive)
 		(_tab_pages[t] as Control).visible = is_active
 	if tab_name == "equip":
-		_rebuild_equip_tab()
+		_refresh_equip_rows()
 	elif tab_name == "skill":
 		_rebuild_skill_tab()
 	elif tab_name == "quest":
@@ -865,6 +911,7 @@ func _on_skill_slot_gui_input(event: InputEvent, slot_idx: int) -> void:
 
 func _on_buy_enhance(stat_key: String) -> void:
 	if _state.try_buy_enhance(stat_key):
+		_complete_hint_for("tab:hero")
 		_refresh_currencies()
 		_refresh_hero_rows()
 		_update_footer()
@@ -894,7 +941,7 @@ func _on_equip_weapon(wid: String) -> void:
 func _on_enhance_weapon(wid: String) -> void:
 	if EquipSystem.enhance_weapon(_state, wid):
 		_refresh_currencies()
-		_rebuild_equip_tab()
+		_refresh_equip_rows()
 		_refresh_hero_rows()
 		_update_footer()
 		SaveManager.save_game()
@@ -907,7 +954,7 @@ func _on_combine_weapon(wid: String) -> void:
 		_show_toast("Forged %s!%s" % [str(w_next.get("name", "")), " (Equipped)" if bool(res["auto_equipped"]) else ""])
 		if _combat != null:
 			_combat.refresh_equipment()
-		_rebuild_equip_tab()
+		_refresh_equip_rows()
 		_refresh_tab_badges()
 		_update_footer()
 		_play_sfx("combine")
@@ -932,7 +979,7 @@ func _on_batch_combine() -> void:
 		_show_toast("Batch combined %dx!" % total)
 		if _combat != null:
 			_combat.refresh_equipment()
-		_rebuild_equip_tab()
+		_refresh_equip_rows()
 		_refresh_tab_badges()
 		_update_footer()
 		_play_sfx("combine")
@@ -948,7 +995,7 @@ func _on_rpc_combine_done(res: Dictionary) -> void:
 	_show_toast("Batch combined %dx! (Server)" % total)
 	if _combat != null:
 		_combat.refresh_equipment()
-	_rebuild_equip_tab()
+	_refresh_equip_rows()
 	_refresh_tab_badges()
 	_update_footer()
 
@@ -1074,11 +1121,13 @@ func _on_claim_quest(qid: String) -> void:
 
 
 func _on_boss_pressed() -> void:
+	_complete_hint_for("boss")
 	if _combat != null:
 		_combat.start_boss_fight()
 
 
 func _on_auto_pressed() -> void:
+	_complete_hint_for("boss")
 	if _combat != null:
 		_combat.set_auto_boss(not _state.auto_boss)
 	_refresh_auto_button()
@@ -1091,12 +1140,13 @@ func _on_currency_changed() -> void:
 	if not _state.shards.eq(_last_shards):
 		_last_shards = _state.shards.clone()
 		if _active_tab == "equip":
-			_rebuild_equip_tab()
+			_refresh_equip_rows()
 
 
 func _on_equipment_changed() -> void:
 	_refresh_hero_rows()
-	_rebuild_equip_tab()
+	if _active_tab == "equip":
+		_refresh_equip_rows()
 	_refresh_tab_badges()
 	_update_footer()
 
@@ -1493,7 +1543,7 @@ func _build_cloud_popup() -> void:
 	_cloud_overlay.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(316, 470)
+	panel.custom_minimum_size = Vector2(316, 500)
 	panel.add_theme_stylebox_override("panel", _style_panel)
 	center.add_child(panel)
 
@@ -1506,7 +1556,7 @@ func _build_cloud_popup() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
-	title.text = "CLOUD, RANK & AUDIO"
+	title.text = "SETTINGS, CLOUD & RANK"
 	var close_btn := _make_btn("X", Vector2(28, 22), 8)
 	close_btn.pressed.connect(_close_cloud_popup)
 	hdr.add_child(title)
@@ -1524,6 +1574,22 @@ func _build_cloud_popup() -> void:
 	audio_row.add_child(_btn_sfx_toggle)
 	audio_row.add_child(_btn_bgm_toggle)
 	vb.add_child(audio_row)
+
+	var display_row := HBoxContainer.new()
+	display_row.add_theme_constant_override("separation", 4)
+	_btn_dmg_toggle = _make_btn("DMG NUM: ON", Vector2(0, 24), 7)
+	_btn_dmg_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_dmg_toggle.pressed.connect(_on_toggle_damage_numbers)
+	_btn_shake_toggle = _make_btn("SHAKE: ON", Vector2(0, 24), 7)
+	_btn_shake_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_shake_toggle.pressed.connect(_on_toggle_shake)
+	_btn_notation_toggle = _make_btn("NUM: 1.2K", Vector2(0, 24), 7)
+	_btn_notation_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_notation_toggle.pressed.connect(_on_toggle_notation)
+	display_row.add_child(_btn_dmg_toggle)
+	display_row.add_child(_btn_shake_toggle)
+	display_row.add_child(_btn_notation_toggle)
+	vb.add_child(display_row)
 
 	_lbl_cloud_status = Label.new()
 	_lbl_cloud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1682,6 +1748,10 @@ func _refresh_cloud_popup() -> void:
 		_btn_sfx_toggle.text = "SFX: %s" % ("ON" if bool(am.get("sfx_enabled")) else "OFF")
 	if _btn_bgm_toggle != null and am != null:
 		_btn_bgm_toggle.text = "BGM: %s" % ("ON" if bool(am.get("bgm_enabled")) else "OFF")
+	if _btn_dmg_toggle != null:
+		_btn_dmg_toggle.text = "DMG NUM: %s" % ("ON" if GameSettings.damage_numbers else "OFF")
+		_btn_shake_toggle.text = "SHAKE: %s" % ("ON" if GameSettings.screen_shake else "OFF")
+		_btn_notation_toggle.text = "NUM: %s" % ("1.2e3" if GameSettings.notation == GameSettings.NOTATION_SCIENTIFIC else "1.2K")
 	var enabled: bool = SupabaseClient.is_enabled()
 	_btn_cloud_sync.disabled = not enabled
 	_btn_cloud_refresh.disabled = not enabled
@@ -1816,6 +1886,129 @@ func _on_account_verified(res: Dictionary, flow: String) -> void:
 
 
 ## "1.055" -> "5.5", "1.01" -> "1": compounding growth shown as a percentage.
+func _on_toggle_damage_numbers() -> void:
+	GameSettings.damage_numbers = not GameSettings.damage_numbers
+	GameSettings.save_to_disk()
+	_refresh_cloud_popup()
+
+
+func _on_toggle_shake() -> void:
+	GameSettings.screen_shake = not GameSettings.screen_shake
+	GameSettings.save_to_disk()
+	_refresh_cloud_popup()
+
+
+func _on_toggle_notation() -> void:
+	var sci: bool = GameSettings.notation == GameSettings.NOTATION_SCIENTIFIC
+	GameSettings.set_notation(GameSettings.NOTATION_SUFFIX if sci else GameSettings.NOTATION_SCIENTIFIC)
+	GameSettings.save_to_disk()
+	# Every number on screen is formatted text: redraw the views that show them.
+	_refresh_all()
+	_refresh_equip_rows()
+	_rebuild_skill_tab()
+	_rebuild_quest_tab()
+	_refresh_cloud_popup()
+
+
+func _build_hint_panel() -> void:
+	var cv: Control = get_node(combat_viewport_path) as Control
+	_hint_panel = PanelContainer.new()
+	_hint_panel.add_theme_stylebox_override("panel", _style_panel)
+	# Below the toast line (y 74..96), above the fighters, so it hides no combat.
+	_hint_panel.position = Vector2(8, 100)
+	_hint_panel.size = Vector2(344, 78)
+	_hint_panel.custom_minimum_size = Vector2(344, 0)
+	_hint_panel.visible = false
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	cv.add_child(_hint_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	_hint_panel.add_child(vb)
+	_lbl_hint = Label.new()
+	_lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_hint.add_theme_font_size_override("font_size", 8)
+	vb.add_child(_lbl_hint)
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 6)
+	btns.alignment = BoxContainer.ALIGNMENT_END
+	var skip_btn := _make_btn("SKIP TIPS", Vector2(76, 20), 7)
+	skip_btn.pressed.connect(_on_hint_skip_all)
+	var ok_btn := _make_btn("GOT IT", Vector2(64, 20), 7)
+	ok_btn.pressed.connect(_dismiss_hint)
+	btns.add_child(skip_btn)
+	btns.add_child(ok_btn)
+	vb.add_child(btns)
+
+
+func _hint_blocked() -> bool:
+	if _offline_overlay != null and _offline_overlay.visible:
+		return true
+	if _cloud_overlay != null and _cloud_overlay.visible:
+		return true
+	return _combat != null and _combat.is_boss_like_mode()
+
+
+func _maybe_show_hint() -> void:
+	if _hint_panel == null or _state == null or HintSystem.all_seen(_state) or _hint_blocked():
+		return
+	var id: String = HintSystem.next_hint(_state)
+	if id.is_empty():
+		return
+	var hint: Dictionary = HintSystem.get_hint(id)
+	_hint_id = id
+	_lbl_hint.text = "TIP: " + str(hint.get("text", ""))
+	_hint_panel.visible = true
+	_set_hint_target(_hint_target_control(str(hint.get("target", ""))))
+
+
+func _hint_target_control(target: String) -> Control:
+	if target == "boss":
+		return _btn_boss
+	if target.begins_with("tab:"):
+		return _tab_buttons.get(target.substr(4), null) as Control
+	return null
+
+
+func _set_hint_target(ctrl: Control) -> void:
+	if _hint_tween != null and _hint_tween.is_valid():
+		_hint_tween.kill()
+	if _hint_target != null and is_instance_valid(_hint_target):
+		_hint_target.self_modulate = Color.WHITE
+	_hint_target = ctrl
+	if ctrl == null:
+		return
+	# self_modulate, because the BOSS button already uses modulate for its state.
+	_hint_tween = create_tween().set_loops()
+	_hint_tween.tween_property(ctrl, "self_modulate", Color(1.0, 0.85, 0.35), 0.45)
+	_hint_tween.tween_property(ctrl, "self_modulate", Color.WHITE, 0.45)
+
+
+func _dismiss_hint() -> void:
+	if _hint_id.is_empty():
+		return
+	HintSystem.mark_seen(_state, _hint_id)
+	_hint_id = ""
+	_hint_check_timer = HINT_START_DELAY_SEC
+	if _hint_panel != null:
+		_hint_panel.visible = false
+	_set_hint_target(null)
+	SaveManager.save_game()
+
+
+func _on_hint_skip_all() -> void:
+	HintSystem.skip_all(_state)
+	_dismiss_hint()
+
+
+## The player did what the tip asks: count it as read.
+func _complete_hint_for(target: String) -> void:
+	if _hint_id.is_empty():
+		return
+	if str(HintSystem.get_hint(_hint_id).get("target", "")) == target:
+		_dismiss_hint()
+
+
 func _pct_label(growth: float) -> String:
 	var pct: float = (growth - 1.0) * 100.0
 	return ("%.0f" % pct) if is_equal_approx(pct, roundf(pct)) else ("%.1f" % pct)

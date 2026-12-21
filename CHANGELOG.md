@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 - **Balance simulator** (`godot/tests/balance_sim.gd`): plays a scripted regular player through the real combat loop and systems for 35 in-game days and reports time-to-stage, boss win rate, hero deaths and promotion times. `scripts/balance_check.py` runs it over several seeds and judges the median.
 - **Balance CI** (`.github/workflows/balance.yml`): fails when promotion pacing drifts more than ±25% from the targets or the hero starts dying instead of timing out.
@@ -13,6 +15,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - **Project docs:** `SPEC.md` (technical and functional spec), `DESIGN.md` (game, art, audio and UX design) and `AGENTS.md` (hard rules, commands and conventions for contributors and AI coding agents).
 - **Elemental affinities:** every enemy and zone has an element (Ember, Frost, Storm, Gale). A skill hit on the element it counters deals ×1.5 (`WEAK`), on its own element ×0.75 (`RESIST`); basic attacks are neutral. The zone element shows next to the wave bar and the Skill tab marks which skills counter or are resisted in the current zone.
 - **Daily missions and login streak:** five dailies (defeat 200 monsters, cast 40 skills, challenge 3 bosses, buy 10 enhancements, summon 5 times) and a 7-day login streak (10 → 40 Diamonds) in the Quest tab, resetting at 00:00 WIB. In cloud mode they are claimed through the new `rpc_claim_daily` on the server date, so moving the device clock cannot claim twice.
+- **First-session tips:** five one-time tips (enhancing, the BOSS button, summoning, equipping, skill slots) appear when each becomes useful, with the related button pulsing. GOT IT, SKIP TIPS or doing the action dismisses them; seen tips are kept in the save.
+- **Display settings** in the RANK popup, now *Settings, Cloud & Rank*: damage numbers on/off, screen shake on/off and number notation (`12.3K` or `1.23e4`). Saved per device in `user://settings.cfg`.
 - **Account linking (cloud mode):** *Secure account* turns the anonymous player into a permanent account with an email and a 6-digit code; *Sign in (other device)* loads that account's cloud save on a new phone or browser. No links or app deep links needed.
 - Migration `0008_dailies.sql`: `daily_claims` and `login_streaks` tables (read-only for players, RLS), `wib_today()` and `rpc_claim_daily`. CI checks that `dailies.json` rewards match the SQL.
 - **18 new milestone quests** (28 in total) for stages up to 200, levels up to 150, kills, boss clears and every promotion rank up to Mythril.
@@ -28,6 +32,7 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - Sunlit Meadow also spawns Moss Goblins, so every zone has at least two enemy types.
 
 ### Fixed
+- **Equip tab** rows are built once and updated in place, so a shard drop or equip change no longer rebuilds 24 rows (and can no longer swallow a tap).
 - **Web build stuck "OFFLINE (200)":** the browser already inflates gzip responses, and Godot tried to inflate them again, so every compressed Supabase reply failed even with HTTP 200. The leaderboard, summons, combines, daily claims and offline rewards all failed in cloud mode on Web. The client no longer asks for gzip.
 
 ## [0.2.2] - 2026-12-21

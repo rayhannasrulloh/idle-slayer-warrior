@@ -100,6 +100,7 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 - **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 8 hours. It is shown in a welcome-back popup with a single CLAIM button.
 - **Milestone quests (28):** they point the player at every system early (first summon, first combine, first enhance), then mark the long arc: stages 20–200, levels 25–150, kill and boss counts, and every promotion rank. The final quest requires Mythril. Rewards are deliberately modest so they celebrate progress without skipping it.
 - **Daily missions (5) and a login streak**, reset at 00:00 WIB (UTC+7). The dailies ask for things a normal session already does (kills, skills, boss challenges, enhancements, summons), so they reward showing up rather than grinding. The boss daily counts *challenges*, not wins, so it never blocks a stuck player. The streak pays 10 → 40 Diamonds over a 7-day cycle and forgives nothing: a missed day restarts at day 1. In total about 80 Diamonds a day.
+- **First-session tips:** five one-time tips explain enhancing, the BOSS button, summoning, equipping and skill slots exactly when each becomes useful, one at a time, and can be skipped for good.
 - **Account linking:** a guest can secure their save with an email and a 6-digit code, then sign in on another device with the same email. No passwords, no links to tap.
 
 ### 3.7 Pacing targets
@@ -191,14 +192,15 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - **SKILL:** slots, presets and the skill list.
   - **SUMMON:** weapon and skill pulls (1× and 10×).
   - **QUEST:** milestone list with CLAIM buttons.
-- **Footer:** the build and cloud status line, plus a RANK button that opens the *Cloud, Rank & Audio* popup (leaderboard, display name, manual sync, SFX/BGM toggles).
+- **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, leaderboard, display name, manual sync).
 - **Badges:** `HERO*` when growth points are unspent, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.
 - **QUEST tab:** a DAILY section (login streak + 5 dailies) above the MILESTONES list.
 - **Cloud popup:** an ACCOUNT section (email, *Secure account*, *Sign in (other device)*, code + *Verify*). Signing in warns that it replaces this device's progress.
 - **Feedback:**
   - A toast line for important events (boss, drop, level up, promotion, errors such as "Clear the wave first!").
-  - Floating numbers for combat.
-  - A short camera shake on big hits.
+  - Floating numbers for combat (can be turned off).
+  - A short camera shake on big hits (can be turned off).
+  - A TIP banner under the toast line for first-session tips, with the related button pulsing.
 
 ### 6.2 UX rules
 
@@ -211,7 +213,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - Autosave every 10 s and on every important event.
   - In cloud mode, the newer save wins and the player sees a "Cloud save synced!" toast.
 - **Honest UI:**
-  - Show real numbers (BigNumber suffixes K, M, B, T, Qa, Qi, Sx, then aa, ab, …) and real growth rates (for example "Base ATK … (+10, +5.5%/lv)").
+  - Show real numbers (BigNumber suffixes K, M, B, T, Qa, Qi, Sx, then aa, ab, …, or scientific `1.23e4` if the player prefers) and real growth rates (for example "Base ATK … (+10, +5.5%/lv)").
   - Disable buttons that cannot act: the BOSS button stays dim until the wave is full, and the TRIAL button is disabled during fights.
 - **Typography:** one pixel font, *VCR OSD Mono*, in small sizes (7–12 px). Key text gets a dark outline. Gold `#FCE47E` is for headings and the stage banner, moonwhite is for body text, and steel grey is for secondary text.
 - **Colors with meaning:**
@@ -231,5 +233,6 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 ## 8. Roadmap pointer
 
 v0.3.0 milestones are in [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md). Status:
-- **Done:** M0 (release operations), M1 (balance simulator and rework), M2 (content to Stage 200), M3 (elements, dailies and login streak, account linking).
-- **Next:** M4 (onboarding hints, settings, equip tab polish, web size). Ascension (prestige) is planned for v0.4.0.
+- **Done:** M0 (release operations), M1 (balance simulator and rework), M2 (content to Stage 200), M3 (elements, dailies and login streak, account linking), M4 (first-session tips, display settings, equip tab refresh in place).
+- **Released:** `v0.3.0` (2026-12-21). A smaller custom Web template (4.4) is deferred.
+- **Next:** v0.4.0, with Ascension (prestige).

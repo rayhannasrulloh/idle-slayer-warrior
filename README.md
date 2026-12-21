@@ -10,7 +10,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ## Features
 
-> Latest release: **`v0.2.2`**. The list below describes the `v0.3.0` development line (balance rework + content to Stage 200); see [CHANGELOG.md](CHANGELOG.md) `[Unreleased]`.
+> Latest release: **`v0.3.0`** (balance rework, content to Stage 200, elements, dailies and login streak, account linking, first-session tips and display settings). See [CHANGELOG.md](CHANGELOG.md).
 
 - **Mobile-first `360x640` portrait combat:** an auto-battling hero against pooled enemies, a 30-second boss after every wave, 4 tintable grayscale VFX, AoE-staggered damage text and the `VCR OSD Mono` pixel font.
 - **8 zones to Stage 200:**
@@ -28,6 +28,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - **28 milestone quests**, ending with Mythril, plus **5 daily missions and a 7-day login streak** (reset 00:00 WIB; server-dated in cloud mode).
 - **Account linking:** secure a guest save with email + 6-digit code and sign in on another device.
 - **Offline rewards:** `50%` efficiency, `8h` cap.
+- **First-session tips** that show up once, when each system becomes useful (skippable), and **display settings**: damage numbers, screen shake, `12.3K` or `1.23e4` notation.
 - **Pacing kept honest by a balance simulator:**
   - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
   - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.
