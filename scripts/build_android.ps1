@@ -18,6 +18,17 @@ $ProjDir = Join-Path $RepoRoot "godot"
 $OutDir = Join-Path $RepoRoot "build\android"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
+# Fall back to the credentials file written by create_release_keystore.ps1 -Generate.
+$credFile = Join-Path $env:USERPROFILE ".android\idle-slayer-warrior-release.jks.credentials"
+if ([string]::IsNullOrWhiteSpace($env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH) -and (Test-Path $credFile)) {
+    foreach ($line in Get-Content $credFile) {
+        if ($line -match '^(GODOT_ANDROID_KEYSTORE_RELEASE_[A-Z]+)=(.*)$') {
+            Set-Item -Path ("env:" + $Matches[1]) -Value $Matches[2]
+        }
+    }
+    Write-Host "Using release keystore credentials from $credFile"
+}
+
 $ksPath = $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH
 $ksUser = $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER
 $ksPass = $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD

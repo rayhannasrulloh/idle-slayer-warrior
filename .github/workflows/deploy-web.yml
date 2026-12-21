@@ -30,7 +30,9 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "Vercel secrets (VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID) are unset; skipping deploy."
+            echo "::warning title=Web deploy skipped::Vercel secrets (VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID) are not set, so nothing was deployed. Add them under Settings -> Secrets and variables -> Actions."
+            echo "### :warning: Web deploy skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Vercel secrets are not set; https://idle-slayer-warrior.vercel.app was **not** updated." >> "$GITHUB_STEP_SUMMARY"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
