@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 - **Balance simulator** (`godot/tests/balance_sim.gd`): plays a scripted regular player through the real combat loop and systems for 35 in-game days and reports time-to-stage, boss win rate, hero deaths and promotion times. `scripts/balance_check.py` runs it over several seeds and judges the median.
 - **Balance CI** (`.github/workflows/balance.yml`): fails when promotion pacing drifts more than ±25% from the targets or the hero starts dying instead of timing out.

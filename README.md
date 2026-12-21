@@ -10,7 +10,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ## Features
 
-> Latest release: **`v0.2.2`**. The list below describes the `v0.3.0` development line (balance rework + content to Stage 200); see [CHANGELOG.md](CHANGELOG.md) `[Unreleased]`.
+> Latest release: **`v0.3.0`** (balance rework, content to Stage 200, elements, dailies and login streak, account linking, first-session tips and display settings). See [CHANGELOG.md](CHANGELOG.md).
 
 - **Mobile-first `360x640` portrait combat:** an auto-battling hero against pooled enemies, a 30-second boss after every wave, 4 tintable grayscale VFX, AoE-staggered damage text and the `VCR OSD Mono` pixel font.
 - **8 zones to Stage 200:**

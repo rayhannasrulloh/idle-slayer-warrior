@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.3.0 "Beyond the Keep"
 
-> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2, M3 (3.1–3.3) and M4 (4.1–4.3) done; 4.4 deferred; next is the v0.3.0 release. Migration `0008` applied and live-tested (14/14, 2026-12-21). Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
+> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2, M3 (3.1–3.3) and M4 (4.1–4.3) done; 4.4 deferred. **Released as `v0.3.0` on 2026-12-21.** Migration `0008` applied and live-tested (14/14, 2026-12-21). Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
 > **Theme:** turn Stage 21+ into a real journey up to the Mythril promotion (Stage 170), keep player progress safe across devices, and give players a reason to come back every day.
 
 ## 1. Where v0.2.2 Stands

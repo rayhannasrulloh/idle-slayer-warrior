@@ -234,4 +234,5 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 
 v0.3.0 milestones are in [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md). Status:
 - **Done:** M0 (release operations), M1 (balance simulator and rework), M2 (content to Stage 200), M3 (elements, dailies and login streak, account linking), M4 (first-session tips, display settings, equip tab refresh in place).
-- **Next:** the v0.3.0 release. A smaller custom Web template (4.4) is deferred. Ascension (prestige) is planned for v0.4.0.
+- **Released:** `v0.3.0` (2026-12-21). A smaller custom Web template (4.4) is deferred.
+- **Next:** v0.4.0, with Ascension (prestige).
