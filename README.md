@@ -27,7 +27,8 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - `godot/` — Godot 4.6 project (`assets/`, `data/`, `src/`, `tests/`)
 - `supabase/` — Database migrations, RLS policies, and RPC functions
 - `web/` — Vercel static deployment config
-- `docs/` — [PLAN.md](docs/PLAN.md), [BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md), [ASSET_SPEC.md](docs/ASSET_SPEC.md)
+- [SPEC.md](SPEC.md) — technical & functional specification; [DESIGN.md](DESIGN.md) — game, art & UX design; [AGENTS.md](AGENTS.md) — rules and commands for contributors and AI coding agents
+- `docs/` — [PLAN.md](docs/PLAN.md), [BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md), [ASSET_SPEC.md](docs/ASSET_SPEC.md), [ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md), [QA_ANDROID.md](docs/QA_ANDROID.md)
 
 ## Quick Start (Local / Offline Mode)
 

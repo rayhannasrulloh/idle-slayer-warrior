@@ -1,0 +1,318 @@
+# SPEC.md: IDLE SLAYER WARRIOR Technical & Functional Specification
+
+> **Status:** describes the code on the v0.3.0 development line (M0–M2 done: balance rework and content to Stage 200). The last released version is `v0.2.2`. Where this spec and the code disagree, the code and its tests win; fix whichever is wrong.
+> Related: [AGENTS.md](AGENTS.md) (how to work in the repo), [DESIGN.md](DESIGN.md) (game and visual design), [docs/BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md) (formulas and pacing), [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md) (milestones).
+
+## 1. Product scope
+
+| Item | Value |
+|---|---|
+| Genre | Single-player 2D pixel-art idle action RPG (auto-battling hero, manual upgrades) |
+| Engine | Godot **4.6.2**, GDScript, **GL Compatibility** renderer (WebGL 2) |
+| Resolution | `360 × 640` portrait viewport, `canvas_items` stretch, `expand` aspect, nearest-neighbor filtering |
+| Targets | Web (Vercel, single-threaded export) and Android APK (`arm64-v8a`, portrait, target SDK 35) |
+| Backend | Optional Supabase (Postgres + Auth anonymous sign-in + RLS + RPC). Without it: `LOCAL_ONLY` |
+| Licenses | Code MIT (`LICENSE`), original assets CC0 1.0 (`LICENSE-ASSETS`), font VCR OSD Mono (free, see `CREDITS.md`) |
+| Non-goals | Real-money purchases, ads, multiplayer combat, full server-authoritative combat |
+
+## 2. Architecture
+
+### 2.1 Autoloads (`godot/project.godot`, in load order)
+
+| Autoload | Script | Responsibility |
+|---|---|---|
+| `EventBus` | `src/core/EventBus.gd` | Global signals (§2.3). No state. |
+| `SaveManager` | `src/core/SaveManager.gd` | Owns the live `GameState`; local save/load, autosave, cloud conflict resolution, offline time detection |
+| `SupabaseClient` | `src/net/SupabaseClient.gd` | Anonymous auth, session refresh, save push/pull, leaderboard, economy RPCs; request queue |
+| `AudioManager` | `src/core/AudioManager.gd` | Pooled SFX (8 players), per-zone BGM with crossfade, audio prefs. No-op when headless |
+
+### 2.2 Scenes and runtime modules
+
+- `src/ui/LoadingScreen.tscn` (main scene) shows the version and loads `SafeAreaRoot.tscn` in the background.
+- `src/ui/SafeAreaRoot.tscn` holds the whole game UI. `SafeAreaRoot.gd` applies the display safe area (notches, gesture bars). It contains:
+  - `CombatViewport`: parallax layers (`Sky`, `ParallaxMountains`, `ParallaxTrees`, `ParallaxGround`), `CombatLoop` (Node2D), `TopHUD` (currency chips, AUTO, BOSS), `StageBanner`, `WaveBar` and `ToastLabel`.
+  - `BottomPanel`: HP, MP and EXP bars, a 6-slot `SkillBar` and the tab area.
+  - `GameHUD` (Node), which builds the tabs and popups in code and wires the UI to `EventBus`.
+- `src/combat/`:
+  - `CombatLoop`: the state machine, spawning, damage, rewards and drops.
+  - `HeroController`: the hero sprite and weapon in hand.
+  - `EnemyActor` and `EnemyPool`: pooled enemies.
+  - `BossController`: the boss timer and outcome.
+  - `VfxPool`: 4 grayscale VFX, tinted at runtime.
+  - `DamageTextPool`: pooled floating numbers; AoE hits stagger vertically.
+- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `OfflineProgress`).
+- `src/core/`:
+  - `GameState`: the player state.
+  - `GameData`: a static JSON content loader.
+  - `BigNumber`: a mantissa/exponent number type.
+  - `AppConfig`: reads the optional `res://config.gd`.
+
+### 2.3 Events (`EventBus`)
+
+`currency_changed`, `vitals_changed(hp, max_hp, mp, max_mp)`, `exp_changed(level, exp_cur, exp_req)`, `stage_changed(stage, zone_name)`, `wave_progress_changed(kills, quota)`, `mode_changed(mode)`, `boss_timer_changed(remaining, total)`, `boss_hp_changed(hp, max_hp, boss_name)`, `skill_state_changed(slot_idx, progress, max_val, is_strike, ready)`, `stats_changed`, `equipment_changed`, `skills_changed`, `quests_changed`, `toast_message(text)`, `save_completed`, `state_reloaded` (the whole state was replaced, for example when a newer cloud save wins), `cloud_status_changed(text)`, `leaderboard_updated(entries)`.
+
+Systems and combat emit; UI listens. Systems never reference UI nodes.
+
+## 3. Data model
+
+### 3.1 `GameState` (save format `SAVE_VERSION = 4`)
+
+| Group | Fields |
+|---|---|
+| Currencies (`BigNumber`) | `gold` (start 0), `diamonds` (start 100), `shards` (start 0) |
+| Progress | `level`, `exp` (BigNumber), `stage`, `max_stage_reached`, `wave_kills`, `auto_boss`, `promotion_rank` (0 = Wood … 6 = Mythril) |
+| Enhance | `enhance_levels{atk,hp,regen,crit_rate,crit_dmg,execute_rate,execute_dmg}`, `growth_points`, `growth_alloc{str,hp,vit,cri,luk}` (3 points per level) |
+| Weapons | `equipped_weapon_id` (default `common_4`), `owned_weapons{id:count}`, `unlocked_weapons[]`, `weapon_levels{id:lv}` |
+| Skills | `skill_levels{id:lv}` (starters `ember_arc`, `frost_lance`, `cinder_burst`), `skill_presets` (3 presets × 6 slots), `active_skill_preset`, `active_skill_ids` |
+| Counters | `weapon_summons`, `skill_summons`, `combines_done`, `total_kills`, `bosses_defeated`, `claimed_quests[]` |
+| Vitals / time | `hero_hp`, `hero_mp`, `last_save_unix`, `last_offline_claim_unix` |
+
+Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `{m, e}`. `apply_dict` must accept every older version:
+- Legacy weapon IDs from v1–v3 are migrated (for example `legendary` becomes `legendary_4`).
+- Unknown weapon IDs are dropped.
+- An unknown equipped weapon falls back to `common_4`.
+- Skill levels are clamped to Lv.50.
+
+### 3.2 Content files (`godot/data/*.json`, loaded by `GameData`)
+
+| File | Root | Entry fields |
+|---|---|---|
+| `enemies.json` | `enemies{id:…}` | `id, name, sprite, frame_w, frame_h, hframes, ground_offset_y, hp_mult, atk_mult, gold_mult, exp_mult, speed, attack_range, attack_interval, [is_boss], tags{idle,move,attack,dead:[from,to]}` |
+| `stages.json` | `zones[]`, `boss_time_limit` (30.0), `loop_after_stage` (200), `loop_length` (50) | zone: `name, bg, bgm, from_stage, to_stage, enemies[] (≥2), boss, drop_weapons[]` |
+| `weapons.json` | `weapons[]` (24, ordered weakest → strongest) | `id (rarity_grade, e.g. epic_3), name, rarity, grade (IV..I), inhand, icon, equipped_atk_bonus, owned_atk_bonus, color` |
+| `skills.json` | `skills[]` (8) | `id, name, element, trigger_type, req_strikes, cooldown, duration, mp_cost, coeff, max_targets, tint, rarity` + trigger-specific (`atk_spd_bonus`, `total_atk_bonus`, `cd_reduce_ratio`, `buff_atk_base`, `buff_atk_missing_hp`) |
+| `promotions.json` | `promotions[]` (7) | `rank, id, name, rec_stage, stat_mult, exp_bonus, gold_bonus, trial_reward_dia, color` |
+| `quests.json` | `quests[]` (28) | `id, title, desc, metric, target, reward_type (gold/diamonds/shards), reward_amount` |
+
+Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, `bosses_defeated`, `weapon_summons`, `skill_summons`, `combines_done`, `max_stage_reached`, `level`, `promotion_rank`.
+
+`GameData` helpers:
+- `get_zone_for_stage(stage)`: past the last zone's range, the last zone is used.
+- `get_zone_name(stage)`: adds ` +N` past stage 200, with `N = floor((stage-201)/50)+1`.
+- `get_zone_loop(stage)`
+- `get_trial_boss_id(rank)`: the boss of the zone containing that rank's `rec_stage`.
+- `get_weapon_index(id)`
+- `get_boss_time_limit()`
+
+### 3.3 `BigNumber`
+
+`{m: float, e: int}`, normalized to `1 ≤ m < 10` or zero. Operations: `add`, `sub`, `sub_clamped`, `mul`, `mul_float`, `div`, `div_float`, `pow_base`, `pow_int`, `floor_val`, `cmp`/`eq`/`gt`/`gte`/`lt`/`lte`, `max_val`/`min_val`. `format(decimals)` uses the suffixes `"" K M B T Qa Qi Sx`, then `aa`, `ab`, …. The type is mirrored in SQL by `bn_*` helper functions.
+
+## 4. Gameplay rules
+
+### 4.1 Combat loop (`CombatLoop`, modes `FARMING`, `BOSS_FIGHT`, `PROMO_TRIAL`)
+
+- **Farming.** Enemies from the zone's `enemies` list spawn at `x ∈ [260, 342]` and walk toward the hero (`x = 82`, ground `y = 240`). The hero auto-attacks at `attack_speed` hits per second (base 1.4, cap 4.0) within range 90. Each kill:
+  - gives gold and EXP (with bonus multipliers);
+  - adds `+1 wave_kills`, capped at the quota;
+  - rolls drops (§4.6).
+- **Wave quota:** `clamp(5 + floor((stage-1)/15), 5, 14)` kills.
+- **Stage boss.** Available only once the wave quota is full; this applies to both the BOSS button and AUTO. The fight:
+  - uses the zone boss, `boss_hp(stage)` and `boss_atk(stage)`, and a 30 s time limit;
+  - heals the hero fully at the start.
+  - **Win:**
+    - Rewards: gold, EXP, `1 + floor(stage/5)` shards (× luck) and **+20 diamonds**.
+    - Progress: `stage + 1`, `max_stage_reached` updated, `wave_kills` reset to 0, biome and BGM updated.
+    - Drops and saves: rolls a 5% bonus weapon drop and saves (`boss_clear`).
+  - **Timeout or hero death:** back to farming with full HP. `wave_kills` stays full, so a retry is immediate.
+- **Auto boss** (`auto_boss`) starts the boss automatically whenever the quota is full.
+- **Promotion trial.** Can be started at any time while not in a boss fight; `rec_stage` is only a recommendation shown in the UI. The fight:
+  - uses the boss from `get_trial_boss_id(next_rank)`, with HP and ATK equal to the stage boss at `rec_stage`, and a 30 s limit;
+  - gives no gold or EXP.
+  - **Win:** `promotion_rank = next`, plus `trial_reward_dia` diamonds; saves (`promotion`).
+  - **Failure:** toast only, no penalty.
+- **Hero death while farming:** the hero is revived at full HP immediately; there is no penalty.
+- **Skills:**
+  - Up to 6 slots: 3 at the start, plus one more at max stage 2, 4 and 7. There are 3 presets.
+  - `ACTIVE_CD` fires when its cooldown is ready and MP is enough; `ACTIVE_STRIKE` fires every `req_strikes` basic hits.
+  - `BUFF_DURATION` grants a temporary ATK bonus. `PASSIVE` costs 0 MP and is always on.
+  - MP is 100 and regenerates at 6/s.
+  - Each skill level above 1 adds +15% coefficient (passives: +2% ATK SPD or +5% ATK per level). The cap is Lv.50.
+- `step(delta)` is the single update entry point. It is deterministic for a given `rng.seed` and used directly by the tests and the balance sim.
+
+### 4.2 Damage
+
+```text
+damage = BaseATK × EquipMult × SkillATKMult × PromotionMult × CritMult × ExecuteMult × SkillCoeff
+BaseATK       = (500 + 5·(Lv-1) + 5·STR + 10·ATKLv) × 1.055^ATKLv          (BigNumber)
+EquipMult     = 1 + equipped_atk_bonus·(1+0.05·wLv) + Σ_unlocked owned_atk_bonus·(1+0.02·wLv)
+SkillATKMult  = 1 + Σ passive total_atk_bonus + active buff bonus
+Crit          = rate 5% + 0.1%/lv (max 100%); mult 1.5 + 0.02/lv + 0.002·CRI
+Execute       = unlocked at max stage 20; rate 0.1%/lv (max 50%); mult 2.0 + 0.05/lv
+SkillCoeff    = 1.0 for basic attacks; skill coeff × (1 + 0.15·(skillLv-1))
+```
+
+Hero survivability:
+- `MaxHP = (250 + 30·(Lv-1) + 30·HPpts + 80·HPLv) × 1.01^HPLv × PromotionMult`
+- `HPRegen = 5 + 5·VIT + 6·RegenLv` per second
+
+### 4.3 Enemies and economy curves (`StatCalc`)
+
+| Quantity | Formula | Server-mirrored? |
+|---|---|---|
+| Mob HP | `1400 × 1.307^(s-1) × hp_mult` | no |
+| Mob ATK | `(9 + 4.5·(s-1)) × 1.035^(s-1) × atk_mult` | no |
+| Mob gold | `8 × 1.19^(s-1) × gold_mult × area` (area = `1.25^floor((s-50)/20)` past 50) | **yes** |
+| Mob EXP | `14 × 1.16^(s-1) × exp_mult` | **yes** |
+| Boss HP | mob HP × 20 (× 32 on every 10th stage) | no |
+| Boss ATK | mob ATK × 1.85 | no |
+| Boss gold / EXP | mob gold × 12 / mob EXP × 10 | **yes** |
+| Level EXP | `45 × 1.22^(Lv-1)` | **yes** |
+
+### 4.4 Upgrades
+
+- **Gold enhancements:** ATK, HP, Regen, Crit Rate (max Lv.950), Crit DMG, Execute Rate (max Lv.500) and Execute DMG.
+  - Costs:
+    - ATK: `25,000 × 1.065^lv`
+    - HP: `10 × 1.058^lv`
+    - Both ATK and HP get a +25% cost step every 5,000 levels.
+    - Regen: `15 × 1.07^lv`
+    - Crit Rate: `50 × 1.035^lv`
+    - Crit DMG: `40 × 1.055^lv`
+    - Execute Rate: `250 × 1.12^lv`
+    - Execute DMG: `200 × 1.09^lv`
+  - The Execute enhancements unlock at Stage 20.
+- **Growth points:** 3 per level, spent on:
+  - STR: +5 ATK
+  - HP: +30 HP
+  - VIT: +5 regen
+  - CRI: +0.2% crit multiplier
+  - LUK: +0.5% gold and shards
+- **Weapons:**
+  - **Enhance:** up to Lv.200 with shards; cost `2 × 1.06^lv`.
+  - **Combine:** 5 copies of a weapon become 1 copy of the next weapon in order. **Batch combine** cascades through the whole list in one pass, then auto-equips the best newly forged weapon only if it outranks the equipped one.
+  - **Unlocking:** an unlocked weapon stays collected forever, even at 0 copies. It stays equippable and keeps its owned bonus.
+- **Promotions:**
+
+  | Rank | Wood | Copper | Iron | Bronze | Silver | Gold | Mythril |
+  |---|---|---|---|---|---|---|---|
+  | rec_stage | 1 | 15 | 35 | 60 | 105 | 140 | 170 |
+  | stat_mult (ATK & HP) | 1 | 2 | 5 | 15 | 35 | 100 | 300 |
+  | exp_bonus | 0 | +10% | +20% | +35% | +50% | +75% | +100% |
+  | gold_bonus | 0 | 0 | +15% | +25% | +40% | +60% | +80% |
+  | trial reward (diamonds) | 0 | 50 | 80 | 120 | 180 | 250 | 400 |
+
+### 4.5 Summons (diamonds)
+
+- **Weapons:** 10 per pull, or 90 for 10 pulls. Weights are in `SummonSystem.WEAPON_WEIGHTS` and sum to 100. Common IV has weight 30; Mythic I has 0.02.
+- **Skills:** 15 per pull, or 135 for 10 pulls. Rarity weights: Common 30, Uncommon 20, Rare 12, Epic 5, Legendary 2.
+  - A duplicate levels the skill up.
+  - A duplicate past Lv.50 gives +5 shards instead.
+- **Cloud mode:** summons run server-side via `rpc_summon`. The weights and costs must match the SQL.
+
+### 4.6 Drops
+
+- **Farm kill weapon drop:** chance `clamp(0.001 + 0.0001·stage, 0.001, 0.005)`. The weapon is picked uniformly from the zone's `drop_weapons`.
+- **Farm kill shard drop:** 2.5% chance, `1 + floor(stage/15)` shards (× luck).
+- **Boss clear:** 5% weapon drop from the zone table.
+- **Drop table progression:** one grade per zone, from Commons in Sunlit Meadow up to `legendary_4..legendary_2 + mythic_4` in the Abyssal Throne (see `stages.json`).
+
+### 4.7 Quests
+
+- There are 28 one-time milestone quests.
+- A quest is claimable when `metric ≥ target`. Claiming grants its reward and records the ID in `claimed_quests`.
+- The list ends with `q_promo_mythril` (`promotion_rank ≥ 6`).
+- The QUEST tab shows a `*` badge when a quest is claimable.
+
+### 4.8 Offline progress
+
+- **Trigger:** at boot, `elapsed = now − max(last_save_unix, last_offline_claim_unix)`.
+- **Eligibility:** at least 300 s away. Time counted is capped at 8 h.
+- **Reward (50% efficiency):**
+  - one estimated kill every 4 s, giving mob gold and EXP at the current stage, multiplied by the bonus multipliers;
+  - plus `floor(sec/1800)` shards (× luck).
+- **UI:** shown in a popup and claimed with a button. Android Back also claims it.
+- **Cloud mode:** the claim goes through `rpc_claim_offline_reward`, which uses the server clock and `last_seen_at`. Only gaps of 300 s or more count; time spent playing online does not.
+
+## 5. Persistence and cloud
+
+### 5.1 Local save (`SaveManager`)
+
+- File: `user://save.json`. This maps to IndexedDB on Web and app storage on Android.
+- Autosave every 10 s, plus on close (`NOTIFICATION_WM_CLOSE_REQUEST`) and pause (`NOTIFICATION_APPLICATION_PAUSED`).
+- Event saves with these reasons trigger an immediate cloud sync: `boss_clear`, `promotion`, `summon`, `combine`, `offline_claim`, `pause`, `close`, `manual`.
+
+### 5.2 Cloud mode (`SupabaseClient`)
+
+- **Enabled** when `config.gd` defines a non-empty `SUPABASE_URL` and `SUPABASE_ANON_KEY` (`AppConfig.is_cloud_enabled()`). CI injects them for production web builds; they are never committed.
+- **Auth:**
+  - Uses anonymous sign-in. The session is stored in `user://supabase_session.json`.
+  - A refresh failing for network or 5xx reasons keeps the session; only a 400, 401 or 403 drops it.
+- **Sync:**
+  - The client pushes a dirty state every 180 s, or immediately for the reasons in §5.1 (minimum 2 s apart).
+  - At boot the client pulls the cloud save. `choose_newer_save` picks the newer `last_save_unix`, breaking ties with `max_stage_reached`. If there is no local file, the remote save wins.
+- **Leaderboard:** `leaderboard_entries`, top 10 by stage, then level. Display names are sanitized to 2–20 characters.
+- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()` and `rpc_claim_offline_reward()`. The client pushes local state first, then applies the RPC result as a delta to the live state.
+
+### 5.3 Database (`supabase/migrations`, applied in order, append-only)
+
+| Migration | Content |
+|---|---|
+| `0001_init` | `player_saves(user_id PK, save_version, state_json, updated_at)`, `leaderboard_entries(user_id PK, display_name, max_stage_reached, level, bosses_defeated, updated_at)`, RLS own-row policies, public leaderboard read |
+| `0002_rpc_anticheat` | Integrity trigger, `bn_*` BigNumber SQL helpers, the three RPCs (`SECURITY DEFINER`, `FOR UPDATE`, server RNG and clock) |
+| `0003_grants` | Explicit `anon` / `authenticated` grants |
+| `0004_v020_weapons` | 24-weapon migration, RPC updates |
+| `0005_offline_fix` | `last_seen_at`; offline counts only gaps of 300 s or more |
+| `0006_design_rules` | Bounded growth of `max_stage_reached` and diamonds on direct writes; leaderboard cannot exceed the player's own save; skill cap; combine auto-equip rule |
+| `0007_upsert_limits_fix` | First-insert limits apply only when no save row exists |
+
+Security properties:
+- RLS on every table.
+- No `service_role` key anywhere.
+- RPCs are `SECURITY DEFINER` with `search_path = public, pg_temp` and revoked from `public, anon`.
+
+Combat itself is client-side; the server limits are a mitigation, not full authority.
+
+## 6. Audio
+
+- SFX: `hit`, `crit`, `skill`, `die`, `click`, `boss_horn`, `boss_clear`, `level_up`, `summon`, `combine`.
+  - 8 pooled players, with a minimum interval of 45 ms per sound.
+  - `hit` and `die` get ±5% pitch variation.
+- BGM:
+  - One loop per zone (`bgm_<zone>.wav`, 16 kHz mono, 6.9–10.7 s).
+  - `AudioManager.play_stage_bgm(stage)` is called from the HUD's stage-change handler. It switches tracks with a 0.8 s crossfade between two players, from −12 dB down to −40 dB.
+  - The loop end is computed from the stream length (the files are QOA-compressed).
+- On Web, music starts after the first input event (browser autoplay rules).
+- The SFX and BGM toggles persist in `user://audio.cfg`.
+
+## 7. Platform requirements
+
+- **Web:**
+  - Single-threaded export: no `SharedArrayBuffer`, no COOP/COEP headers.
+  - Content-hashed filenames (`index.<hash>.*`), with long cache times for hashed files and `no-cache` for `index.html`. A `version.json` reports the build.
+- **Android:**
+  - Portrait only. Back closes popups first (`quit_on_go_back=false`) and saves before quitting.
+  - The HUD respects the display safe area.
+  - Release builds are signed with a keystore kept outside the repo. The device checklist is `docs/QA_ANDROID.md`.
+- **Performance:**
+  - Pooled enemies, VFX and damage text.
+  - Static content is cached by `GameData`, and background textures are cached per path.
+- **Versioning:** `application/config/version` in `project.godot` is the single source. The Android version name, the loading screen, the web shell and `version.json` all derive from it, and the CHANGELOG must have a matching heading (CI checks this).
+
+## 8. Build, CI and deploy
+
+| Workflow | Trigger | Does |
+|---|---|---|
+| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `godot-tests`: headless import, `test_runner.gd`, smoke boot |
+| `balance.yml` | push or PR to `main` touching `godot/src/**`, `godot/data/**`, the sim, the checker or the workflow | 16-seed balance sim; fails on pacing drift beyond ±25% or a survivability breach |
+| `deploy-web.yml` | push to `main` touching `godot/**`, `web/**`, the build script or the workflow | Exports the web build, injects the optional Supabase config, deploys to Vercel production. Skips visibly when secrets are missing |
+| `supabase-keepalive.yml` | cron every 3 days | Pings Supabase so the free tier does not pause |
+
+Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release signing reads `GODOT_ANDROID_KEYSTORE_RELEASE_*` or `~/.android/idle-slayer-warrior-release.jks.credentials`.
+
+## 9. Testing and acceptance
+
+- **`godot/tests/test_runner.gd`** (headless; 636 assertions on this line) covers:
+  - BigNumber math and formatting; StatCalc formulas; progression; promotions; offline rewards.
+  - Weapons (24, ordered, weights sum to 100) and legacy save migration.
+  - Zones: stages 1–200 covered, ≥ 2 mob types per zone, every sprite, background and BGM exists, drop tables never regress, `+N` loop names, trial bosses.
+  - Quests: at least 25, unique IDs, the last one requires Mythril.
+  - Save round-trip; the cloud offline/RPC delta application; the combat loop and pools.
+- **`godot/tests/balance_sim.gd`** plus **`scripts/balance_check.py`**:
+  - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, over 35 days.
+  - Gate: the median over 16 seeds of every promotion time is within ±25% of target (Copper 4 min, Iron 3 h, Bronze 24 h, Silver 4 d, Gold 10 d, Mythril 24.5 d).
+  - Lost boss fights ending in death must be ≤ 50%, and farming deaths ≤ 3 per hour.
+- **Before a release:**
+  - CI must be green, the CHANGELOG entry present and the version bumped.
+  - The Android QA checklist must be filled in on a real device.
+  - Any new migration must be applied to the live project before the client that needs it is deployed.

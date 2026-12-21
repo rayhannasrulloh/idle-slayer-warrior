@@ -10,6 +10,7 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - **Four new zones to Stage 200:** Frostfang Pass (41–70), Sunken Bastion (71–110), Stormspire Heights (111–150) and Abyssal Throne (151–200); Obsidian Keep now ends at Stage 40. Past Stage 200 the Abyssal Throne repeats as `+1`, `+2`, … every 50 stages.
 - **14 new enemies** (original CC0 pixel art): two farm mobs for Obsidian Keep and each new zone (Gloom Imp, Dusk Bat, Frost Jelly, Rime Wolf, Tide Crab, Drowned Raider, Volt Wisp, Spire Lancer, Void Ooze, Abyss Hound) and four zone bosses (Rimeclaw Behemoth, Coral Juggernaut, Storm Herald, Abyssal Sovereign), plus four new parallax backgrounds.
 - **Per-zone music:** every zone has its own chiptune loop; the music crossfades when you enter a new zone.
+- **Project docs:** `SPEC.md` (technical and functional spec), `DESIGN.md` (game, art, audio and UX design) and `AGENTS.md` (hard rules, commands and conventions for contributors and AI coding agents).
 - **18 new milestone quests** (28 in total) for stages up to 200, levels up to 150, kills, boss clears and every promotion rank up to Mythril.
 
 ### Changed
