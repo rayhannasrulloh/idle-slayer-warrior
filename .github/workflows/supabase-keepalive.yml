@@ -22,7 +22,6 @@ jobs:
           BASE_URL="${SUPABASE_URL%/}"
           STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
             "${BASE_URL}/rest/v1/leaderboard_entries?select=user_id&limit=1" \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+            -H "apikey: ${SUPABASE_ANON_KEY}")
           echo "Keepalive HTTP status: ${STATUS}"
           test "$STATUS" -ge 200 -a "$STATUS" -lt 300

@@ -3,6 +3,8 @@
 Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.6** and **Aseprite**, designed to deploy to both **Web (Vercel + Cloudflare DNS)** and **Android (APK)** with optional **Supabase** cloud saves.
 
 > Hobby / non-commercial open-source project. Runs completely **offline (`LOCAL_ONLY` mode)** out of the box if no Supabase credentials are configured.
+>
+> **Live Web Build:** https://idle-slayer-warrior.vercel.app
 
 ![IDLE SLAYER WARRIOR Gameplay Demo](docs/media/demo.gif)
 
@@ -34,7 +36,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql) followed by [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql) in the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, and `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), and [0003_grants.sql](supabase/migrations/0003_grants.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`, and explicit `anon`/`authenticated` table grants).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
 4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
