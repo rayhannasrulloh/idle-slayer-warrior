@@ -1,0 +1,27 @@
+{
+  "canvas": { "w": 48, "h": 48 },
+  "weapon_grip": { "x": 5, "y": 8 },
+  "frames": [
+    { "frame": 0, "tag": "idle", "x": 30, "y": 29, "angle_deg": -18, "duration_ms": 166 },
+    { "frame": 1, "tag": "idle", "x": 30, "y": 28, "angle_deg": -20, "duration_ms": 166 },
+    { "frame": 2, "tag": "idle", "x": 31, "y": 28, "angle_deg": -19, "duration_ms": 166 },
+    { "frame": 3, "tag": "idle", "x": 30, "y": 29, "angle_deg": -18, "duration_ms": 166 },
+    { "frame": 4, "tag": "run", "x": 29, "y": 28, "angle_deg": -32, "duration_ms": 100 },
+    { "frame": 5, "tag": "run", "x": 31, "y": 27, "angle_deg": -26, "duration_ms": 100 },
+    { "frame": 6, "tag": "run", "x": 30, "y": 28, "angle_deg": -34, "duration_ms": 100 },
+    { "frame": 7, "tag": "run", "x": 28, "y": 29, "angle_deg": -24, "duration_ms": 100 },
+    { "frame": 8, "tag": "attack_1", "x": 20, "y": 18, "angle_deg": -135, "duration_ms": 83 },
+    { "frame": 9, "tag": "attack_1", "x": 31, "y": 20, "angle_deg": -55, "duration_ms": 83 },
+    { "frame": 10, "tag": "attack_1", "x": 35, "y": 31, "angle_deg": 22, "duration_ms": 83 },
+    { "frame": 11, "tag": "attack_1", "x": 33, "y": 34, "angle_deg": 48, "duration_ms": 83 },
+    { "frame": 12, "tag": "attack_2", "x": 24, "y": 35, "angle_deg": 45, "duration_ms": 83 },
+    { "frame": 13, "tag": "attack_2", "x": 35, "y": 29, "angle_deg": -4, "duration_ms": 83 },
+    { "frame": 14, "tag": "attack_2", "x": 33, "y": 17, "angle_deg": -68, "duration_ms": 83 },
+    { "frame": 15, "tag": "attack_2", "x": 30, "y": 24, "angle_deg": -28, "duration_ms": 83 },
+    { "frame": 16, "tag": "cast", "x": 27, "y": 21, "angle_deg": -70, "duration_ms": 100 },
+    { "frame": 17, "tag": "cast", "x": 27, "y": 12, "angle_deg": -92, "duration_ms": 100 },
+    { "frame": 18, "tag": "cast", "x": 33, "y": 18, "angle_deg": -16, "duration_ms": 100 },
+    { "frame": 19, "tag": "hit", "x": 24, "y": 31, "angle_deg": -38, "duration_ms": 125 },
+    { "frame": 20, "tag": "hit", "x": 26, "y": 32, "angle_deg": 12, "duration_ms": 125 }
+  ]
+}

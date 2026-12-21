@@ -1,0 +1,45 @@
+GIMP Palette
+Name: Idle Slayer Warrior 32
+Columns: 8
+# 32-color dark-fantasy twilight palette (CC0 1.0)
+# Deep ink outline & UI slate shadows
+ 20  16  31	00_ink
+ 31  26  51	01_abyss
+ 46  38  71	02_dusk_plum
+ 67  57  99	03_slate_violet
+# Cool steel / stone / moonwhite
+ 95  87 120	04_steel_dark
+135 128 158	05_steel_mid
+181 177 201	06_steel_light
+223 226 240	07_frost_silver
+245 247 255	08_moonwhite
+# Twilight sky & frost/arcane cyan
+ 29  45  78	09_sky_night
+ 47  75 120	10_sky_indigo
+ 73 122 168	11_azure
+112 199 232	12_glacial_cyan
+# Moss & meadow greens
+ 30  51  42	13_deep_pine
+ 47  87  61	14_forest_moss
+ 79 135  79	15_meadow_leaf
+142 199  99	16_spring_sprout
+# Earth, bark & leather
+ 59  37  32	17_dark_bark
+102  64  48	18_warm_wood
+158 107  71	19_ochre_leather
+# Crimson, cape & ember
+ 79  27  43	20_bloodwine
+140  38  56	21_crimson_dark
+209  64  69	22_crimson_bright
+242 124  61	23_blaze_orange
+# Bronze, crown gold & sunlit rim
+184 108  37	24_bronze
+230 168  53	25_crown_gold
+252 228 126	26_pale_sun
+# Arcane violet & mythic orchid
+ 92  40 110	27_amethyst_dark
+155  66 184	28_arcane_violet
+232 107 226	29_mythic_orchid
+# Warm skin tones
+201 136 107	30_skin_shadow
+240 191 160	31_skin_light

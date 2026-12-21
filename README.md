@@ -27,6 +27,16 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 To enable cloud saves later, copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase project URL and `anon` (publishable) key. Never commit `service_role` keys.
 
+### Regenerating / Exporting Pixel Art (Optional)
+
+All exported PNG/JSON assets are already committed under `godot/assets/sprites/`, so Aseprite is not required to run Godot. To re-export after editing `.aseprite` files:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File art_source/export_assets.ps1
+```
+
+Pass `-Regenerate` to rebuild the `.aseprite` source files from `art_source/scripts/` before exporting.
+
 ## Licenses
 
 - **Code, scripts, shaders, configs:** [MIT License](LICENSE)
