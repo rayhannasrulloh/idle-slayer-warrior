@@ -4,6 +4,12 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+### Fixed
+- **Android APK was always offline:** the export preset never requested the `INTERNET` permission, so Android blocked every request. Cloud sync, the leaderboard, summons, combines, daily claims and offline rewards all failed on the phone. The APK now requests `INTERNET` and `ACCESS_NETWORK_STATE`, and CI fails if either is missing.
+- The first-session TIP banner shrinks to its text instead of keeping empty space under its buttons.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

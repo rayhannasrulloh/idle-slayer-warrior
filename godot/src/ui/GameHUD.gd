@@ -1916,7 +1916,7 @@ func _build_hint_panel() -> void:
 	_hint_panel.add_theme_stylebox_override("panel", _style_panel)
 	# Below the toast line (y 74..96), above the fighters, so it hides no combat.
 	_hint_panel.position = Vector2(8, 100)
-	_hint_panel.size = Vector2(344, 78)
+	_hint_panel.size = Vector2(344, 0)
 	_hint_panel.custom_minimum_size = Vector2(344, 0)
 	_hint_panel.visible = false
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1959,6 +1959,10 @@ func _maybe_show_hint() -> void:
 	_hint_id = id
 	_lbl_hint.text = "TIP: " + str(hint.get("text", ""))
 	_hint_panel.visible = true
+	# Shrink to the wrapped text once layout has run; otherwise the panel keeps
+	# the tallest size it ever had (empty space under the buttons).
+	_hint_panel.size = Vector2(344, 0)
+	_hint_panel.reset_size.call_deferred()
 	_set_hint_target(_hint_target_control(str(hint.get("target", ""))))
 
 
