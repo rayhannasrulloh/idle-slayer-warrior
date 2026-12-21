@@ -1,0 +1,40 @@
+# Godot 4
+.godot/
+godot/.godot/
+*.translation
+*.import.cache
+export_presets.local.cfg
+
+# Build outputs
+build/
+dist/
+godot/build/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.pck
+*.wasm
+
+# Local secrets & environment
+.env
+.env.*
+godot/config.gd
+supabase/.temp/
+supabase/.env
+
+# OS & editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.swp
+*~
+.vscode/
+.idea/
+
+# Python / scratch
+__pycache__/
+*.pyc
+*.xlsx
