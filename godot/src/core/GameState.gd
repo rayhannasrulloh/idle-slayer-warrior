@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 ## Pure serializable player state container (BigNumber-safe for offline/cloud saves).
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const ENHANCE_KEYS: PackedStringArray = ["atk", "hp", "regen", "crit_rate", "crit_dmg", "execute_rate", "execute_dmg"]
 const GROWTH_KEYS: PackedStringArray = ["str", "hp", "vit", "cri", "luk"]
 const MAX_SKILL_SLOTS: int = 6
@@ -20,6 +20,7 @@ var stage: int = 1
 var max_stage_reached: int = 1
 var wave_kills: int = 0
 var auto_boss: bool = false
+var promotion_rank: int = 0
 
 var enhance_levels: Dictionary = {}
 var growth_points: int = 0
@@ -45,6 +46,7 @@ var hero_mp: float = 100.0
 var total_kills: int = 0
 var bosses_defeated: int = 0
 var last_save_unix: int = 0
+var last_offline_claim_unix: int = 0
 
 
 func _init() -> void:
@@ -85,6 +87,7 @@ func _init_defaults() -> void:
 	skill_summons = 0
 	combines_done = 0
 	claimed_quests = []
+	promotion_rank = 0
 
 
 func reset() -> void:
@@ -103,6 +106,21 @@ func reset() -> void:
 	total_kills = 0
 	bosses_defeated = 0
 	last_save_unix = 0
+	last_offline_claim_unix = 0
+
+
+func get_promotion_def() -> Dictionary:
+	return GameData.get_promotion(promotion_rank)
+
+
+func has_next_promotion() -> bool:
+	return promotion_rank < GameData.get_promotions().size() - 1
+
+
+func get_next_promotion_def() -> Dictionary:
+	if not has_next_promotion():
+		return {}
+	return GameData.get_promotion(promotion_rank + 1)
 
 
 func _sync_active_skills_from_preset() -> void:
@@ -267,6 +285,7 @@ func to_dict() -> Dictionary:
 		"max_stage_reached": max_stage_reached,
 		"wave_kills": wave_kills,
 		"auto_boss": auto_boss,
+		"promotion_rank": promotion_rank,
 		"enhance_levels": enhance_levels.duplicate(true),
 		"growth_points": growth_points,
 		"growth_alloc": growth_alloc.duplicate(true),
@@ -287,6 +306,7 @@ func to_dict() -> Dictionary:
 		"total_kills": total_kills,
 		"bosses_defeated": bosses_defeated,
 		"last_save_unix": int(Time.get_unix_time_from_system()),
+		"last_offline_claim_unix": last_offline_claim_unix,
 	}
 
 
@@ -301,6 +321,8 @@ func apply_dict(data: Dictionary) -> void:
 	max_stage_reached = maxi(stage, int(data.get("max_stage_reached", stage)))
 	wave_kills = maxi(0, int(data.get("wave_kills", 0)))
 	auto_boss = bool(data.get("auto_boss", false))
+	var max_rank: int = maxi(0, GameData.get_promotions().size() - 1)
+	promotion_rank = clampi(int(data.get("promotion_rank", 0)), 0, max_rank)
 
 	var saved_enh: Variant = data.get("enhance_levels", {})
 	if saved_enh is Dictionary:
@@ -395,3 +417,4 @@ func apply_dict(data: Dictionary) -> void:
 	total_kills = maxi(0, int(data.get("total_kills", 0)))
 	bosses_defeated = maxi(0, int(data.get("bosses_defeated", 0)))
 	last_save_unix = int(data.get("last_save_unix", 0))
+	last_offline_claim_unix = maxi(0, int(data.get("last_offline_claim_unix", 0)))

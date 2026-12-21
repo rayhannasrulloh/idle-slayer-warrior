@@ -58,6 +58,9 @@ var _style_btn: StyleBoxTexture
 var _style_slot: StyleBoxTexture
 
 # Hero tab refs
+var _lbl_promo_title: Label
+var _lbl_promo_desc: Label
+var _btn_promo_trial: Button
 var _enhance_rows: Dictionary = {}
 var _growth_rows: Dictionary = {}
 var _lbl_growth_header: Label
@@ -68,9 +71,16 @@ var _btn_w1: Button
 var _btn_w10: Button
 var _btn_s1: Button
 var _btn_s10: Button
+var _rpc_in_flight: bool = false
 
 var _lbl_footer: Label
 var _btn_rank: Button
+
+# Offline Reward popup refs
+var _offline_overlay: Control
+var _lbl_offline_body: Label
+var _btn_offline_claim: Button
+var _pending_offline_reward: Dictionary = {}
 
 # Cloud / Leaderboard popup refs
 var _cloud_overlay: Control
@@ -92,6 +102,7 @@ func _ready() -> void:
 	_rebuild_skill_tab()
 	_build_summon_tab()
 	_rebuild_quest_tab()
+	_build_offline_popup()
 	_build_cloud_popup()
 	_connect_signals()
 
@@ -106,6 +117,7 @@ func _ready() -> void:
 
 	_select_tab("hero")
 	_refresh_all()
+	call_deferred("_check_startup_offline_reward")
 
 
 func _process(delta: float) -> void:
@@ -210,6 +222,27 @@ func _build_hero_tab() -> void:
 	_clear_container(hero_page)
 	_enhance_rows.clear()
 	_growth_rows.clear()
+
+	# Promotion Rank Trial Card
+	var promo_card := _make_card()
+	var promo_hb := HBoxContainer.new()
+	promo_hb.add_theme_constant_override("separation", 6)
+	promo_card.add_child(promo_hb)
+	var promo_info := VBoxContainer.new()
+	promo_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	promo_info.add_theme_constant_override("separation", 0)
+	_lbl_promo_title = Label.new()
+	_lbl_promo_title.add_theme_font_size_override("font_size", 9)
+	_lbl_promo_desc = Label.new()
+	_lbl_promo_desc.add_theme_font_size_override("font_size", 8)
+	_lbl_promo_desc.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
+	promo_info.add_child(_lbl_promo_title)
+	promo_info.add_child(_lbl_promo_desc)
+	promo_hb.add_child(promo_info)
+	_btn_promo_trial = _make_btn("TRIAL", Vector2(64, 28), 8)
+	_btn_promo_trial.pressed.connect(_on_promo_trial_pressed)
+	promo_hb.add_child(_btn_promo_trial)
+	hero_page.add_child(promo_card)
 
 	# Gold Enhancements (7 stats; Execute unlocks at Stage 20)
 	var specs := [
@@ -685,7 +718,18 @@ func _on_combine_weapon(wid: String) -> void:
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
 
 
+func _on_promo_trial_pressed() -> void:
+	if _combat != null:
+		_combat.start_promotion_trial()
+
+
 func _on_batch_combine() -> void:
+	if _rpc_in_flight:
+		return
+	if SupabaseClient.is_enabled():
+		_rpc_in_flight = true
+		SupabaseClient.rpc_batch_combine(_on_rpc_combine_done)
+		return
 	var res: Dictionary = EquipSystem.batch_combine(_state)
 	var total: int = int(res["total_combines"])
 	if total > 0:
@@ -696,6 +740,20 @@ func _on_batch_combine() -> void:
 		_refresh_tab_badges()
 		_update_footer()
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
+
+
+func _on_rpc_combine_done(res: Dictionary) -> void:
+	_rpc_in_flight = false
+	if not bool(res.get("ok", false)):
+		_show_toast("Combine failed: %s" % str(res.get("error", "ERR")))
+		return
+	var total: int = int(res.get("total_combines", 0))
+	_show_toast("Batch combined %dx! (Server)" % total)
+	if _combat != null:
+		_combat.refresh_equipment()
+	_rebuild_equip_tab()
+	_refresh_tab_badges()
+	_update_footer()
 
 
 func _on_switch_preset(preset_idx: int) -> void:
@@ -726,14 +784,57 @@ func _on_unequip_skill_slot(slot_idx: int) -> void:
 
 
 func _on_summon_weapons(count: int) -> void:
+	if _rpc_in_flight:
+		return
+	if SupabaseClient.is_enabled():
+		_rpc_in_flight = true
+		_refresh_summon_buttons()
+		SupabaseClient.rpc_summon("weapon", count, _on_rpc_summon_done.bind("weapon", count))
+		return
 	var res: Dictionary = SummonSystem.summon_weapons(_state, count)
 	if not bool(res["ok"]):
 		_show_toast("Not enough Diamonds!")
 		return
+	_apply_weapon_summon_summary(count, res["results"] as Dictionary)
+	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
+
+
+func _on_summon_skills(count: int) -> void:
+	if _rpc_in_flight:
+		return
+	if SupabaseClient.is_enabled():
+		_rpc_in_flight = true
+		_refresh_summon_buttons()
+		SupabaseClient.rpc_summon("skill", count, _on_rpc_summon_done.bind("skill", count))
+		return
+	var res: Dictionary = SummonSystem.summon_skills(_state, count)
+	if not bool(res["ok"]):
+		_show_toast("Not enough Diamonds!")
+		return
+	_apply_skill_summon_summary(count, res["results"] as Dictionary)
+	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
+
+
+func _on_rpc_summon_done(res: Dictionary, kind: String, count: int) -> void:
+	_rpc_in_flight = false
+	if not bool(res.get("ok", false)):
+		var err: String = str(res.get("error", "ERR"))
+		_show_toast("Not enough Diamonds!" if err == "INSUFFICIENT_DIAMONDS" else "Summon failed: %s" % err)
+		_refresh_summon_buttons()
+		return
+	var results: Dictionary = res.get("results", {}) as Dictionary
+	if kind == "weapon":
+		_apply_weapon_summon_summary(count, results)
+	else:
+		_apply_skill_summon_summary(count, results)
+	_refresh_hero_rows()
+
+
+func _apply_weapon_summon_summary(count: int, results: Dictionary) -> void:
 	var parts: PackedStringArray = []
-	for wid in (res["results"] as Dictionary).keys():
+	for wid in results.keys():
 		var w: Dictionary = GameData.get_weapon(str(wid))
-		parts.append("%s x%d" % [str(w.get("rarity", wid)), int(res["results"][wid])])
+		parts.append("%s x%d" % [str(w.get("rarity", wid)), int(results[wid])])
 	_last_pull_text = "Weapon Pull (x%d): %s" % [count, ", ".join(parts)]
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
@@ -742,26 +843,21 @@ func _on_summon_weapons(count: int) -> void:
 	_refresh_tab_badges()
 	_update_footer()
 	EventBus.quests_changed.emit()
-	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
-func _on_summon_skills(count: int) -> void:
-	var res: Dictionary = SummonSystem.summon_skills(_state, count)
-	if not bool(res["ok"]):
-		_show_toast("Not enough Diamonds!")
-		return
+func _apply_skill_summon_summary(count: int, results: Dictionary) -> void:
 	var parts: PackedStringArray = []
-	for sid in (res["results"] as Dictionary).keys():
+	for sid in results.keys():
 		var sk: Dictionary = GameData.get_skill(str(sid))
-		parts.append("%s x%d" % [str(sk.get("name", sid)), int(res["results"][sid])])
+		parts.append("%s x%d" % [str(sk.get("name", sid)), int(results[sid])])
 	_last_pull_text = "Skill Pull (x%d): %s" % [count, ", ".join(parts)]
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
 	_refresh_currencies()
 	_refresh_summon_buttons()
 	_refresh_tab_badges()
+	_update_footer()
 	EventBus.quests_changed.emit()
-	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
 func _on_claim_quest(qid: String) -> void:
@@ -845,10 +941,10 @@ func _refresh_auto_button() -> void:
 func _refresh_summon_buttons() -> void:
 	if _btn_w1 == null:
 		return
-	_btn_w1.disabled = _state.diamonds.lt(SummonSystem.get_weapon_cost(1))
-	_btn_w10.disabled = _state.diamonds.lt(SummonSystem.get_weapon_cost(10))
-	_btn_s1.disabled = _state.diamonds.lt(SummonSystem.get_skill_cost(1))
-	_btn_s10.disabled = _state.diamonds.lt(SummonSystem.get_skill_cost(10))
+	_btn_w1.disabled = _rpc_in_flight or _state.diamonds.lt(SummonSystem.get_weapon_cost(1))
+	_btn_w10.disabled = _rpc_in_flight or _state.diamonds.lt(SummonSystem.get_weapon_cost(10))
+	_btn_s1.disabled = _rpc_in_flight or _state.diamonds.lt(SummonSystem.get_skill_cost(1))
+	_btn_s10.disabled = _rpc_in_flight or _state.diamonds.lt(SummonSystem.get_skill_cost(10))
 
 
 func _refresh_tab_badges() -> void:
@@ -887,6 +983,33 @@ func _refresh_skill_bar_icons() -> void:
 
 
 func _refresh_hero_rows() -> void:
+	if _lbl_promo_title != null:
+		var pdef: Dictionary = _state.get_promotion_def()
+		var p_mult: int = int(round(float(pdef.get("stat_mult", 1.0))))
+		var exp_pct: int = int(round(float(pdef.get("exp_bonus", 0.0)) * 100.0))
+		var gld_pct: int = int(round(float(pdef.get("gold_bonus", 0.0)) * 100.0))
+		_lbl_promo_title.add_theme_color_override("font_color", Color.from_string(str(pdef.get("color", "#b5b1c9")), Color.WHITE))
+		_lbl_promo_title.text = "RANK: %s (%dx ATK/HP)" % [str(pdef.get("name", "Wood")).to_upper(), p_mult]
+		if _state.has_next_promotion():
+			var ndef: Dictionary = _state.get_next_promotion_def()
+			var n_exp: int = int(round(float(ndef.get("exp_bonus", 0.0)) * 100.0))
+			var n_gld: int = int(round(float(ndef.get("gold_bonus", 0.0)) * 100.0))
+			var bonus_txt: String = "+%d%% EXP" % n_exp
+			if n_gld > 0:
+				bonus_txt += "/+%d%% G" % n_gld
+			_lbl_promo_desc.text = "Next: %s (%dx) | STG %d | %s" % [
+				str(ndef.get("name", "")),
+				int(round(float(ndef.get("stat_mult", 1.0)))),
+				int(ndef.get("rec_stage", 15)),
+				bonus_txt,
+			]
+			_btn_promo_trial.text = "TRIAL"
+			_btn_promo_trial.disabled = (_combat != null and _combat.is_boss_like_mode())
+		else:
+			_lbl_promo_desc.text = "MAX RANK | +%d%% EXP | +%d%% Gold" % [exp_pct, gld_pct]
+			_btn_promo_trial.text = "MAX"
+			_btn_promo_trial.disabled = true
+
 	var exec_unlocked: bool = (_state.max_stage_reached >= 20)
 	for k in _enhance_rows.keys():
 		var info: Dictionary = _enhance_rows[k]
@@ -954,7 +1077,7 @@ func _on_stage_changed(stage: int, zone_name: String) -> void:
 
 
 func _on_wave_changed(kills: int, quota: int) -> void:
-	if _combat != null and _combat.mode == CombatLoop.MODE_BOSS:
+	if _combat != null and _combat.is_boss_like_mode():
 		return
 	var r: float = clampf(float(kills) / maxf(1.0, float(quota)), 0.0, 1.0)
 	_bar_wave_fill.color = Color(0.31, 0.53, 0.31, 1.0)
@@ -964,19 +1087,22 @@ func _on_wave_changed(kills: int, quota: int) -> void:
 
 
 func _on_mode_changed(new_mode: String) -> void:
-	_btn_boss.disabled = (new_mode == CombatLoop.MODE_BOSS)
+	var busy_boss: bool = (new_mode == CombatLoop.MODE_BOSS or new_mode == CombatLoop.MODE_PROMO_TRIAL)
+	_btn_boss.disabled = busy_boss
+	if _btn_promo_trial != null:
+		_btn_promo_trial.disabled = busy_boss or (not _state.has_next_promotion())
 	if new_mode == CombatLoop.MODE_FARMING:
 		_btn_boss.text = "BOSS"
 		_on_wave_changed(_state.wave_kills, StatCalc.stage_wave_quota(_state.stage))
 
 
 func _on_boss_timer_changed(remaining: float, _total: float) -> void:
-	if _combat != null and _combat.mode == CombatLoop.MODE_BOSS:
+	if _combat != null and _combat.is_boss_like_mode():
 		_btn_boss.text = "%.0fs" % ceil(remaining)
 
 
 func _on_boss_hp_changed(hp: BigNumber, max_hp: BigNumber, boss_name: String) -> void:
-	if _combat == null or _combat.mode != CombatLoop.MODE_BOSS:
+	if _combat == null or not _combat.is_boss_like_mode():
 		return
 	var r: float = 0.0 if max_hp.is_zero() else clampf(hp.div(max_hp).to_float(), 0.0, 1.0)
 	_bar_wave_fill.color = Color(0.82, 0.25, 0.27, 1.0)
@@ -1033,8 +1159,109 @@ func _update_footer() -> void:
 	var dps: String = StatCalc.estimated_dps(_state, buff_bonus).format(1)
 	var saved_tag: String = " | Saved" if _save_flash_timer > 0.0 else ""
 	_lbl_footer.text = "%s | DPS %s | STG %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
-	if _combat != null and _combat.mode != CombatLoop.MODE_BOSS:
+	if _combat != null and not _combat.is_boss_like_mode():
 		_btn_boss.text = "BOSS"
+
+
+func _build_offline_popup() -> void:
+	var root_ctrl := get_parent() as Control
+	if root_ctrl == null:
+		return
+	_offline_overlay = ColorRect.new()
+	_offline_overlay.color = Color(0.05, 0.04, 0.09, 0.80)
+	_offline_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_offline_overlay.visible = false
+	_offline_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_ctrl.add_child.call_deferred(_offline_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_offline_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(284, 190)
+	panel.add_theme_stylebox_override("panel", _style_panel)
+	center.add_child(panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	panel.add_child(vb)
+
+	var title := Label.new()
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	title.text = "OFFLINE REWARD"
+	vb.add_child(title)
+
+	_lbl_offline_body = Label.new()
+	_lbl_offline_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lbl_offline_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_offline_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_offline_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_offline_body.add_theme_font_size_override("font_size", 9)
+	vb.add_child(_lbl_offline_body)
+
+	_btn_offline_claim = _make_btn("CLAIM", Vector2(0, 28), 9)
+	_btn_offline_claim.pressed.connect(_on_claim_offline_pressed)
+	vb.add_child(_btn_offline_claim)
+
+
+func _check_startup_offline_reward() -> void:
+	if not SaveManager.had_local_save:
+		return
+	var elapsed: int = SaveManager.pending_offline_seconds
+	if elapsed < OfflineProgress.MIN_OFFLINE_SEC:
+		return
+	var reward: Dictionary = OfflineProgress.calculate_reward(_state, elapsed)
+	if not bool(reward.get("eligible", false)):
+		return
+	_pending_offline_reward = reward
+	if _offline_overlay != null:
+		_lbl_offline_body.text = "Away: %s (50%% eff, max 8h)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd" % [
+			OfflineProgress.format_duration(int(reward["elapsed_sec"])),
+			int(reward["kills"]),
+			(reward["gold"] as BigNumber).format(1),
+			(reward["exp"] as BigNumber).format(0),
+			(reward["shards"] as BigNumber).format(0),
+		]
+		_btn_offline_claim.disabled = false
+		_offline_overlay.visible = true
+
+
+func _on_claim_offline_pressed() -> void:
+	if _pending_offline_reward.is_empty():
+		if _offline_overlay != null:
+			_offline_overlay.visible = false
+		return
+	if SupabaseClient.is_enabled():
+		_btn_offline_claim.disabled = true
+		SupabaseClient.rpc_claim_offline_reward(_on_rpc_offline_done)
+		return
+	var lv_up: int = OfflineProgress.apply_reward(_state, _pending_offline_reward)
+	SaveManager.pending_offline_seconds = 0
+	_pending_offline_reward = {}
+	if _offline_overlay != null:
+		_offline_overlay.visible = false
+	_refresh_all()
+	_show_toast("Offline reward claimed!%s" % (" (Lv.+%d)" % lv_up if lv_up > 0 else ""))
+	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "offline_claim")
+
+
+func _on_rpc_offline_done(res: Dictionary) -> void:
+	SaveManager.pending_offline_seconds = 0
+	_pending_offline_reward = {}
+	if _btn_offline_claim != null:
+		_btn_offline_claim.disabled = false
+	if _offline_overlay != null:
+		_offline_overlay.visible = false
+	if not bool(res.get("ok", false)):
+		var err: String = str(res.get("error", "ERR"))
+		_show_toast("No server offline reward (%s)" % err)
+		return
+	var lv_up: int = int(res.get("levels_gained", 0))
+	_refresh_all()
+	_show_toast("Offline reward claimed! (Server%s)" % (", Lv.+%d" % lv_up if lv_up > 0 else ""))
 
 
 func _build_cloud_popup() -> void:
@@ -1123,6 +1350,9 @@ func _build_cloud_popup() -> void:
 func _handle_popup_back() -> bool:
 	if _cloud_overlay != null and _cloud_overlay.visible:
 		_close_cloud_popup()
+		return true
+	if _offline_overlay != null and _offline_overlay.visible:
+		_offline_overlay.visible = false
 		return true
 	return false
 

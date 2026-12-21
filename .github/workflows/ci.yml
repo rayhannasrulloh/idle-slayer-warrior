@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: python -m pip install --quiet pyyaml
+
+      - name: Validate data JSON, SQL security, workflows, and repo hygiene
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, subprocess, sys, yaml
+
+          # 1. JSON data files
+          data_files = sorted(pathlib.Path("godot/data").glob("*.json"))
+          assert data_files, "No JSON data files found"
+          for p in data_files:
+              parsed = json.loads(p.read_text(encoding="utf-8"))
+              assert isinstance(parsed, dict) and parsed, f"Invalid JSON root in {p}"
+          print(f"JSON OK: {len(data_files)} files")
+
+          # 2. SQL migrations (RLS, no service_role, RPC hardening)
+          sql_files = sorted(pathlib.Path("supabase/migrations").glob("*.sql"))
+          assert sql_files, "No SQL migrations found"
+          tables = set()
+          rls_tables = set()
+          combined_code = []
+          for p in sql_files:
+              raw = p.read_text(encoding="utf-8")
+              code = "\n".join(l for l in raw.splitlines() if not l.strip().startswith("--"))
+              assert "service_role" not in code.lower(), f"service_role found in {p}"
+              combined_code.append(code)
+              for m in re.finditer(r"create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)", code, re.I):
+                  tables.add(m.group(1).lower())
+              for m in re.finditer(r"alter\s+table\s+(?:public\.)?([a-z_][a-z0-9_]*)\s+enable\s+row\s+level\s+security", code, re.I):
+                  rls_tables.add(m.group(1).lower())
+          assert tables and tables.issubset(rls_tables), f"Missing RLS on tables: {tables - rls_tables}"
+          all_sql = "\n".join(combined_code).lower()
+          for rpc in ("rpc_summon", "rpc_batch_combine", "rpc_claim_offline_reward"):
+              assert f"create or replace function public.{rpc}(" in all_sql, f"Missing RPC {rpc}"
+              assert f"revoke all on function public.{rpc}(" in all_sql and "from public, anon" in all_sql, f"Missing revoke on {rpc}"
+          assert "security definer" in all_sql and "set search_path = public, pg_temp" in all_sql
+          print(f"SQL OK: {len(sql_files)} migrations, RLS on {sorted(rls_tables)}")
+
+          # 3. Workflow YAML files
+          wf_files = sorted(pathlib.Path(".github/workflows").glob("*.yml"))
+          for p in wf_files:
+              yaml.safe_load(p.read_text(encoding="utf-8"))
+          print(f"YAML OK: {len(wf_files)} workflows")
+
+          # 4. Forbidden tracked secrets/keystores
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          bad = [f for f in tracked if f.endswith((".keystore", ".jks")) or f == "godot/config.gd"]
+          assert not bad, f"Forbidden files tracked in git: {bad}"
+          print("Hygiene OK: no keystores or config.gd tracked")
+          PY
+
+  godot-tests:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.6.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: /tmp/godot
+          key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/godot
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          rm -f /tmp/godot.zip
+
+      - name: Headless import, unit tests, and smoke boot
+        run: |
+          /tmp/godot/godot --headless --path godot --import
+          /tmp/godot/godot --headless --path godot --script res://tests/test_runner.gd
+          /tmp/godot/godot --headless --path godot --quit-after 3

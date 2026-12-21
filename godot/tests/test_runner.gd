@@ -30,13 +30,14 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — Phase 2, 3 & 5 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — Phase 2, 3, 5 & 6 Headless Tests ===")
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript
 	_test_bignumber()
 	_test_stat_calc()
 	_test_phase3_progression()
+	_test_phase6_promotions_and_offline()
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
 	await _test_combat_loop_and_pools()
@@ -232,6 +233,43 @@ func _test_phase3_progression() -> void:
 	_assert(not bool(QuestSystem.claim_quest(st, "q_kills_10")["ok"]), "double-claiming quest rejected")
 
 
+func _test_phase6_promotions_and_offline() -> void:
+	print("[3b] Testing Promotions & OfflineProgress...")
+	var st := GameState.create_default()
+	st.reset()
+	_assert_eq(GameData.get_promotions().size(), 7, "7 promotion ranks loaded (Wood..Mythril)")
+	_assert(absf(StatCalc.promotion_mult(st) - 1.0) < 1e-6, "Wood rank multiplier = 1x")
+	var hp_wood: float = StatCalc.max_hp(st)
+	var dps_wood: BigNumber = StatCalc.estimated_dps(st)
+	st.promotion_rank = 1 # Copper
+	_assert(absf(StatCalc.promotion_mult(st) - 2.0) < 1e-6, "Copper rank multiplier = 2x")
+	_assert(absf(StatCalc.max_hp(st) - hp_wood * 2.0) < 1e-3, "Copper doubles Max HP")
+	_assert(absf(StatCalc.exp_bonus_mult(st) - 1.10) < 1e-6, "Copper adds +10% EXP")
+	_assert(StatCalc.estimated_dps(st).gt(dps_wood.mul_float(1.99)), "Copper doubles estimated DPS")
+	st.promotion_rank = 6 # Mythril
+	_assert(absf(StatCalc.promotion_mult(st) - 300.0) < 1e-6, "Mythril multiplier = 300x")
+	_assert(absf(StatCalc.gold_bonus_mult(st) - 1.80) < 1e-6, "Mythril adds +80% Gold")
+	_assert(not st.has_next_promotion(), "Mythril has no next promotion")
+
+	# OfflineProgress deterministic math & bounds
+	st.reset()
+	_assert(not bool(OfflineProgress.calculate_reward(st, 59)["eligible"]), "59s offline ineligible")
+	var r1h: Dictionary = OfflineProgress.calculate_reward(st, 3600)
+	_assert(bool(r1h["eligible"]), "1h offline eligible")
+	_assert_eq(int(r1h["kills"]), 900, "1h offline = 900 est kills (4s/kill)")
+	_assert((r1h["gold"] as BigNumber).eq(BigNumber.from_float(3600.0)), "1h Stage 1 offline gold = 3600")
+	_assert((r1h["exp"] as BigNumber).eq(BigNumber.from_float(6300.0)), "1h Stage 1 offline exp = 6300")
+	_assert((r1h["shards"] as BigNumber).eq(BigNumber.from_float(2.0)), "1h offline shards = 2")
+	var r24h: Dictionary = OfflineProgress.calculate_reward(st, 86400)
+	_assert_eq(int(r24h["elapsed_sec"]), OfflineProgress.MAX_OFFLINE_SEC, "24h clamped to 8h max")
+	_assert((r24h["shards"] as BigNumber).eq(BigNumber.from_float(16.0)), "8h cap yields 16 shards")
+	var lv_gained: int = OfflineProgress.apply_reward(st, r1h, 12345)
+	_assert(lv_gained > 0, "claiming 1h offline EXP levels up fresh hero")
+	_assert_eq(st.last_offline_claim_unix, 12345, "last_offline_claim_unix updated")
+	_assert_eq(st.growth_points, lv_gained * GameState.GROWTH_POINTS_PER_LEVEL, "offline level-up grants Growth Points")
+	_assert_eq(OfflineProgress.format_duration(3900), "1h 5m", "format_duration 3900s -> 1h 5m")
+
+
 func _test_save_manager() -> void:
 	print("[4/5] Testing SaveManager...")
 	var path := "user://test_phase2_save.json"
@@ -266,6 +304,8 @@ func _test_save_manager() -> void:
 	s1.skill_summons = 5
 	s1.combines_done = 3
 	s1.claimed_quests = ["q_kills_10"]
+	s1.promotion_rank = 2
+	s1.last_offline_claim_unix = 1700000000
 	_assert(_save_mgr_script.call("save_to_path", s1, path), "save_to_path succeeds")
 
 	var s2 := GameState.create_default()
@@ -286,6 +326,14 @@ func _test_save_manager() -> void:
 	_assert_eq(s2.weapon_summons, 10, "weapon_summons persists")
 	_assert_eq(s2.combines_done, 3, "combines_done persists")
 	_assert(s2.claimed_quests.has("q_kills_10"), "claimed_quests persist")
+	_assert_eq(s2.promotion_rank, 2, "promotion_rank persists")
+	_assert_eq(s2.last_offline_claim_unix, 1700000000, "last_offline_claim_unix persists")
+
+	# Backward compatibility: v2 save without promotion_rank defaults cleanly
+	var s_v2 := GameState.create_default()
+	s_v2.apply_dict({ "version": 2, "stage": 4, "gold": { "m": 5.0, "e": 2 } })
+	_assert_eq(s_v2.promotion_rank, 0, "v2 save defaults promotion_rank to Wood (0)")
+	_assert_eq(s_v2.last_offline_claim_unix, 0, "v2 save defaults last_offline_claim_unix to 0")
 
 	# Corrupt JSON fallback
 	var bad := FileAccess.open(path, FileAccess.WRITE)
@@ -310,6 +358,15 @@ func _test_phase5_cloud_offline() -> void:
 	_assert_eq(str(client.get("status_text")), "LOCAL_ONLY", "status is LOCAL_ONLY")
 	client.call("mark_dirty", "boss_clear", true)
 	_assert(not bool(client.call("is_busy")), "LOCAL_ONLY mark_dirty makes zero network calls")
+
+	# RPC calls in LOCAL_ONLY mode fail gracefully without network calls
+	var rpc_errs: Array[String] = []
+	client.call("rpc_summon", "weapon", 1, func(r: Dictionary) -> void: rpc_errs.append(str(r.get("error", ""))))
+	client.call("rpc_batch_combine", func(r: Dictionary) -> void: rpc_errs.append(str(r.get("error", ""))))
+	client.call("rpc_claim_offline_reward", func(r: Dictionary) -> void: rpc_errs.append(str(r.get("error", ""))))
+	_assert_eq(rpc_errs.size(), 3, "all 3 RPCs invoke callback in LOCAL_ONLY")
+	_assert(rpc_errs[0] == "LOCAL_ONLY" and rpc_errs[1] == "LOCAL_ONLY" and rpc_errs[2] == "LOCAL_ONLY", "all 3 RPCs return LOCAL_ONLY")
+	_assert(not bool(client.call("is_busy")), "LOCAL_ONLY RPCs make zero network calls")
 
 	# Conflict resolution rules
 	_assert_eq(str(_supabase_script.call("choose_newer_save", {}, { "last_save_unix": 100 }, false)), "remote", "missing local save pulls remote")
@@ -407,6 +464,37 @@ func _test_combat_loop_and_pools() -> void:
 		if str(loop.get("mode")) == mode_farming:
 			break
 	_assert_eq(str(loop.get("mode")), mode_farming, "boss timeout/defeat returns cleanly to FARMING")
+
+	# Verify Promotion Trial victory advances rank, doubles HP/ATK mult, and grants Diamonds
+	var mode_promo: String = str(_combat_loop_script.get_script_constant_map()["MODE_PROMO_TRIAL"])
+	st.reset()
+	st.enhance_levels["atk"] = 500
+	st.enhance_levels["hp"] = 300
+	st.add_weapon_copies("mythic", 1)
+	EquipSystem.equip_weapon(st, "mythic")
+	var dia_pre_promo: BigNumber = st.diamonds.clone()
+	loop.call("initialize", st, false)
+	_assert(bool(loop.call("start_promotion_trial")), "start_promotion_trial enters PROMO_TRIAL")
+	_assert_eq(str(loop.get("mode")), mode_promo, "mode is PROMO_TRIAL")
+	_assert(not bool(loop.call("start_boss_fight")), "cannot start stage boss during PROMO_TRIAL")
+	for _p in range(600):
+		loop.call("step", 0.05)
+		if st.promotion_rank >= 1:
+			break
+	_assert_eq(st.promotion_rank, 1, "defeating Copper Trial promotes hero to Copper (1)")
+	_assert(st.diamonds.eq(dia_pre_promo.add(BigNumber.from_float(50.0))), "Copper Trial awards +50 Diamonds")
+
+	# Verify Promotion Trial failure falls back cleanly to FARMING
+	st.reset()
+	st.promotion_rank = 5 # challenge Mythril trial with fresh stats -> guaranteed defeat/timeout
+	loop.call("initialize", st, false)
+	_assert(bool(loop.call("start_promotion_trial")), "start Mythril trial enters PROMO_TRIAL")
+	for _f in range(700):
+		loop.call("step", 0.05)
+		if str(loop.get("mode")) == mode_farming:
+			break
+	_assert_eq(str(loop.get("mode")), mode_farming, "failed promo trial returns to FARMING")
+	_assert_eq(st.promotion_rank, 5, "failed promo trial does not advance rank")
 
 	# Verify progression persists across simulated restart
 	var test_path := "user://test_restart_save.json"

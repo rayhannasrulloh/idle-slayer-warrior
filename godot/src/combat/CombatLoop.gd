@@ -11,6 +11,7 @@ const SPAWN_X_MIN: float = 260.0
 const SPAWN_X_MAX: float = 342.0
 const MODE_FARMING: String = "FARMING"
 const MODE_BOSS: String = "BOSS_FIGHT"
+const MODE_PROMO_TRIAL: String = "PROMO_TRIAL"
 
 var state: GameState = null
 var mode: String = MODE_FARMING
@@ -39,6 +40,7 @@ var _emit_accum: float = 0.0
 var _initialized: bool = false
 var _kills_this_session: int = 0
 var _skills_cast_count: Dictionary = {}
+var _promo_target_rank: int = -1
 
 
 func _ready() -> void:
@@ -241,11 +243,14 @@ func step(delta: float) -> void:
 			_attack_timer = 1.0 / StatCalc.attack_speed(state)
 			_perform_basic_attack(front_enemy)
 
-	# Boss timer & victory/timeout check
-	if mode == MODE_BOSS:
+	# Boss / Promotion trial timer & victory/timeout check
+	if is_boss_like_mode():
 		var outcome: String = boss_ctrl.tick(delta)
 		if outcome == "VICTORY":
-			_handle_boss_victory()
+			if mode == MODE_PROMO_TRIAL:
+				_handle_promo_victory()
+			else:
+				_handle_boss_victory()
 		elif outcome == "TIMEOUT":
 			_handle_boss_timeout()
 
@@ -259,11 +264,16 @@ func step(delta: float) -> void:
 		_emit_tick_ui()
 
 
+func is_boss_like_mode() -> bool:
+	return mode == MODE_BOSS or mode == MODE_PROMO_TRIAL
+
+
 func start_boss_fight() -> bool:
-	if mode == MODE_BOSS:
+	if is_boss_like_mode():
 		return false
 	enemy_pool.release_all()
 	mode = MODE_BOSS
+	_promo_target_rank = -1
 	_transition_timer = 0.0
 	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	var boss_id: String = str(zone.get("boss", "stone_warden"))
@@ -281,6 +291,33 @@ func start_boss_fight() -> bool:
 	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
 	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
 	EventBus.toast_message.emit("BOSS: %s!" % actor.enemy_name)
+	return true
+
+
+func start_promotion_trial() -> bool:
+	if is_boss_like_mode() or state == null or not state.has_next_promotion():
+		return false
+	var next_def: Dictionary = state.get_next_promotion_def()
+	var next_rank: int = int(next_def.get("rank", state.promotion_rank + 1))
+	var rank_name: String = str(next_def.get("name", "Next"))
+	enemy_pool.release_all()
+	mode = MODE_PROMO_TRIAL
+	_promo_target_rank = next_rank
+	_transition_timer = 0.0
+	var b_hp: BigNumber = StatCalc.promo_trial_hp(next_rank)
+	var b_atk: float = StatCalc.promo_trial_atk(next_rank)
+	var actor: EnemyActor = enemy_pool.spawn("stone_warden", b_hp, b_atk, BigNumber.zero(), BigNumber.zero(), Vector2(288.0, GROUND_Y))
+	if actor == null:
+		mode = MODE_FARMING
+		_promo_target_rank = -1
+		return false
+	actor.enemy_name = "%s TRIAL" % rank_name.to_upper()
+	boss_ctrl.start(actor, GameData.get_boss_time_limit())
+	state.hero_hp = StatCalc.max_hp(state)
+	EventBus.mode_changed.emit(mode)
+	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
+	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
+	EventBus.toast_message.emit("PROMO TRIAL: %s!" % rank_name.to_upper())
 	return true
 
 
@@ -447,8 +484,9 @@ func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, i
 func _on_mob_killed(actor: EnemyActor) -> void:
 	var prev_unlocked: int = StatCalc.unlocked_skill_slots(state)
 	var gold_gain: BigNumber = actor.gold_reward.mul_float(StatCalc.gold_bonus_mult(state)).floor_val()
+	var exp_gain: BigNumber = actor.exp_reward.mul_float(StatCalc.exp_bonus_mult(state)).floor_val()
 	state.add_gold(gold_gain)
-	var lv_up: int = state.add_exp(actor.exp_reward)
+	var lv_up: int = state.add_exp(exp_gain)
 	state.total_kills += 1
 	_kills_this_session += 1
 	var quota: int = StatCalc.stage_wave_quota(state.stage)
@@ -483,7 +521,8 @@ func _handle_boss_victory() -> void:
 		state.add_gold(gold_gain)
 		state.add_shards(shard_gain)
 		state.add_diamonds(BigNumber.from_float(20.0))
-		var lv_up: int = state.add_exp(boss.exp_reward)
+		var exp_gain: BigNumber = boss.exp_reward.mul_float(StatCalc.exp_bonus_mult(state)).floor_val()
+		var lv_up: int = state.add_exp(exp_gain)
 		if lv_up > 0:
 			EventBus.stats_changed.emit()
 		dmg_pool.spawn_text(boss.position + Vector2(0, -56), "+%s G" % gold_gain.format(1), Color(0.99, 0.89, 0.49), 12)
@@ -508,14 +547,41 @@ func _handle_boss_victory() -> void:
 		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "boss_clear")
 
 
-func _handle_boss_timeout() -> void:
+func _handle_promo_victory() -> void:
+	var target_rank: int = _promo_target_rank
+	_promo_target_rank = -1
 	boss_ctrl.clear()
-	EventBus.toast_message.emit("Time up! Returning to farm...")
+	if target_rank > state.promotion_rank:
+		state.promotion_rank = target_rank
+	var pdef: Dictionary = GameData.get_promotion(state.promotion_rank)
+	var dia_reward: float = float(pdef.get("trial_reward_dia", 50))
+	if dia_reward > 0.0:
+		state.add_diamonds(BigNumber.from_float(dia_reward))
+	state.hero_hp = StatCalc.max_hp(state)
+	_transition_timer = 0.85
+	vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color.from_string(str(pdef.get("color", "#fce47e")), Color.WHITE), 1.3)
+	EventBus.toast_message.emit("PROMOTED: %s! (%dx +%d Dia)" % [str(pdef.get("name", "")).to_upper(), int(round(float(pdef.get("stat_mult", 1.0)))), int(round(dia_reward))])
+	EventBus.currency_changed.emit()
+	EventBus.stats_changed.emit()
+	EventBus.quests_changed.emit()
+	if auto_save_on_events:
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "promotion")
+
+
+func _handle_boss_timeout() -> void:
+	var was_promo: bool = (mode == MODE_PROMO_TRIAL)
+	_promo_target_rank = -1
+	boss_ctrl.clear()
+	EventBus.toast_message.emit("Trial failed! Grow stronger & retry." if was_promo else "Time up! Returning to farm...")
 	_enter_farming(true)
 
 
 func _handle_hero_defeat() -> void:
-	if mode == MODE_BOSS:
+	if mode == MODE_PROMO_TRIAL:
+		_promo_target_rank = -1
+		boss_ctrl.clear()
+		EventBus.toast_message.emit("Trial failed! Grow stronger & retry.")
+	elif mode == MODE_BOSS:
 		boss_ctrl.clear()
 		EventBus.toast_message.emit("Defeated! Upgrade & retry boss.")
 	else:
@@ -546,7 +612,7 @@ func _emit_full_ui_sync() -> void:
 
 func _emit_tick_ui() -> void:
 	EventBus.vitals_changed.emit(state.hero_hp, StatCalc.max_hp(state), state.hero_mp, StatCalc.max_mp(state))
-	if mode == MODE_BOSS and boss_ctrl.active_boss != null:
+	if is_boss_like_mode() and boss_ctrl.active_boss != null:
 		EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
 		EventBus.boss_hp_changed.emit(boss_ctrl.active_boss.hp, boss_ctrl.active_boss.max_hp, boss_ctrl.boss_name)
 	var by_slot: Dictionary = {}

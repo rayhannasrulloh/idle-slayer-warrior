@@ -24,7 +24,7 @@ static func base_atk(state: GameState) -> BigNumber:
 static func max_hp(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("hp")
 	var hp_pts: int = state.get_growth_alloc("hp")
-	return BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0
+	return (BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0) * promotion_mult(state)
 
 
 static func max_mp(_state: GameState) -> float:
@@ -65,16 +65,40 @@ static func execute_mult(state: GameState) -> float:
 
 
 static func gold_bonus_mult(state: GameState) -> float:
-	return 1.0 + float(state.get_growth_alloc("luk")) * 0.005
+	return (1.0 + float(state.get_growth_alloc("luk")) * 0.005) * promotion_gold_bonus_mult(state)
+
+
+static func exp_bonus_mult(state: GameState) -> float:
+	return promotion_exp_bonus_mult(state)
 
 
 static func shard_bonus_mult(state: GameState) -> float:
 	return 1.0 + float(state.get_growth_alloc("luk")) * 0.005
 
 
-static func promotion_mult(_state: GameState) -> float:
-	# Promotion tier trials land in Phase 6.
-	return 1.0
+static func promotion_mult(state: GameState) -> float:
+	var p: Dictionary = GameData.get_promotion(state.promotion_rank)
+	return maxf(1.0, float(p.get("stat_mult", 1.0)))
+
+
+static func promotion_exp_bonus_mult(state: GameState) -> float:
+	var p: Dictionary = GameData.get_promotion(state.promotion_rank)
+	return 1.0 + maxf(0.0, float(p.get("exp_bonus", 0.0)))
+
+
+static func promotion_gold_bonus_mult(state: GameState) -> float:
+	var p: Dictionary = GameData.get_promotion(state.promotion_rank)
+	return 1.0 + maxf(0.0, float(p.get("gold_bonus", 0.0)))
+
+
+static func promo_trial_hp(rank_idx: int) -> BigNumber:
+	var p: Dictionary = GameData.get_promotion(rank_idx)
+	return boss_hp(int(p.get("rec_stage", 15)))
+
+
+static func promo_trial_atk(rank_idx: int) -> float:
+	var p: Dictionary = GameData.get_promotion(rank_idx)
+	return boss_atk(int(p.get("rec_stage", 15)))
 
 
 static func unlocked_skill_slots(state: GameState) -> int:

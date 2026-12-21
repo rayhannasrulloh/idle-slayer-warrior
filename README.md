@@ -4,6 +4,14 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 > Hobby / non-commercial open-source project. Runs completely **offline (`LOCAL_ONLY` mode)** out of the box if no Supabase credentials are configured.
 
+![IDLE SLAYER WARRIOR Gameplay Demo](docs/media/demo.gif)
+
+## Features (`v0.1.0`)
+
+- **Mobile-first `360x640` Portrait Combat:** Pooled parallax meadow stages, `FARMING` <-> `BOSS_FIGHT` loop, 4 tintable grayscale VFX, and global `VCR OSD Mono` pixel font.
+- **Deep Idle Progression:** `BigNumber` scaling past `1e308`, 7 Gold Enhancements, Level-up Growth Points, 6 Weapons (Shard enhance + cascading `5->1` `Batch Combine`), 8 Skills across 4 triggers with 3 presets, Weapon/Skill Summon gacha, 10 Milestone Quests, **Promotion Ranks (`Wood` -> `Mythril`, up to `300x` ATK/HP)**, and **Offline Rewards (`50%` efficiency, `8h` cap)**.
+- **Optional Cloud & Anti-Cheat RPCs:** Dual-mode `LOCAL_ONLY` or Supabase Cloud with RLS, leaderboard, and server-authoritative `rpc_summon`, `rpc_batch_combine`, and `rpc_claim_offline_reward` (`SECURITY DEFINER` + row locking + server clock/RNG).
+
 ## Stack
 
 - **Art:** Aseprite / LibreSprite (`.aseprite` source + exported `.png` / `.json`)
@@ -25,11 +33,13 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 2. Leave `godot/config.gd` absent (or blank `SUPABASE_URL`) to run automatically in `LOCAL_ONLY` mode (`user://save.json`).
 3. Press **Play**.
 
-To enable cloud saves and the public leaderboard:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql) in the **SQL Editor** (creates `player_saves` and `leaderboard_entries` with RLS enabled).
+To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql) followed by [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql) in the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, and `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
 4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
+
+> **Security scope (`v0.1.0`):** `summon`, `batch_combine`, and `offline_reward` execute server-side via PostgreSQL RPCs using `FOR UPDATE` row locks, server RNG, and a protected `last_offline_claim_at` server column. Client-simulated idle combat drops, boss clears, and quests continue to sync via `player_saves`.
 
 ### Regenerating / Exporting Pixel Art (Optional)
 
@@ -62,6 +72,13 @@ New-Item -ItemType Directory -Force build/android | Out-Null
 ```
 
 Deploy `build/web/` to Vercel Hobby (with Cloudflare set to **DNS-only / Grey Cloud**).
+
+### Release `v0.1.0` Artifacts & Tests
+
+- See [CHANGELOG.md](CHANGELOG.md) for the full `v0.1.0` summary.
+- Headless tests: `Godot_v4.6.2-stable_win64_console.exe --headless --path godot --script res://tests/test_runner.gd` (also enforced in [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- Web build (`build/web/`): single-threaded Release (`GODOT_THREADS_ENABLED = false`, no COOP/COEP headers).
+- Android build (`build/android/idle-slayer-warrior.apk`): portrait `arm64-v8a`, `targetSdkVersion=35`, signed with Godot debug keystore (never commit production keystores).
 
 ## Licenses
 

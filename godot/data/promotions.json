@@ -1,0 +1,81 @@
+{
+  "promotions": [
+    {
+      "rank": 0,
+      "id": "wood",
+      "name": "Wood",
+      "rec_stage": 1,
+      "stat_mult": 1.0,
+      "exp_bonus": 0.0,
+      "gold_bonus": 0.0,
+      "trial_reward_dia": 0,
+      "color": "#b5b1c9"
+    },
+    {
+      "rank": 1,
+      "id": "copper",
+      "name": "Copper",
+      "rec_stage": 15,
+      "stat_mult": 2.0,
+      "exp_bonus": 0.10,
+      "gold_bonus": 0.0,
+      "trial_reward_dia": 50,
+      "color": "#e08c54"
+    },
+    {
+      "rank": 2,
+      "id": "iron",
+      "name": "Iron",
+      "rec_stage": 35,
+      "stat_mult": 5.0,
+      "exp_bonus": 0.20,
+      "gold_bonus": 0.15,
+      "trial_reward_dia": 80,
+      "color": "#c2c9d6"
+    },
+    {
+      "rank": 3,
+      "id": "bronze",
+      "name": "Bronze",
+      "rec_stage": 60,
+      "stat_mult": 15.0,
+      "exp_bonus": 0.35,
+      "gold_bonus": 0.25,
+      "trial_reward_dia": 120,
+      "color": "#d6a04c"
+    },
+    {
+      "rank": 4,
+      "id": "silver",
+      "name": "Silver",
+      "rec_stage": 95,
+      "stat_mult": 35.0,
+      "exp_bonus": 0.50,
+      "gold_bonus": 0.40,
+      "trial_reward_dia": 180,
+      "color": "#dff0ff"
+    },
+    {
+      "rank": 5,
+      "id": "gold",
+      "name": "Gold",
+      "rec_stage": 130,
+      "stat_mult": 100.0,
+      "exp_bonus": 0.75,
+      "gold_bonus": 0.60,
+      "trial_reward_dia": 250,
+      "color": "#fce47e"
+    },
+    {
+      "rank": 6,
+      "id": "mythril",
+      "name": "Mythril",
+      "rec_stage": 175,
+      "stat_mult": 300.0,
+      "exp_bonus": 1.00,
+      "gold_bonus": 0.80,
+      "trial_reward_dia": 400,
+      "color": "#70c7e8"
+    }
+  ]
+}

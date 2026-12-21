@@ -7,6 +7,7 @@ static var _weapons: Array = []
 static var _skills: Array = []
 static var _zones: Array = []
 static var _quests: Array = []
+static var _promotions: Array = []
 static var _boss_time_limit: float = 30.0
 static var _loaded: bool = false
 
@@ -27,6 +28,9 @@ static func ensure_loaded() -> void:
 	var q_data: Variant = _load_json("res://data/quests.json")
 	if q_data is Dictionary:
 		_quests = q_data.get("quests", [])
+	var p_data: Variant = _load_json("res://data/promotions.json")
+	if p_data is Dictionary:
+		_promotions = p_data.get("promotions", [])
 	var st_data: Variant = _load_json("res://data/stages.json")
 	if st_data is Dictionary:
 		_zones = st_data.get("zones", [])
@@ -83,6 +87,29 @@ static func get_quest(id: String) -> Dictionary:
 		if q.get("id", "") == id:
 			return q
 	return {}
+
+
+static func get_promotions() -> Array:
+	ensure_loaded()
+	return _promotions
+
+
+static func get_promotion(rank_idx: int) -> Dictionary:
+	ensure_loaded()
+	if _promotions.is_empty():
+		return {
+			"rank": 0,
+			"id": "wood",
+			"name": "Wood",
+			"rec_stage": 1,
+			"stat_mult": 1.0,
+			"exp_bonus": 0.0,
+			"gold_bonus": 0.0,
+			"trial_reward_dia": 0,
+			"color": "#b5b1c9",
+		}
+	var clamped: int = clampi(rank_idx, 0, _promotions.size() - 1)
+	return _promotions[clamped] as Dictionary
 
 
 static func get_weapon_index(id: String) -> int:

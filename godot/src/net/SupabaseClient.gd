@@ -148,6 +148,48 @@ func fetch_leaderboard(limit: int = 10) -> void:
 	})
 
 
+func rpc_summon(kind: String, count: int, callback: Callable = Callable()) -> void:
+	if not is_enabled():
+		if callback.is_valid():
+			callback.call({ "ok": false, "error": "LOCAL_ONLY" })
+		return
+	_ensure_auth_then({
+		"op": "rpc_call",
+		"rpc_name": "rpc_summon",
+		"payload": { "p_kind": kind, "p_count": count },
+		"flush_first": _dirty,
+		"callback": callback,
+	})
+
+
+func rpc_batch_combine(callback: Callable = Callable()) -> void:
+	if not is_enabled():
+		if callback.is_valid():
+			callback.call({ "ok": false, "error": "LOCAL_ONLY" })
+		return
+	_ensure_auth_then({
+		"op": "rpc_call",
+		"rpc_name": "rpc_batch_combine",
+		"payload": {},
+		"flush_first": _dirty,
+		"callback": callback,
+	})
+
+
+func rpc_claim_offline_reward(callback: Callable = Callable()) -> void:
+	if not is_enabled():
+		if callback.is_valid():
+			callback.call({ "ok": false, "error": "LOCAL_ONLY" })
+		return
+	_ensure_auth_then({
+		"op": "rpc_call",
+		"rpc_name": "rpc_claim_offline_reward",
+		"payload": {},
+		"flush_first": false,
+		"callback": callback,
+	})
+
+
 func clear_session() -> void:
 	access_token = ""
 	refresh_token = ""
@@ -283,6 +325,50 @@ func _enqueue_followup(followup: Dictionary) -> void:
 			"headers": headers,
 			"body": "",
 		})
+	elif op == "rpc_call":
+		if bool(followup.get("flush_first", false)):
+			var sm: Node = get_node_or_null("/root/SaveManager")
+			var st: GameState = sm.get("state") as GameState if sm != null else null
+			if st != null:
+				_dirty = false
+				_pending_immediate = false
+				_sync_accum = 0.0
+				_last_push_time = Time.get_ticks_msec() / 1000.0
+				var upsert_headers := PackedStringArray([
+					"apikey: %s" % anon_key,
+					"Authorization: Bearer %s" % access_token,
+					"Content-Type: application/json",
+					"Prefer: resolution=merge-duplicates,return=minimal",
+				])
+				_enqueue({
+					"op": "upsert_save",
+					"method": HTTPClient.METHOD_POST,
+					"url": "%s/rest/v1/player_saves?on_conflict=user_id" % base_url,
+					"headers": upsert_headers,
+					"body": JSON.stringify({
+						"user_id": user_id,
+						"save_version": GameState.SAVE_VERSION,
+						"state_json": st.to_dict(),
+					}),
+				})
+		var rpc_name: String = str(followup.get("rpc_name", ""))
+		var payload: Dictionary = followup.get("payload", {}) as Dictionary
+		var cb: Callable = followup.get("callback", Callable()) as Callable
+		var rpc_headers := PackedStringArray([
+			"apikey: %s" % anon_key,
+			"Authorization: Bearer %s" % access_token,
+			"Content-Type: application/json",
+		])
+		_set_status("SYNCING...")
+		_enqueue({
+			"op": "rpc",
+			"rpc_name": rpc_name,
+			"method": HTTPClient.METHOD_POST,
+			"url": "%s/rest/v1/rpc/%s" % [base_url, rpc_name],
+			"headers": rpc_headers,
+			"body": JSON.stringify(payload),
+			"callback": cb,
+		})
 
 
 func _enqueue(req: Dictionary) -> void:
@@ -320,6 +406,16 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			_pump_queue()
 			return
 		_set_status("OFFLINE (%d)" % code if code > 0 else "OFFLINE")
+		if op == "rpc":
+			var fail_cb: Callable = req.get("callback", Callable()) as Callable
+			if fail_cb.is_valid():
+				fail_cb.call({ "ok": false, "error": "HTTP_%d" % code if code > 0 else "OFFLINE" })
+		elif req.has("followup"):
+			var fu: Dictionary = req["followup"] as Dictionary
+			if str(fu.get("op", "")) == "rpc_call":
+				var fu_cb: Callable = fu.get("callback", Callable()) as Callable
+				if fu_cb.is_valid():
+					fu_cb.call({ "ok": false, "error": "AUTH_FAILED" })
 		_pump_queue()
 		return
 
@@ -355,6 +451,22 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			EventBus.leaderboard_updated.emit(leaderboard)
 		if status_text == "READY" or status_text.begins_with("OFFLINE"):
 			_set_status("SYNCED")
+	elif op == "rpc":
+		var parsed: Variant = JSON.parse_string(text)
+		var resp: Dictionary = (parsed as Dictionary) if parsed is Dictionary else { "ok": false, "error": "BAD_JSON" }
+		if bool(resp.get("ok", false)) and resp.get("state_json", null) is Dictionary:
+			var sm: Node = get_node_or_null("/root/SaveManager")
+			if sm != null:
+				var st: GameState = sm.get("state") as GameState
+				if st != null:
+					st.apply_dict(resp["state_json"] as Dictionary)
+					var dst_path: String = str(sm.get("DEFAULT_SAVE_PATH"))
+					sm.call("save_to_path", st, dst_path if not dst_path.is_empty() else "user://save.json")
+		last_sync_unix = int(Time.get_unix_time_from_system())
+		_set_status("SYNCED")
+		var cb: Callable = req.get("callback", Callable()) as Callable
+		if cb.is_valid():
+			cb.call(resp)
 
 	_pump_queue()
 

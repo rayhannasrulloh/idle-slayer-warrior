@@ -5,17 +5,22 @@ extends Node
 
 const DEFAULT_SAVE_PATH: String = "user://save.json"
 const AUTOSAVE_INTERVAL: float = 10.0
-const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "summon", "combine", "pause", "close", "manual"]
+const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "promotion", "summon", "combine", "offline_claim", "pause", "close", "manual"]
 
 var state: GameState = GameState.create_default()
 var mode_label: String = "LOCAL_ONLY"
 var had_local_save: bool = false
+var pending_offline_seconds: int = 0
 var _autosave_accum: float = 0.0
 
 
 func _ready() -> void:
 	mode_label = "CLOUD" if AppConfig.is_cloud_enabled() else "LOCAL_ONLY"
 	had_local_save = load_game()
+	if had_local_save:
+		var ref_ts: int = maxi(state.last_save_unix, state.last_offline_claim_unix)
+		if ref_ts > 0:
+			pending_offline_seconds = maxi(0, int(Time.get_unix_time_from_system()) - ref_ts)
 	if AppConfig.is_cloud_enabled():
 		call_deferred("_bind_cloud")
 
