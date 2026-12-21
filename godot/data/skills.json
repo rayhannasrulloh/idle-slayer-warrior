@@ -1,0 +1,49 @@
+{
+  "skills": [
+    {
+      "id": "ember_arc",
+      "name": "Ember Arc",
+      "element": "Ember",
+      "trigger_type": "ACTIVE_STRIKE",
+      "req_strikes": 6,
+      "cooldown": 0.0,
+      "mp_cost": 10.0,
+      "coeff": 4.5,
+      "max_targets": 4,
+      "vfx": "slash",
+      "tint": "#f27c3d",
+      "icon": "res://assets/sprites/ui/icon_skill.png",
+      "desc": "Every 6 hits: sweeping ember slash (4.5x ATK, AoE)."
+    },
+    {
+      "id": "frost_lance",
+      "name": "Frost Lance",
+      "element": "Frost",
+      "trigger_type": "ACTIVE_CD",
+      "req_strikes": 0,
+      "cooldown": 5.0,
+      "mp_cost": 12.0,
+      "coeff": 6.0,
+      "max_targets": 3,
+      "vfx": "burst",
+      "tint": "#70c7e8",
+      "icon": "res://assets/sprites/weapons/icon_rare.png",
+      "desc": "5s CD: piercing glacial burst (6.0x ATK, up to 3 foes)."
+    },
+    {
+      "id": "cinder_burst",
+      "name": "Cinder Burst",
+      "element": "Ember",
+      "trigger_type": "ACTIVE_CD",
+      "req_strikes": 0,
+      "cooldown": 10.0,
+      "mp_cost": 20.0,
+      "coeff": 14.0,
+      "max_targets": 2,
+      "vfx": "bolt",
+      "tint": "#fce47e",
+      "icon": "res://assets/sprites/weapons/icon_legendary.png",
+      "desc": "10s CD: sky-calling nuke (14.0x ATK, boss breaker)."
+    }
+  ]
+}

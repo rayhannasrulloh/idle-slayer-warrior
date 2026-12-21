@@ -1,63 +1,53 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://src/ui/SafeAreaRoot.gd" id="1_safe"]
-[ext_resource type="Script" path="res://src/ui/MockupStage.gd" id="2_stage"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_sky.png" id="3_sky"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_far_mountains.png" id="4_mtn"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_mid_trees.png" id="5_trees"]
-[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_ground.png" id="6_ground"]
-[ext_resource type="Texture2D" path="res://assets/sprites/hero/hero.png" id="7_hero"]
-[ext_resource type="Texture2D" path="res://assets/sprites/weapons/weapon_mythic.png" id="8_wmyth"]
-[ext_resource type="Texture2D" path="res://assets/sprites/enemies/slime.png" id="9_slime"]
-[ext_resource type="Texture2D" path="res://assets/sprites/enemies/goblin.png" id="10_goblin"]
-[ext_resource type="Texture2D" path="res://assets/sprites/enemies/stone_warden.png" id="11_boss"]
-[ext_resource type="Texture2D" path="res://assets/sprites/vfx/vfx_slash.png" id="12_slash"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/panel_9slice.png" id="13_panel"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/btn_normal.png" id="14_btn"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/slot_frame.png" id="15_slot"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/tab_active.png" id="16_taba"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/tab_inactive.png" id="17_tabi"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_gold.png" id="18_gold"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_diamond.png" id="19_dia"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_emerald.png" id="20_em"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_shard.png" id="21_sh"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_sword.png" id="22_sw"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_skill.png" id="23_sk"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_boss_skull.png" id="24_skl"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_lock.png" id="25_lck"]
-[ext_resource type="Texture2D" path="res://assets/sprites/weapons/icon_rare.png" id="26_wrare"]
-[ext_resource type="Texture2D" path="res://assets/sprites/weapons/icon_legendary.png" id="27_wleg"]
+[ext_resource type="Script" path="res://src/ui/GameHUD.gd" id="2_hud"]
+[ext_resource type="Script" path="res://src/combat/CombatLoop.gd" id="3_combat"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_sky.png" id="4_sky"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_far_mountains.png" id="5_mtn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_mid_trees.png" id="6_trees"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_ground.png" id="7_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/panel_9slice.png" id="8_panel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/btn_normal.png" id="9_btn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/slot_frame.png" id="10_slot"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/tab_active.png" id="11_taba"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/tab_inactive.png" id="12_tabi"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_gold.png" id="13_gold"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_diamond.png" id="14_dia"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_shard.png" id="15_sh"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_boss_skull.png" id="16_skl"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_lock.png" id="17_lck"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBox_panel"]
-texture = ExtResource("13_panel")
+texture = ExtResource("8_panel")
 texture_margin_left = 6.0
 texture_margin_top = 6.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBox_btn"]
-texture = ExtResource("14_btn")
+texture = ExtResource("9_btn")
 texture_margin_left = 6.0
 texture_margin_top = 6.0
 texture_margin_right = 6.0
 texture_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBox_slot"]
-texture = ExtResource("15_slot")
+texture = ExtResource("10_slot")
 texture_margin_left = 5.0
 texture_margin_top = 5.0
 texture_margin_right = 5.0
 texture_margin_bottom = 5.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBox_tab_active"]
-texture = ExtResource("16_taba")
+texture = ExtResource("11_taba")
 texture_margin_left = 5.0
 texture_margin_top = 5.0
 texture_margin_right = 5.0
 texture_margin_bottom = 5.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBox_tab_inactive"]
-texture = ExtResource("17_tabi")
+texture = ExtResource("12_tabi")
 texture_margin_left = 5.0
 texture_margin_top = 5.0
 texture_margin_right = 5.0
@@ -71,6 +61,11 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_safe")
+
+[node name="GameHUD" type="Node" parent="."]
+script = ExtResource("2_hud")
+combat_viewport_path = NodePath("../SafeMargin/CenterWrap/ContentColumn/CombatViewport")
+bottom_panel_path = NodePath("../SafeMargin/CenterWrap/ContentColumn/BottomPanel")
 
 [node name="Backdrop" type="ColorRect" parent="."]
 layout_mode = 1
@@ -103,73 +98,37 @@ theme_override_constants/separation = 0
 clip_contents = true
 custom_minimum_size = Vector2(360, 290)
 layout_mode = 2
-script = ExtResource("2_stage")
 
 [node name="Sky" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
 offset_right = 360.0
 offset_bottom = 290.0
-texture = ExtResource("3_sky")
+texture = ExtResource("4_sky")
 stretch_mode = 2
 
 [node name="ParallaxMountains" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
 offset_right = 720.0
 offset_bottom = 290.0
-texture = ExtResource("4_mtn")
+texture = ExtResource("5_mtn")
 stretch_mode = 1
 
 [node name="ParallaxTrees" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
 offset_right = 720.0
 offset_bottom = 290.0
-texture = ExtResource("5_trees")
+texture = ExtResource("6_trees")
 stretch_mode = 1
 
 [node name="ParallaxGround" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
 offset_right = 720.0
 offset_bottom = 290.0
-texture = ExtResource("6_ground")
+texture = ExtResource("7_ground")
 stretch_mode = 1
 
-[node name="HeroRoot" type="Node2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
-position = Vector2(88, 240)
-
-[node name="HeroSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/HeroRoot"]
-position = Vector2(-24, -43)
-texture = ExtResource("7_hero")
-centered = false
-hframes = 21
-
-[node name="WeaponPivot" type="Node2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/HeroRoot"]
-position = Vector2(6, -14)
-
-[node name="WeaponSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/HeroRoot/WeaponPivot"]
-texture = ExtResource("8_wmyth")
-centered = false
-offset = Vector2(-5, -8)
-
-[node name="SlimeSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
-position = Vector2(188, 224)
-texture = ExtResource("9_slime")
-hframes = 12
-
-[node name="GoblinSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
-position = Vector2(226, 224)
-texture = ExtResource("10_goblin")
-hframes = 12
-
-[node name="BossSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
-position = Vector2(296, 206)
-texture = ExtResource("11_boss")
-hframes = 18
-
-[node name="VfxSlash" type="Sprite2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
-visible = false
-position = Vector2(146, 218)
-texture = ExtResource("12_slash")
-hframes = 4
+[node name="CombatLoop" type="Node2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
+script = ExtResource("3_combat")
 
 [node name="TopHUD" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
@@ -177,7 +136,7 @@ offset_left = 6.0
 offset_top = 6.0
 offset_right = 354.0
 offset_bottom = 30.0
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="GoldChip" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
 layout_mode = 2
@@ -190,13 +149,13 @@ theme_override_constants/separation = 3
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/GoldChip/Row"]
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-texture = ExtResource("18_gold")
+texture = ExtResource("13_gold")
 stretch_mode = 5
 
 [node name="Val" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/GoldChip/Row"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "12.4K"
+text = "0"
 
 [node name="DiamondChip" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
 layout_mode = 2
@@ -209,13 +168,13 @@ theme_override_constants/separation = 3
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/DiamondChip/Row"]
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-texture = ExtResource("19_dia")
+texture = ExtResource("14_dia")
 stretch_mode = 5
 
 [node name="Val" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/DiamondChip/Row"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "850"
+text = "100"
 
 [node name="ShardChip" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
 layout_mode = 2
@@ -228,48 +187,85 @@ theme_override_constants/separation = 3
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/ShardChip/Row"]
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
-texture = ExtResource("21_sh")
+texture = ExtResource("15_sh")
 stretch_mode = 5
 
 [node name="Val" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/ShardChip/Row"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "42"
+text = "0"
 
-[node name="StageSpacer" type="Control" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
+[node name="Spacer" type="Control" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BossChip" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
+[node name="AutoBtn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
+custom_minimum_size = Vector2(40, 24)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBox_btn")
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = SubResource("StyleBox_btn")
+theme_override_styles/hover = SubResource("StyleBox_btn")
+text = "MAN"
 
-[node name="Row" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/BossChip"]
+[node name="BossBtn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD"]
+custom_minimum_size = Vector2(54, 24)
 layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/BossChip/Row"]
-custom_minimum_size = Vector2(12, 12)
-layout_mode = 2
-texture = ExtResource("24_skl")
-stretch_mode = 5
-
-[node name="Val" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/TopHUD/BossChip/Row"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = SubResource("StyleBox_btn")
+theme_override_styles/hover = SubResource("StyleBox_btn")
 text = "BOSS"
+icon = ExtResource("16_skl")
 
 [node name="StageBanner" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
-offset_left = 100.0
+offset_left = 70.0
 offset_top = 34.0
-offset_right = 260.0
-offset_bottom = 52.0
+offset_right = 290.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.988235, 0.894118, 0.494118, 1)
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "SUNLIT MEADOW · STAGE 1"
+horizontal_alignment = 1
+
+[node name="WaveBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 52.0
+offset_right = 280.0
+offset_bottom = 64.0
+color = Color(0.0784314, 0.0627451, 0.121569, 0.88)
+
+[node name="Fill" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/WaveBar"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.0
+anchor_bottom = 1.0
+color = Color(0.31, 0.53, 0.31, 1)
+
+[node name="Label" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport/WaveBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 8
+text = "WAVE 0 / 5"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ToastLabel" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
+visible = false
+layout_mode = 0
+offset_left = 40.0
+offset_top = 74.0
+offset_right = 320.0
+offset_bottom = 96.0
 theme_override_colors/font_color = Color(0.988235, 0.894118, 0.494118, 1)
 theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
-text = "SUNLIT MEADOW · 1-1"
+text = ""
 horizontal_alignment = 1
 
 [node name="BottomPanel" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn"]
@@ -280,21 +276,21 @@ theme_override_styles/panel = SubResource("StyleBox_panel")
 
 [node name="Body" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="VitalsRow" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="HpBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 11)
 layout_mode = 2
 color = Color(0.309804, 0.105882, 0.168627, 1)
 
 [node name="Fill" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow/HpBar"]
 layout_mode = 1
 anchors_preset = -1
-anchor_right = 0.82
+anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.819608, 0.25098, 0.270588, 1)
 
@@ -304,19 +300,19 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_font_sizes/font_size = 8
-text = "HP 1,420 / 1,730"
+text = "HP 250 / 250"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="MpBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow"]
-custom_minimum_size = Vector2(0, 10)
+custom_minimum_size = Vector2(0, 9)
 layout_mode = 2
 color = Color(0.113725, 0.176471, 0.305882, 1)
 
 [node name="Fill" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow/MpBar"]
 layout_mode = 1
 anchors_preset = -1
-anchor_right = 0.68
+anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.286275, 0.478431, 0.658824, 1)
 
@@ -326,248 +322,205 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_font_sizes/font_size = 7
-text = "MP 68 / 100"
+text = "MP 100 / 100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ExpBar" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow"]
+custom_minimum_size = Vector2(0, 9)
+layout_mode = 2
+color = Color(0.23, 0.15, 0.12, 1)
+
+[node name="Fill" type="ColorRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow/ExpBar"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.0
+anchor_bottom = 1.0
+color = Color(0.90, 0.66, 0.21, 1)
+
+[node name="Label" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/VitalsRow/ExpBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 7
+text = "Lv.1  EXP 0 / 45"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="SkillBar" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="Slot1" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot1"]
 layout_mode = 2
-texture = ExtResource("23_sk")
 stretch_mode = 5
 
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot1"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "0/6"
+horizontal_alignment = 1
+
 [node name="Slot2" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot2"]
 layout_mode = 2
-texture = ExtResource("26_wrare")
 stretch_mode = 5
 
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot2"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "0.5s"
+horizontal_alignment = 1
+
 [node name="Slot3" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot3"]
 layout_mode = 2
-texture = ExtResource("27_wleg")
 stretch_mode = 5
 
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot3"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "0.5s"
+horizontal_alignment = 1
+
 [node name="Slot4" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot4"]
 layout_mode = 2
-texture = ExtResource("25_lck")
+texture = ExtResource("17_lck")
 stretch_mode = 5
 
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot4"]
+layout_mode = 2
+text = ""
+
 [node name="Slot5" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot5"]
 layout_mode = 2
-texture = ExtResource("25_lck")
+texture = ExtResource("17_lck")
 stretch_mode = 5
 
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot5"]
+layout_mode = 2
+text = ""
+
 [node name="Slot6" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBox_slot")
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot6"]
 layout_mode = 2
-texture = ExtResource("25_lck")
+texture = ExtResource("17_lck")
 stretch_mode = 5
+
+[node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot6"]
+layout_mode = 2
+text = ""
 
 [node name="TabHeader" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
-[node name="TabHero" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+[node name="Tab_hero" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBox_tab_active")
-
-[node name="Lbl" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader/TabHero"]
-layout_mode = 2
 theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBox_tab_active")
+theme_override_styles/hover = SubResource("StyleBox_tab_active")
 text = "HERO"
-horizontal_alignment = 1
 
-[node name="TabEquip" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+[node name="Tab_equip" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBox_tab_inactive")
-
-[node name="Lbl" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader/TabEquip"]
-layout_mode = 2
 theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "EQUIP"
-horizontal_alignment = 1
 
-[node name="TabSkill" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+[node name="Tab_skill" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBox_tab_inactive")
-
-[node name="Lbl" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader/TabSkill"]
-layout_mode = 2
 theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "SKILL"
-horizontal_alignment = 1
 
-[node name="TabSummon" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+[node name="Tab_summon" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBox_tab_inactive")
-
-[node name="Lbl" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader/TabSummon"]
-layout_mode = 2
 theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "SUMMON"
-horizontal_alignment = 1
 
-[node name="UpgradeList" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
+[node name="TabScroll" type="ScrollContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 5
+horizontal_scroll_mode = 0
 
-[node name="RowATK" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBox_slot")
-
-[node name="H" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK/H"]
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-texture = ExtResource("22_sw")
-stretch_mode = 5
-
-[node name="Info" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK/H"]
+[node name="TabStack" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 0
 
-[node name="Name" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK/H/Info"]
+[node name="Page_hero" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "ATK  Lv.12"
+theme_override_constants/separation = 4
 
-[node name="Desc" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK/H/Info"]
+[node name="Page_equip" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
+visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.709804, 0.694118, 0.788235, 1)
-theme_override_font_sizes/font_size = 8
-text = "+120 Base ATK  (+10/lv)"
+theme_override_constants/separation = 4
 
-[node name="Btn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowATK/H"]
-custom_minimum_size = Vector2(82, 32)
+[node name="Page_skill" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
+visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-theme_override_styles/normal = SubResource("StyleBox_btn")
-text = "120 G"
+theme_override_constants/separation = 4
 
-[node name="RowHP" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList"]
+[node name="Page_summon" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
+visible = false
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBox_slot")
+theme_override_constants/separation = 4
 
-[node name="H" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP/H"]
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-texture = ExtResource("20_em")
-stretch_mode = 5
-
-[node name="Info" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP/H"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Name" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP/H/Info"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "HP  Lv.10"
-
-[node name="Desc" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP/H/Info"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.709804, 0.694118, 0.788235, 1)
-theme_override_font_sizes/font_size = 8
-text = "+800 Max HP  (+80/lv)"
-
-[node name="Btn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowHP/H"]
-custom_minimum_size = Vector2(82, 32)
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-theme_override_styles/normal = SubResource("StyleBox_btn")
-text = "100 G"
-
-[node name="RowCrit" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBox_slot")
-
-[node name="H" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Icon" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit/H"]
-custom_minimum_size = Vector2(20, 20)
-layout_mode = 2
-texture = ExtResource("23_sk")
-stretch_mode = 5
-
-[node name="Info" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit/H"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Name" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit/H/Info"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "CRIT Rate  Lv.5"
-
-[node name="Desc" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit/H/Info"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.709804, 0.694118, 0.788235, 1)
-theme_override_font_sizes/font_size = 8
-text = "+0.5% Crit Rate  (Cap 100%)"
-
-[node name="Btn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/RowCrit/H"]
-custom_minimum_size = Vector2(82, 32)
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-theme_override_styles/normal = SubResource("StyleBox_btn")
-text = "60 G"
-
-[node name="SwapWeaponBtn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-theme_override_styles/normal = SubResource("StyleBox_btn")
-text = "Cycle Weapon Tier (Preview Anchor Sync)"
-
-[node name="ModeHint" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
+[node name="Footer" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.529412, 0.501961, 0.619608, 1)
 theme_override_font_sizes/font_size = 8
-text = "LOCAL_ONLY  ·  360x640 Compatibility  ·  CC0 Original Assets"
+text = "LOCAL_ONLY  ·  DPS 24.2  ·  Stage 1"
 horizontal_alignment = 1
-
-[connection signal="pressed" from="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/UpgradeList/SwapWeaponBtn" to="SafeMargin/CenterWrap/ContentColumn/CombatViewport" method="cycle_weapon"]

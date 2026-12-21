@@ -1,0 +1,9 @@
+{
+  "zones": [
+    { "name": "SUNLIT MEADOW", "from_stage": 1,  "to_stage": 5,  "enemies": ["slime"],            "boss": "stone_warden" },
+    { "name": "MOSSY HOLLOW",  "from_stage": 6,  "to_stage": 10, "enemies": ["slime", "goblin"],  "boss": "stone_warden" },
+    { "name": "ASHEN RIDGE",   "from_stage": 11, "to_stage": 20, "enemies": ["goblin", "slime"],  "boss": "stone_warden" },
+    { "name": "OBSIDIAN KEEP", "from_stage": 21, "to_stage": 9999, "enemies": ["goblin"],         "boss": "stone_warden" }
+  ],
+  "boss_time_limit": 30.0
+}

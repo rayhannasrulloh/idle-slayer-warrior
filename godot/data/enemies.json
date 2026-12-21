@@ -1,0 +1,71 @@
+{
+  "enemies": {
+    "slime": {
+      "id": "slime",
+      "name": "Meadow Slime",
+      "sprite": "res://assets/sprites/enemies/slime.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.0,
+      "atk_mult": 0.9,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 36.0,
+      "attack_range": 42.0,
+      "attack_interval": 1.4,
+      "tags": {
+        "idle":   { "from": 0, "to": 1,  "fps": 5.0 },
+        "move":   { "from": 2, "to": 5,  "fps": 8.0 },
+        "attack": { "from": 6, "to": 8,  "fps": 10.0 },
+        "dead":   { "from": 9, "to": 11, "fps": 10.0 }
+      }
+    },
+    "goblin": {
+      "id": "goblin",
+      "name": "Moss Goblin",
+      "sprite": "res://assets/sprites/enemies/goblin.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.35,
+      "atk_mult": 1.2,
+      "gold_mult": 1.3,
+      "exp_mult": 1.25,
+      "speed": 46.0,
+      "attack_range": 46.0,
+      "attack_interval": 1.15,
+      "tags": {
+        "idle":   { "from": 0, "to": 1,  "fps": 5.0 },
+        "move":   { "from": 2, "to": 5,  "fps": 9.0 },
+        "attack": { "from": 6, "to": 8,  "fps": 10.0 },
+        "dead":   { "from": 9, "to": 11, "fps": 10.0 }
+      }
+    },
+    "stone_warden": {
+      "id": "stone_warden",
+      "name": "Stone Warden",
+      "sprite": "res://assets/sprites/enemies/stone_warden.png",
+      "frame_w": 80,
+      "frame_h": 80,
+      "hframes": 18,
+      "ground_offset_y": 74,
+      "hp_mult": 1.0,
+      "atk_mult": 1.0,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 26.0,
+      "attack_range": 62.0,
+      "attack_interval": 1.85,
+      "is_boss": true,
+      "tags": {
+        "idle":   { "from": 0,  "to": 3,  "fps": 5.0 },
+        "move":   { "from": 4,  "to": 7,  "fps": 6.0 },
+        "attack": { "from": 8,  "to": 12, "fps": 10.0 },
+        "dead":   { "from": 13, "to": 17, "fps": 8.0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,459 @@
+class_name CombatLoop
+extends Node2D
+## Core idle RPG combat loop (`FARMING` <-> `BOSS_FIGHT`) with pooled enemies,
+## pooled grayscale VFX, pooled floating damage numbers, and 3 starter skills.
+## Designed to run both live in Godot and deterministically in headless tests via `step(delta)`.
+
+const GROUND_Y: float = 240.0
+const HERO_X: float = 82.0
+const HERO_ATTACK_RANGE: float = 90.0
+const SPAWN_X_MIN: float = 260.0
+const SPAWN_X_MAX: float = 342.0
+const MODE_FARMING: String = "FARMING"
+const MODE_BOSS: String = "BOSS_FIGHT"
+
+var state: GameState = null
+var mode: String = MODE_FARMING
+var auto_save_on_events: bool = true
+var rng := RandomNumberGenerator.new()
+
+var hero: HeroController
+var enemy_pool: EnemyPool
+var vfx_pool: VfxPool
+var dmg_pool: DamageTextPool
+var boss_ctrl := BossController.new()
+
+var _parallax_mtn: TextureRect = null
+var _parallax_trees: TextureRect = null
+var _parallax_ground: TextureRect = null
+var _scroll_dist: float = 0.0
+var _shake_timer: float = 0.0
+var _base_pos: Vector2 = Vector2.ZERO
+
+var _attack_timer: float = 0.25
+var _spawn_timer: float = 0.25
+var _transition_timer: float = 0.0
+var _skill_runtime: Array[Dictionary] = []
+var _emit_accum: float = 0.0
+var _initialized: bool = false
+var _kills_this_session: int = 0
+var _skills_cast_count: Dictionary = {}
+
+
+func _ready() -> void:
+	_base_pos = position
+	if not _initialized:
+		initialize(SaveManager.state)
+
+
+func initialize(target_state: GameState, enable_saves: bool = true) -> void:
+	state = target_state
+	auto_save_on_events = enable_saves
+	rng.randomize()
+
+	if hero == null:
+		hero = HeroController.new()
+		hero.position = Vector2(HERO_X, GROUND_Y)
+		add_child(hero)
+	if enemy_pool == null:
+		enemy_pool = EnemyPool.new()
+		add_child(enemy_pool)
+	if vfx_pool == null:
+		vfx_pool = VfxPool.new()
+		add_child(vfx_pool)
+	if dmg_pool == null:
+		dmg_pool = DamageTextPool.new()
+		dmg_pool.size = Vector2(360, 290)
+		add_child(dmg_pool)
+
+	enemy_pool.ensure_initialized()
+	vfx_pool.ensure_initialized()
+	dmg_pool.ensure_initialized()
+	hero.set_weapon(state.equipped_weapon_id)
+
+	var max_hp_val: float = StatCalc.max_hp(state)
+	var max_mp_val: float = StatCalc.max_mp(state)
+	if state.hero_hp <= 0.0 or state.hero_hp > max_hp_val:
+		state.hero_hp = max_hp_val
+	state.hero_mp = clampf(state.hero_mp, 0.0, max_mp_val)
+
+	_init_skill_runtime()
+	_initialized = true
+	_enter_farming(false)
+	_emit_full_ui_sync()
+
+
+func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect) -> void:
+	_parallax_mtn = mtn
+	_parallax_trees = trees
+	_parallax_ground = ground
+
+
+func _init_skill_runtime() -> void:
+	_skill_runtime.clear()
+	for i in range(state.active_skill_ids.size()):
+		var sid: String = state.active_skill_ids[i]
+		var def: Dictionary = GameData.get_skill(sid)
+		if def.is_empty():
+			continue
+		var is_strike: bool = str(def.get("trigger_type", "ACTIVE_CD")) == "ACTIVE_STRIKE"
+		_skill_runtime.append({
+			"slot": i,
+			"id": sid,
+			"def": def,
+			"is_strike": is_strike,
+			"strikes": 0,
+			"req_strikes": int(def.get("req_strikes", 6)),
+			"cd_remaining": 0.5 if not is_strike else 0.0,
+			"cooldown": float(def.get("cooldown", 5.0)),
+			"mp_cost": float(def.get("mp_cost", 10.0)),
+			"coeff": float(def.get("coeff", 4.0)),
+			"max_targets": int(def.get("max_targets", 2)),
+			"vfx": str(def.get("vfx", "slash")),
+			"tint": Color.from_string(str(def.get("tint", "#f27c3d")), Color.WHITE),
+		})
+
+
+func _process(delta: float) -> void:
+	if not _initialized:
+		return
+	step(minf(delta, 0.05))
+
+
+func step(delta: float) -> void:
+	if state == null:
+		return
+
+	# Subtle hit/boss impact shake
+	if _shake_timer > 0.0:
+		_shake_timer -= delta
+		position = _base_pos + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.5, 1.5))
+	else:
+		position = _base_pos
+
+	# Passive HP / MP regen
+	var max_hp_val: float = StatCalc.max_hp(state)
+	var max_mp_val: float = StatCalc.max_mp(state)
+	state.hero_hp = minf(max_hp_val, state.hero_hp + StatCalc.hp_regen(state) * delta)
+	state.hero_mp = minf(max_mp_val, state.hero_mp + StatCalc.mp_regen(state) * delta)
+
+	# Cooldown timers on CD-triggered skills
+	for sk in _skill_runtime:
+		if not bool(sk["is_strike"]) and float(sk["cd_remaining"]) > 0.0:
+			sk["cd_remaining"] = maxf(0.0, float(sk["cd_remaining"]) - delta)
+
+	if _transition_timer > 0.0:
+		_transition_timer -= delta
+		for actor in enemy_pool.get_all_active():
+			actor.step(delta, HERO_X)
+		vfx_pool.step(delta)
+		dmg_pool.step(delta)
+		hero.step(delta, true)
+		_scroll_parallax(delta, 52.0)
+		if _transition_timer <= 0.0:
+			_enter_farming(true)
+		return
+
+	# Spawn wave mobs in FARMING mode
+	var living: Array[EnemyActor] = enemy_pool.get_active_living()
+	if mode == MODE_FARMING:
+		_spawn_timer -= delta
+		var quota: int = StatCalc.stage_wave_quota(state.stage)
+		var desired_alive: int = mini(4, maxi(1, quota - state.wave_kills))
+		if living.size() < desired_alive and _spawn_timer <= 0.0:
+			_spawn_farm_enemy()
+			_spawn_timer = 0.55
+			living = enemy_pool.get_active_living()
+
+	# Check whether enemies are in hero strike range
+	var front_enemy: EnemyActor = living[0] if not living.is_empty() else null
+	var engaged: bool = front_enemy != null and (front_enemy.position.x - HERO_X) <= HERO_ATTACK_RANGE
+	if not engaged:
+		_scroll_parallax(delta, 44.0)
+
+	# Update enemies & accumulate melee damage against hero
+	var incoming_dmg: float = 0.0
+	for actor in enemy_pool.get_all_active():
+		incoming_dmg += actor.step(delta, HERO_X)
+		if actor.is_ready_for_release():
+			enemy_pool.release(actor)
+
+	if incoming_dmg > 0.0:
+		state.hero_hp = maxf(0.0, state.hero_hp - incoming_dmg)
+		hero.play_hit()
+		dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 38.0), "-%d" % int(round(incoming_dmg)), Color(0.88, 0.32, 0.36), 9)
+		if state.hero_hp <= 0.0:
+			_handle_hero_defeat()
+			return
+
+	# Hero auto-attack & active skill casting when engaged
+	if engaged:
+		_try_cast_ready_skill(living)
+		_attack_timer -= delta
+		if _attack_timer <= 0.0:
+			_attack_timer = 1.0 / StatCalc.attack_speed(state)
+			_perform_basic_attack(front_enemy)
+
+	# Boss timer & victory/timeout check
+	if mode == MODE_BOSS:
+		var outcome: String = boss_ctrl.tick(delta)
+		if outcome == "VICTORY":
+			_handle_boss_victory()
+		elif outcome == "TIMEOUT":
+			_handle_boss_timeout()
+
+	hero.step(delta, not engaged)
+	vfx_pool.step(delta)
+	dmg_pool.step(delta)
+
+	_emit_accum += delta
+	if _emit_accum >= 0.08:
+		_emit_accum = 0.0
+		_emit_tick_ui()
+
+
+func start_boss_fight() -> bool:
+	if mode == MODE_BOSS:
+		return false
+	enemy_pool.release_all()
+	mode = MODE_BOSS
+	_transition_timer = 0.0
+	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
+	var boss_id: String = str(zone.get("boss", "stone_warden"))
+	var b_hp: BigNumber = StatCalc.boss_hp(state.stage)
+	var b_atk: float = StatCalc.boss_atk(state.stage)
+	var b_gold: BigNumber = StatCalc.boss_gold(state.stage)
+	var b_exp: BigNumber = StatCalc.boss_exp(state.stage)
+	var actor: EnemyActor = enemy_pool.spawn(boss_id, b_hp, b_atk, b_gold, b_exp, Vector2(288.0, GROUND_Y))
+	if actor == null:
+		mode = MODE_FARMING
+		return false
+	boss_ctrl.start(actor, GameData.get_boss_time_limit())
+	state.hero_hp = StatCalc.max_hp(state)
+	EventBus.mode_changed.emit(mode)
+	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
+	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
+	EventBus.toast_message.emit("BOSS: %s!" % actor.enemy_name)
+	return true
+
+
+func set_auto_boss(enabled: bool) -> void:
+	state.auto_boss = enabled
+	if auto_save_on_events:
+		SaveManager.save_game()
+	if enabled and mode == MODE_FARMING and state.wave_kills >= StatCalc.stage_wave_quota(state.stage):
+		start_boss_fight()
+
+
+func refresh_equipment() -> void:
+	if hero != null:
+		hero.set_weapon(state.equipped_weapon_id)
+	EventBus.stats_changed.emit()
+
+
+func get_skill_cast_count(skill_id: String) -> int:
+	return int(_skills_cast_count.get(skill_id, 0))
+
+
+func _enter_farming(heal_hero: bool) -> void:
+	mode = MODE_FARMING
+	boss_ctrl.clear()
+	enemy_pool.release_all()
+	_spawn_timer = 0.05
+	if heal_hero:
+		state.hero_hp = StatCalc.max_hp(state)
+	EventBus.mode_changed.emit(mode)
+	EventBus.wave_progress_changed.emit(state.wave_kills, StatCalc.stage_wave_quota(state.stage))
+
+
+func _spawn_farm_enemy() -> void:
+	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
+	var pool_ids: Array = zone.get("enemies", ["slime"])
+	var eid: String = str(pool_ids[rng.randi_range(0, pool_ids.size() - 1)])
+	var def: Dictionary = GameData.get_enemy(eid)
+	var hp_val: BigNumber = StatCalc.mob_hp(state.stage, float(def.get("hp_mult", 1.0)))
+	var atk_val: float = StatCalc.mob_atk(state.stage, float(def.get("atk_mult", 1.0)))
+	var gold_val: BigNumber = StatCalc.mob_gold(state.stage, float(def.get("gold_mult", 1.0)))
+	var exp_val: BigNumber = StatCalc.mob_exp(state.stage, float(def.get("exp_mult", 1.0)))
+	var sx: float = rng.randf_range(SPAWN_X_MIN, SPAWN_X_MAX)
+	enemy_pool.spawn(eid, hp_val, atk_val, gold_val, exp_val, Vector2(sx, GROUND_Y))
+
+
+func _perform_basic_attack(target: EnemyActor) -> void:
+	if target == null or not target.alive:
+		return
+	hero.play_attack()
+	var res: Dictionary = StatCalc.roll_hit_damage(state, 1.0, rng)
+	var dmg: BigNumber = res["damage"] as BigNumber
+	var is_crit: bool = bool(res["is_crit"])
+	_apply_damage_to_enemy(target, dmg, is_crit, false)
+	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9)
+	if is_crit:
+		_shake_timer = 0.08
+
+	# Advance strike-triggered skills
+	for sk in _skill_runtime:
+		if bool(sk["is_strike"]):
+			sk["strikes"] = mini(int(sk["req_strikes"]), int(sk["strikes"]) + 1)
+
+
+func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
+	if living.is_empty():
+		return
+	for sk in _skill_runtime:
+		var cost: float = float(sk["mp_cost"])
+		if state.hero_mp < cost:
+			continue
+		var ready: bool = false
+		if bool(sk["is_strike"]):
+			ready = int(sk["strikes"]) >= int(sk["req_strikes"])
+		else:
+			ready = float(sk["cd_remaining"]) <= 0.0
+		if not ready:
+			continue
+
+		# Consume trigger + MP
+		state.hero_mp = maxf(0.0, state.hero_mp - cost)
+		if bool(sk["is_strike"]):
+			sk["strikes"] = 0
+		else:
+			sk["cd_remaining"] = float(sk["cooldown"])
+
+		var sid: String = str(sk["id"])
+		_skills_cast_count[sid] = get_skill_cast_count(sid) + 1
+		hero.play_cast()
+		if sid == "cinder_burst":
+			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.15)
+			_shake_timer = 0.16
+		else:
+			_shake_timer = 0.09
+
+		var max_t: int = mini(living.size(), int(sk["max_targets"]))
+		for i in range(max_t):
+			var target: EnemyActor = living[i]
+			if target == null or not target.alive:
+				continue
+			var res: Dictionary = StatCalc.roll_hit_damage(state, float(sk["coeff"]), rng)
+			_apply_damage_to_enemy(target, res["damage"] as BigNumber, bool(res["is_crit"]), true)
+			vfx_pool.play(str(sk["vfx"]), target.get_hit_center(), sk["tint"] as Color, 1.1)
+		return
+
+
+func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool) -> void:
+	var killed: bool = target.take_damage(dmg)
+	var col: Color = Color(0.96, 0.97, 1.0)
+	var sz: int = 10
+	var prefix: String = ""
+	if is_skill:
+		col = Color(0.988, 0.894, 0.494)
+		sz = 12
+		prefix = "!" if is_crit else ""
+	elif is_crit:
+		col = Color(0.95, 0.49, 0.24)
+		sz = 12
+		prefix = "CRIT "
+	dmg_pool.spawn_text(target.get_hit_center(), prefix + dmg.format(1), col, sz)
+
+	if killed and not target.is_boss:
+		_on_mob_killed(target)
+	elif target.is_boss:
+		EventBus.boss_hp_changed.emit(target.hp, target.max_hp, target.enemy_name)
+
+
+func _on_mob_killed(actor: EnemyActor) -> void:
+	state.add_gold(actor.gold_reward)
+	var lv_up: int = state.add_exp(actor.exp_reward)
+	state.total_kills += 1
+	_kills_this_session += 1
+	var quota: int = StatCalc.stage_wave_quota(state.stage)
+	state.wave_kills = mini(quota, state.wave_kills + 1)
+
+	dmg_pool.spawn_text(actor.position + Vector2(0, -28), "+%s G" % actor.gold_reward.format(1), Color(0.90, 0.66, 0.21), 9)
+	if lv_up > 0:
+		state.hero_hp = StatCalc.max_hp(state)
+		vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color(0.99, 0.89, 0.49), 1.1)
+		EventBus.toast_message.emit("LEVEL UP! Lv.%d" % state.level)
+		EventBus.stats_changed.emit()
+
+	EventBus.currency_changed.emit()
+	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
+	EventBus.wave_progress_changed.emit(state.wave_kills, quota)
+
+	if mode == MODE_FARMING and state.auto_boss and state.wave_kills >= quota:
+		start_boss_fight()
+
+
+func _handle_boss_victory() -> void:
+	var boss: EnemyActor = boss_ctrl.active_boss
+	if boss != null:
+		state.add_gold(boss.gold_reward)
+		state.add_shards(BigNumber.from_float(1.0 + floor(float(state.stage) / 5.0)))
+		var lv_up: int = state.add_exp(boss.exp_reward)
+		if lv_up > 0:
+			EventBus.stats_changed.emit()
+		dmg_pool.spawn_text(boss.position + Vector2(0, -56), "+%s G" % boss.gold_reward.format(1), Color(0.99, 0.89, 0.49), 12)
+	state.bosses_defeated += 1
+	state.stage += 1
+	state.max_stage_reached = maxi(state.max_stage_reached, state.stage)
+	state.wave_kills = 0
+	state.hero_hp = StatCalc.max_hp(state)
+	boss_ctrl.clear()
+	_transition_timer = 0.85
+
+	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
+	EventBus.toast_message.emit("BOSS CLEARED! Stage %d" % state.stage)
+	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.currency_changed.emit()
+	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
+	EventBus.wave_progress_changed.emit(0, StatCalc.stage_wave_quota(state.stage))
+	if auto_save_on_events:
+		SaveManager.save_game()
+
+
+func _handle_boss_timeout() -> void:
+	boss_ctrl.clear()
+	EventBus.toast_message.emit("Time up! Returning to farm...")
+	_enter_farming(true)
+
+
+func _handle_hero_defeat() -> void:
+	if mode == MODE_BOSS:
+		boss_ctrl.clear()
+		EventBus.toast_message.emit("Defeated! Upgrade & retry boss.")
+	else:
+		EventBus.toast_message.emit("Recovered! Back to battle.")
+	_enter_farming(true)
+
+
+func _scroll_parallax(delta: float, base_speed: float) -> void:
+	_scroll_dist += delta * base_speed
+	if _parallax_mtn != null:
+		_parallax_mtn.position.x = -floorf(fmod(_scroll_dist * 0.16, 360.0))
+	if _parallax_trees != null:
+		_parallax_trees.position.x = -floorf(fmod(_scroll_dist * 0.42, 360.0))
+	if _parallax_ground != null:
+		_parallax_ground.position.x = -floorf(fmod(_scroll_dist, 360.0))
+
+
+func _emit_full_ui_sync() -> void:
+	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
+	EventBus.currency_changed.emit()
+	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.wave_progress_changed.emit(state.wave_kills, StatCalc.stage_wave_quota(state.stage))
+	EventBus.mode_changed.emit(mode)
+	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
+	EventBus.stats_changed.emit()
+	_emit_tick_ui()
+
+
+func _emit_tick_ui() -> void:
+	EventBus.vitals_changed.emit(state.hero_hp, StatCalc.max_hp(state), state.hero_mp, StatCalc.max_mp(state))
+	if mode == MODE_BOSS and boss_ctrl.active_boss != null:
+		EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
+		EventBus.boss_hp_changed.emit(boss_ctrl.active_boss.hp, boss_ctrl.active_boss.max_hp, boss_ctrl.boss_name)
+	for sk in _skill_runtime:
+		var is_strike: bool = bool(sk["is_strike"])
+		var progress: float = float(sk["strikes"]) if is_strike else float(sk["cd_remaining"])
+		var max_val: float = float(sk["req_strikes"]) if is_strike else float(sk["cooldown"])
+		var ready: bool = (progress >= max_val) if is_strike else (progress <= 0.0)
+		EventBus.skill_state_changed.emit(int(sk["slot"]), progress, max_val, is_strike, ready)

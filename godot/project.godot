@@ -15,6 +15,11 @@ run/main_scene="res://src/ui/SafeAreaRoot.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://assets/sprites/ui/icon_sword.png"
 
+[autoload]
+
+EventBus="*res://src/core/EventBus.gd"
+SaveManager="*res://src/core/SaveManager.gd"
+
 [display]
 
 window/size/viewport_width=360

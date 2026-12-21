@@ -1,0 +1,85 @@
+class_name GameData
+extends RefCounted
+## Lightweight static loader for original JSON definitions under `res://data/`.
+
+static var _enemies: Dictionary = {}
+static var _weapons: Array = []
+static var _skills: Array = []
+static var _zones: Array = []
+static var _boss_time_limit: float = 30.0
+static var _loaded: bool = false
+
+
+static func ensure_loaded() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var e_data: Variant = _load_json("res://data/enemies.json")
+	if e_data is Dictionary:
+		_enemies = e_data.get("enemies", {})
+	var w_data: Variant = _load_json("res://data/weapons.json")
+	if w_data is Dictionary:
+		_weapons = w_data.get("weapons", [])
+	var s_data: Variant = _load_json("res://data/skills.json")
+	if s_data is Dictionary:
+		_skills = s_data.get("skills", [])
+	var st_data: Variant = _load_json("res://data/stages.json")
+	if st_data is Dictionary:
+		_zones = st_data.get("zones", [])
+		_boss_time_limit = float(st_data.get("boss_time_limit", 30.0))
+
+
+static func _load_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		push_warning("GameData missing: %s" % path)
+		return null
+	var text: String = FileAccess.get_file_as_string(path)
+	return JSON.parse_string(text)
+
+
+static func get_enemy(id: String) -> Dictionary:
+	ensure_loaded()
+	return _enemies.get(id, {})
+
+
+static func get_weapons() -> Array:
+	ensure_loaded()
+	return _weapons
+
+
+static func get_weapon(id: String) -> Dictionary:
+	ensure_loaded()
+	for w in _weapons:
+		if w.get("id", "") == id:
+			return w
+	return _weapons[0] if not _weapons.is_empty() else {}
+
+
+static func get_skills() -> Array:
+	ensure_loaded()
+	return _skills
+
+
+static func get_skill(id: String) -> Dictionary:
+	ensure_loaded()
+	for s in _skills:
+		if s.get("id", "") == id:
+			return s
+	return {}
+
+
+static func get_zone_for_stage(stage: int) -> Dictionary:
+	ensure_loaded()
+	for z in _zones:
+		if stage >= int(z.get("from_stage", 1)) and stage <= int(z.get("to_stage", 9999)):
+			return z
+	return _zones[0] if not _zones.is_empty() else {
+		"name": "SUNLIT MEADOW",
+		"enemies": ["slime"],
+		"boss": "stone_warden",
+	}
+
+
+static func get_boss_time_limit() -> float:
+	ensure_loaded()
+	return _boss_time_limit
