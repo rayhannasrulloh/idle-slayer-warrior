@@ -5,18 +5,20 @@ extends Node
 
 const DEFAULT_SAVE_PATH: String = "user://save.json"
 const AUTOSAVE_INTERVAL: float = 10.0
-const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "promotion", "summon", "combine", "offline_claim", "pause", "close", "manual"]
+const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "promotion", "summon", "combine", "offline_claim", "daily_claim", "pause", "close", "manual"]
 
 var state: GameState = GameState.create_default()
 var mode_label: String = "LOCAL_ONLY"
 var had_local_save: bool = false
 var pending_offline_seconds: int = 0
 var _autosave_accum: float = 0.0
+var _force_remote_next: bool = false
 
 
 func _ready() -> void:
 	mode_label = "CLOUD" if AppConfig.is_cloud_enabled() else "LOCAL_ONLY"
 	had_local_save = load_game()
+	DailySystem.ensure_day(state, DailySystem.now_unix())
 	if had_local_save:
 		var ref_ts: int = maxi(state.last_save_unix, state.last_offline_claim_unix)
 		if ref_ts > 0:
@@ -42,8 +44,16 @@ func _on_remote_save_loaded(remote_dict: Dictionary) -> void:
 		var local_dict: Dictionary = state.to_dict()
 		local_dict["last_save_unix"] = state.last_save_unix
 		winner = str(cloud.call("choose_newer_save", local_dict, remote_dict, had_local_save))
+	if _force_remote_next:
+		# Explicit sign-in on this device: the account's save replaces local progress.
+		# An account with no save yet adopts this device's progress instead.
+		_force_remote_next = false
+		winner = "remote" if not remote_dict.is_empty() else "local"
+		if winner == "local":
+			save_game(DEFAULT_SAVE_PATH, "manual")
 	if winner == "remote":
 		state.apply_dict(remote_dict)
+		DailySystem.ensure_day(state, DailySystem.now_unix())
 		save_to_path(state, DEFAULT_SAVE_PATH)
 		had_local_save = true
 		EventBus.currency_changed.emit()
@@ -55,10 +65,21 @@ func _on_remote_save_loaded(remote_dict: Dictionary) -> void:
 		EventBus.toast_message.emit("Cloud save synced!")
 
 
+## After "Sign in on another device": pull the account's cloud save and use it.
+func load_account_save() -> void:
+	var cloud: Node = get_node_or_null("/root/SupabaseClient")
+	if cloud == null or not bool(cloud.call("is_enabled")):
+		return
+	_force_remote_next = true
+	cloud.call("pull_save")
+
+
 func _process(delta: float) -> void:
 	_autosave_accum += delta
 	if _autosave_accum >= AUTOSAVE_INTERVAL:
 		_autosave_accum = 0.0
+		if DailySystem.ensure_day(state, DailySystem.now_unix()):
+			EventBus.quests_changed.emit()
 		save_game(DEFAULT_SAVE_PATH, "auto")
 
 

@@ -8,11 +8,35 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ![IDLE SLAYER WARRIOR Gameplay Demo](docs/media/demo.gif)
 
-## Features (`v0.2.0`)
+## Features
 
-- **Mobile-first `360x640` Portrait Combat:** 4 seamless parallax biomes (`Sunlit Meadow`, `Mossy Hollow`, `Ashen Ridge`, `Obsidian Keep`), 4 unique zone bosses (`Stone Warden`, `Mire Colossus`, `Ember Titan`, `Dread Sentinel`), 4 tintable grayscale VFX, AoE-staggered damage text, retro SFX/BGM (`AudioManager`), and global `VCR OSD Mono` pixel font.
-- **Deep Idle Progression:** `BigNumber` scaling past `1e308`, 7 Gold Enhancements, Level-up Growth Points, **24 Sub-Grade Weapons (`IV->III->II->I`, `common_4`..`mythic_1`)** with Shard enhance, cascading `5->1` `Batch Combine`, & farming drops, 8 Skills across 4 triggers with 3 presets, Weapon/Skill Summon gacha, 10 Milestone Quests, **Promotion Ranks (`Wood` -> `Mythril`, up to `300x` ATK/HP)**, and **Offline Rewards (`50%` efficiency, `8h` cap)**.
-- **Optional Cloud & Anti-Cheat RPCs:** Dual-mode `LOCAL_ONLY` or Supabase Cloud with RLS, explicit table grants, leaderboard, and server-authoritative `rpc_summon`, `rpc_batch_combine`, and `rpc_claim_offline_reward` (`SECURITY DEFINER` + row locking + server clock/RNG).
+> Latest release: **`v0.2.2`**. The list below describes the `v0.3.0` development line (balance rework + content to Stage 200); see [CHANGELOG.md](CHANGELOG.md) `[Unreleased]`.
+
+- **Mobile-first `360x640` portrait combat:** an auto-battling hero against pooled enemies, a 30-second boss after every wave, 4 tintable grayscale VFX, AoE-staggered damage text and the `VCR OSD Mono` pixel font.
+- **8 zones to Stage 200:**
+  - `Sunlit Meadow` → `Mossy Hollow` → `Ashen Ridge` → `Obsidian Keep` → `Frostfang Pass` → `Sunken Bastion` → `Stormspire Heights` → `Abyssal Throne`.
+  - Past Stage 200 the last zone loops as `+1`, `+2`, … every 50 stages.
+  - Each zone has its own parallax background, its own chiptune BGM (crossfaded on zone change), 2 farm mob types and a boss: 12 mob types and 8 bosses in total.
+- **Deep idle progression:**
+  - `BigNumber` scaling past `1e308`.
+  - 7 Gold enhancements (ATK and HP compound per level) and Growth Points.
+  - **24 sub-grade weapons** (`common_4` … `mythic_1`) with equipped and owned bonuses, Shard enhance, cascading `5→1` Batch Combine, and zone drop tables up to Legendary and Mythic.
+  - 8 skills over 4 elements and 4 trigger types, with 6 slots and 3 presets.
+  - Weapon and skill summons.
+- **Promotion ranks `Wood` → `Mythril`** (up to `300x` ATK/HP). Each trial is fought against the boss of its recommended zone.
+- **Elemental affinities:** Ember → Frost → Storm → Gale → Ember; counter hits ×1.5, same element ×0.75, zone element shown in the HUD and counter hints in the Skill tab.
+- **28 milestone quests**, ending with Mythril, plus **5 daily missions and a 7-day login streak** (reset 00:00 WIB; server-dated in cloud mode).
+- **Account linking:** secure a guest save with email + 6-digit code and sign in on another device.
+- **Offline rewards:** `50%` efficiency, `8h` cap.
+- **Pacing kept honest by a balance simulator:**
+  - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
+  - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.
+- **Optional cloud and anti-cheat:**
+  - `LOCAL_ONLY` by default; Supabase cloud saves with RLS, explicit grants and a leaderboard.
+  - Server-authoritative `rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward` and `rpc_claim_daily` (`SECURITY DEFINER`, row locking, server clock and RNG).
+  - Plausibility limits on direct save writes.
+
+Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN.md) (game, art and UX design).
 
 ## Stack
 
@@ -27,7 +51,8 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - `godot/` — Godot 4.6 project (`assets/`, `data/`, `src/`, `tests/`)
 - `supabase/` — Database migrations, RLS policies, and RPC functions
 - `web/` — Vercel static deployment config
-- `docs/` — [PLAN.md](docs/PLAN.md), [BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md), [ASSET_SPEC.md](docs/ASSET_SPEC.md)
+- [SPEC.md](SPEC.md) — technical & functional specification; [DESIGN.md](DESIGN.md) — game, art & UX design; [AGENTS.md](AGENTS.md) — rules and commands for contributors and AI coding agents
+- `docs/` — [PLAN.md](docs/PLAN.md), [BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md), [ASSET_SPEC.md](docs/ASSET_SPEC.md), [ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md), [QA_ANDROID.md](docs/QA_ANDROID.md)
 
 ## Quick Start (Local / Offline Mode)
 
@@ -36,12 +61,13 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), and [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), and [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), and [0008_dailies.sql](supabase/migrations/0008_dailies.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
+   For account linking (email + 6-digit code): under **Authentication → Emails → Templates**, put `{{ .Token }}` in the *Change Email Address* and *Magic Link* templates, and set up a custom SMTP (Supabase's built-in mailer only sends to your team's addresses and is heavily rate-limited).
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
 4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
 
-> **Security scope (`v0.1.0`):** `summon`, `batch_combine`, and `offline_reward` execute server-side via PostgreSQL RPCs using `FOR UPDATE` row locks, server RNG, and a protected `last_offline_claim_at` server column. Client-simulated idle combat drops, boss clears, and quests continue to sync via `player_saves`.
+> **Security scope:** `summon`, `batch_combine`, and `offline_reward` execute server-side via PostgreSQL RPCs (`FOR UPDATE` row locks, server RNG and server clock; offline time only counts gaps of 5+ minutes since `last_seen_at`). Combat, boss clears, drops and quests are simulated on the client and sync via `player_saves`, where triggers cap how fast `max_stage_reached` and diamonds may grow and keep leaderboard entries within the player's own save. This blocks blatant edits; it is a mitigation, not full server authority.
 
 ### Regenerating / Exporting Pixel Art (Optional)
 
@@ -85,12 +111,23 @@ Required **GitHub Actions Secrets** (`Settings → Secrets and variables → Act
 
 *(If those secrets are unset, e.g. on forks, the workflow skips cleanly with exit `0`.)*
 
-### Release `v0.2.0` Artifacts & Tests
+### Tests, Balance Gate & Release Artifacts
 
-- See [CHANGELOG.md](CHANGELOG.md) for the full `v0.2.0` & `v0.1.0` summary.
-- Headless tests: `Godot_v4.6.2-stable_win64_console.exe --headless --path godot --script res://tests/test_runner.gd` (also enforced in [.github/workflows/ci.yml](.github/workflows/ci.yml)).
-- Web build (`build/web/`): single-threaded Release (`GODOT_THREADS_ENABLED = false`, no COOP/COEP headers) with hashed bundle filenames (`index.<hash>.*`).
-- Android build (`build/android/idle-slayer-warrior.apk`): portrait `arm64-v8a`, `versionCode=2`, `versionName=0.2.0`, `targetSdkVersion=35` (never commit production keystores).
+- **Headless tests:**
+  - Command: `Godot_v4.6.2-stable_win64_console.exe --headless --path godot -s res://tests/test_runner.gd`
+  - Covers formulas, saves, cloud deltas, combat, and zone/content integrity. Enforced in [.github/workflows/ci.yml](.github/workflows/ci.yml) together with data, SQL-security and version checks.
+- **Balance gate:**
+  - Command: `python scripts/balance_check.py --godot <godot_console_exe> --seeds 16 --jobs 8 --check`
+  - Runs the pacing simulator (`godot/tests/balance_sim.gd`); also enforced by [.github/workflows/balance.yml](.github/workflows/balance.yml). See [docs/BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md) §4.
+- **Web build (`build/web/`):**
+  - Single-threaded Release (no COOP/COEP headers needed), with content-hashed bundle filenames (`index.<hash>.*`).
+  - Writes a `version.json` for the deployed commit.
+- **Android build:**
+  - Portrait `arm64-v8a`.
+  - Version name comes from `application/config/version` in `godot/project.godot` (the single version source). The current `versionCode` is `4`.
+  - Signed release APK: `build/android/idle-slayer-warrior-release.apk`. Debug APK: `idle-slayer-warrior.apk`.
+  - Never commit keystores. Device checklist: [docs/QA_ANDROID.md](docs/QA_ANDROID.md).
+- **Release notes:** [CHANGELOG.md](CHANGELOG.md). Contributor rules: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## Licenses
 

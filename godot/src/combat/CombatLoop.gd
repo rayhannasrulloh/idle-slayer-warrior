@@ -351,6 +351,7 @@ func start_boss_fight() -> bool:
 		return false
 	boss_ctrl.start(actor, GameData.get_boss_time_limit())
 	state.hero_hp = StatCalc.max_hp(state)
+	DailySystem.record(state, "boss_fights")
 	EventBus.mode_changed.emit(mode)
 	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
 	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
@@ -371,7 +372,7 @@ func start_promotion_trial() -> bool:
 	_transition_timer = 0.0
 	var b_hp: BigNumber = StatCalc.promo_trial_hp(next_rank)
 	var b_atk: float = StatCalc.promo_trial_atk(next_rank)
-	var actor: EnemyActor = enemy_pool.spawn("stone_warden", b_hp, b_atk, BigNumber.zero(), BigNumber.zero(), Vector2(288.0, GROUND_Y))
+	var actor: EnemyActor = enemy_pool.spawn(GameData.get_trial_boss_id(next_rank), b_hp, b_atk, BigNumber.zero(), BigNumber.zero(), Vector2(288.0, GROUND_Y))
 	if actor == null:
 		mode = MODE_FARMING
 		_promo_target_rank = -1
@@ -478,6 +479,7 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 		var def: Dictionary = sk["def"] as Dictionary
 		var ttype: String = str(sk["trigger_type"])
 		_skills_cast_count[sid] = get_skill_cast_count(sid) + 1
+		DailySystem.record(state, "skills")
 		hero.play_cast()
 		_play_sfx("skill")
 
@@ -519,12 +521,16 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 			if target == null or not target.alive:
 				continue
 			var res: Dictionary = StatCalc.roll_hit_damage(state, eff_coeff, rng, buff_bonus)
-			_apply_damage_to_enemy(target, res["damage"] as BigNumber, bool(res["is_crit"]), true, bool(res["is_execute"]))
+			var el_mult: float = StatCalc.element_mult(str(def.get("element", "")), str(target.def.get("element", "")))
+			var skill_dmg: BigNumber = res["damage"] as BigNumber
+			if el_mult != 1.0:
+				skill_dmg = skill_dmg.mul_float(el_mult)
+			_apply_damage_to_enemy(target, skill_dmg, bool(res["is_crit"]), true, bool(res["is_execute"]), el_mult)
 			vfx_pool.play(str(sk["vfx"]), target.get_hit_center(), sk["tint"] as Color, 1.1)
 		return
 
 
-func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool, is_exec: bool = false) -> void:
+func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool, is_exec: bool = false, el_mult: float = 1.0) -> void:
 	var killed: bool = target.take_damage(dmg)
 	var col: Color = Color(0.96, 0.97, 1.0)
 	var sz: int = 10
@@ -537,6 +543,12 @@ func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, i
 		col = Color(0.988, 0.894, 0.494)
 		sz = 12
 		prefix = "!" if is_crit else ""
+		if el_mult > 1.0:
+			sz = 13
+			prefix = "WEAK " + prefix
+		elif el_mult < 1.0:
+			col = Color(0.62, 0.6, 0.72)
+			prefix = "RESIST " + prefix
 	elif is_crit:
 		col = Color(0.95, 0.49, 0.24)
 		sz = 12
@@ -557,6 +569,7 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 	var lv_up: int = state.add_exp(exp_gain)
 	state.total_kills += 1
 	_kills_this_session += 1
+	DailySystem.record(state, "kills")
 	var quota: int = StatCalc.stage_wave_quota(state.stage)
 	state.wave_kills = mini(quota, state.wave_kills + 1)
 
@@ -608,9 +621,8 @@ func _handle_boss_victory() -> void:
 	_play_sfx("boss_clear")
 	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
 
-	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	EventBus.toast_message.emit("BOSS CLEARED! Stage %d (+20 Dia)" % state.stage)
-	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
 	EventBus.wave_progress_changed.emit(0, StatCalc.stage_wave_quota(state.stage))
@@ -699,9 +711,8 @@ func _scroll_parallax(delta: float, base_speed: float) -> void:
 
 
 func _emit_full_ui_sync() -> void:
-	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	EventBus.currency_changed.emit()
-	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.wave_progress_changed.emit(state.wave_kills, StatCalc.stage_wave_quota(state.stage))
 	EventBus.mode_changed.emit(mode)
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))

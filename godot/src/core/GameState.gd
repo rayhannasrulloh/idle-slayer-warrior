@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 ## Pure serializable player state container (BigNumber-safe for offline/cloud saves).
 
-const SAVE_VERSION: int = 4
+const SAVE_VERSION: int = 5
 const DEFAULT_WEAPON_ID: String = "common_4"
 const LEGACY_WEAPON_MAP := {
 	"common": "common_4",
@@ -63,6 +63,14 @@ var bosses_defeated: int = 0
 var last_save_unix: int = 0
 var last_offline_claim_unix: int = 0
 
+# Daily missions & login streak (v5). `daily_day` is the WIB date (YYYY-MM-DD)
+# the progress belongs to; DailySystem.ensure_day() resets it on rollover.
+var daily_day: String = ""
+var daily_progress: Dictionary = {}
+var daily_claimed: Array[String] = []
+var login_streak: int = 0
+var login_last_day: String = ""
+
 
 func _init() -> void:
 	_init_defaults()
@@ -103,6 +111,11 @@ func _init_defaults() -> void:
 	combines_done = 0
 	claimed_quests = []
 	promotion_rank = 0
+	daily_day = ""
+	daily_progress = {}
+	daily_claimed = []
+	login_streak = 0
+	login_last_day = ""
 
 
 func reset() -> void:
@@ -293,6 +306,7 @@ func try_buy_enhance(stat_key: String) -> bool:
 		return false
 	gold = gold.sub_clamped(cost)
 	enhance_levels[stat_key] = cur_lv + 1
+	DailySystem.record(self, "enhance")
 	if stat_key == "hp":
 		hero_hp = minf(StatCalc.max_hp(self), hero_hp + 80.0)
 	return true
@@ -332,6 +346,11 @@ func to_dict() -> Dictionary:
 		"bosses_defeated": bosses_defeated,
 		"last_save_unix": int(Time.get_unix_time_from_system()),
 		"last_offline_claim_unix": last_offline_claim_unix,
+		"daily_day": daily_day,
+		"daily_progress": daily_progress.duplicate(true),
+		"daily_claimed": daily_claimed.duplicate(),
+		"login_streak": login_streak,
+		"login_last_day": login_last_day,
 	}
 
 
@@ -458,3 +477,17 @@ func apply_dict(data: Dictionary) -> void:
 	bosses_defeated = maxi(0, int(data.get("bosses_defeated", 0)))
 	last_save_unix = int(data.get("last_save_unix", 0))
 	last_offline_claim_unix = maxi(0, int(data.get("last_offline_claim_unix", 0)))
+
+	# v5 fields; read by presence (server RPCs may stamp an older "version").
+	daily_day = str(data.get("daily_day", ""))
+	var saved_dp: Variant = data.get("daily_progress", {})
+	if saved_dp is Dictionary:
+		for m in DailySystem.METRICS:
+			daily_progress[m] = maxi(0, int(saved_dp.get(m, 0)))
+	var saved_dc: Variant = data.get("daily_claimed", [])
+	if saved_dc is Array:
+		for id in saved_dc:
+			if not daily_claimed.has(str(id)):
+				daily_claimed.append(str(id))
+	login_streak = maxi(0, int(data.get("login_streak", 0)))
+	login_last_day = str(data.get("login_last_day", ""))

@@ -39,8 +39,10 @@ func _run_all() -> void:
 	_test_phase3_progression()
 	_test_phase6_promotions_and_offline()
 	_test_v020_features()
+	_test_v030_zones()
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
+	await _test_v030_m3_systems()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -123,11 +125,28 @@ func _test_stat_calc() -> void:
 	_assert(mult_common > 1.15, "starter common weapon grants equipped + owned ATK bonus")
 
 	# Gold enhancement purchase flow
-	st.gold = BigNumber.from_float(100.0)
 	var c0 := StatCalc.enhance_cost("atk", 0)
-	_assert(st.try_buy_enhance("atk"), "buy ATK lv 0->1 succeeds with 100 G")
+	st.gold = c0.sub_clamped(BigNumber.one())
+	_assert(not st.try_buy_enhance("atk"), "buy ATK lv 0->1 refused 1 G short")
+	st.gold = c0.add(BigNumber.from_float(100.0))
+	var atk_lv0: float = StatCalc.base_atk(st).to_float()
+	_assert(st.try_buy_enhance("atk"), "buy ATK lv 0->1 succeeds with cost + 100 G")
 	_assert_eq(st.get_enhance_level("atk"), 1, "ATK level incremented to 1")
-	_assert(st.gold.eq(BigNumber.from_float(100.0).sub_clamped(c0)), "Gold deducted properly")
+	_assert(absf(st.gold.to_float() - 100.0) < 1e-6, "Gold deducted properly")
+	_assert(absf(StatCalc.base_atk(st).to_float() - (atk_lv0 + 10.0) * StatCalc.ATK_ENHANCE_GROWTH) < 1e-3,
+		"ATK enhance adds +10 flat then compounds by ATK_ENHANCE_GROWTH")
+	st.enhance_levels["atk"] = 100
+	_assert(StatCalc.base_atk(st).to_float() > (atk_lv0 + 1000.0) * 100.0, "ATK compounding outgrows flat bonus by Lv.100")
+	st.enhance_levels["atk"] = 0
+	var hp_lv0: float = StatCalc.max_hp(st)
+	st.enhance_levels["hp"] = 1
+	_assert(absf(StatCalc.max_hp(st) - (hp_lv0 + 80.0) * StatCalc.HP_ENHANCE_GROWTH) < 1e-3,
+		"HP enhance adds +80 flat then compounds by HP_ENHANCE_GROWTH")
+	st.enhance_levels["hp"] = 0
+
+	# Pacing levers keep Stage 1 as it was in v0.2 (mob HP : base ATK = 42 : 15)
+	_assert(absf(StatCalc.MOB_HP_BASE / StatCalc.BASE_ATK - 42.0 / 15.0) < 1e-6, "Stage 1 mob HP/ATK ratio unchanged")
+	_assert(StatCalc.mob_atk(100) < (9.0 + 99.0 * 4.5) * pow(1.06, 99.0), "Mob ATK grows slower than v0.2 (x1.06/stage)")
 
 	# Stage scaling monotonic growth
 	_assert(StatCalc.mob_hp(10).gt(StatCalc.mob_hp(1)), "Stage 10 mob HP > Stage 1")
@@ -381,6 +400,260 @@ func _test_v020_features() -> void:
 	_assert_eq(active_ys.size(), 2, "two AoE labels spawned")
 	_assert(absf(active_ys[0] - active_ys[1]) >= 10.0, "AoE damage labels stagger vertically")
 	dtp.free()
+
+
+func _test_v030_zones() -> void:
+	print("[3d] Testing v0.3.0 zones, mobs, drops, trial bosses, BGM & milestone quests...")
+	var expected := [
+		[21, "OBSIDIAN KEEP", "dread_sentinel"],
+		[41, "FROSTFANG PASS", "rimeclaw_behemoth"],
+		[71, "SUNKEN BASTION", "coral_juggernaut"],
+		[111, "STORMSPIRE HEIGHTS", "storm_herald"],
+		[151, "ABYSSAL THRONE", "abyssal_sovereign"],
+	]
+	for e in expected:
+		var z: Dictionary = GameData.get_zone_for_stage(int(e[0]))
+		_assert_eq(str(z.get("name", "")) + ":" + str(z.get("boss", "")), "%s:%s" % [e[1], e[2]], "zone at stage %d" % int(e[0]))
+
+	# Every stage 1-200 maps to a real zone with >= 2 mob types, a boss, a background and BGM.
+	var prev_name: String = ""
+	var zone_count: int = 0
+	var weapon_ids: Dictionary = {}
+	for w in GameData.get_weapons():
+		weapon_ids[str(w.get("id", ""))] = true
+	var prev_best_drop: int = -1
+	for stage in range(1, 201):
+		var z: Dictionary = GameData.get_zone_for_stage(stage)
+		var zname: String = str(z.get("name", ""))
+		_assert(int(z.get("from_stage", 0)) <= stage and stage <= int(z.get("to_stage", 0)), "stage %d inside its zone range" % stage)
+		if zname == prev_name:
+			continue
+		prev_name = zname
+		zone_count += 1
+		var mobs: Array = z.get("enemies", [])
+		_assert(mobs.size() >= 2, "%s has >= 2 mob types" % zname)
+		for eid in mobs + [z.get("boss", "")]:
+			var edef: Dictionary = GameData.get_enemy(str(eid))
+			_assert(not edef.is_empty(), "%s enemy defined: %s" % [zname, str(eid)])
+			_assert(ResourceLoader.exists(str(edef.get("sprite", ""))), "%s sprite exists: %s" % [zname, str(eid)])
+		for layer in ["sky", "far_mountains", "mid_trees", "ground"]:
+			var bg_path: String = "res://assets/sprites/backgrounds/%s_%s.png" % [str(z.get("bg", "")), layer]
+			_assert(ResourceLoader.exists(bg_path), "%s background layer: %s" % [zname, layer])
+		_assert(ResourceLoader.exists("res://assets/audio/%s.wav" % str(z.get("bgm", ""))), "%s BGM exists" % zname)
+		var best_drop: int = -1
+		for wid in z.get("drop_weapons", []):
+			_assert(weapon_ids.has(str(wid)), "%s drop is a real weapon: %s" % [zname, str(wid)])
+			best_drop = maxi(best_drop, GameData.get_weapon_index(str(wid)))
+		_assert(best_drop >= prev_best_drop, "%s best drop does not regress" % zname)
+		prev_best_drop = best_drop
+	_assert_eq(zone_count, 8, "8 zones cover stages 1-200")
+	_assert(str(GameData.get_zone_for_stage(151).get("drop_weapons", [])).contains("mythic"), "Abyssal Throne drops Mythic")
+	_assert(str(GameData.get_zone_for_stage(111).get("drop_weapons", [])).contains("legendary"), "Stormspire drops Legendary")
+
+	# Stage 200+ loops the last zone with a +N suffix.
+	_assert_eq(GameData.get_zone_name(150), "STORMSPIRE HEIGHTS", "no suffix before loop")
+	_assert_eq(GameData.get_zone_name(200), "ABYSSAL THRONE", "stage 200 has no suffix")
+	_assert_eq(GameData.get_zone_name(201), "ABYSSAL THRONE +1", "stage 201 is +1")
+	_assert_eq(GameData.get_zone_name(250), "ABYSSAL THRONE +1", "stage 250 is +1")
+	_assert_eq(GameData.get_zone_name(251), "ABYSSAL THRONE +2", "stage 251 is +2")
+	_assert_eq(str(GameData.get_zone_for_stage(5000).get("boss", "")), "abyssal_sovereign", "deep loop keeps last boss")
+
+	# Promotion trials fight the boss of the rank's recommended zone.
+	for rank in range(1, GameData.get_promotions().size()):
+		var rec: int = int(GameData.get_promotion(rank).get("rec_stage", 1))
+		var want: String = str(GameData.get_zone_for_stage(rec).get("boss", ""))
+		_assert_eq(GameData.get_trial_boss_id(rank), want, "trial boss for rank %d matches rec zone" % rank)
+	_assert_eq(GameData.get_trial_boss_id(GameData.get_promotions().size() - 1), "abyssal_sovereign", "Mythril trial is the Abyssal Sovereign")
+
+	# Milestone quests: >= 25, last one requires Mythril, promotion_rank metric works.
+	var quests: Array = GameData.get_quests()
+	_assert(quests.size() >= 25, ">= 25 milestone quests (got %d)" % quests.size())
+	var last_q: Dictionary = quests[quests.size() - 1]
+	_assert_eq(str(last_q.get("metric", "")), "promotion_rank", "last quest uses promotion_rank")
+	_assert_eq(int(last_q.get("target", 0)), GameData.get_promotions().size() - 1, "last quest requires Mythril")
+	var qst := GameState.create_default()
+	qst.promotion_rank = 3
+	_assert_eq(QuestSystem.get_metric_value(qst, "promotion_rank"), 3, "promotion_rank metric reads state")
+	var qids: Dictionary = {}
+	for q in quests:
+		var qid: String = str(q.get("id", ""))
+		_assert(not qids.has(qid), "quest id unique: %s" % qid)
+		qids[qid] = true
+
+
+func _test_v030_m3_systems() -> void:
+	print("[5b] Testing v0.3.0 elements, dailies, login streak & account linking...")
+	# --- Elements ---------------------------------------------------------
+	_assert_eq(StatCalc.element_mult("Ember", "Frost"), 1.5, "Ember counters Frost x1.5")
+	_assert_eq(StatCalc.element_mult("Frost", "Storm"), 1.5, "Frost counters Storm x1.5")
+	_assert_eq(StatCalc.element_mult("Storm", "Gale"), 1.5, "Storm counters Gale x1.5")
+	_assert_eq(StatCalc.element_mult("Gale", "Ember"), 1.5, "Gale counters Ember x1.5")
+	_assert_eq(StatCalc.element_mult("Frost", "Frost"), 0.75, "same element x0.75")
+	_assert_eq(StatCalc.element_mult("Ember", "Storm"), 1.0, "unrelated elements x1.0")
+	_assert_eq(StatCalc.element_mult("", "Frost"), 1.0, "neutral attack x1.0")
+	_assert_eq(StatCalc.element_mult("Ember", ""), 1.0, "neutral target x1.0")
+	var countered: Dictionary = {}
+	for el in StatCalc.ELEMENTS:
+		var c: String = StatCalc.counter_element_for(el)
+		_assert(StatCalc.ELEMENTS.has(c) and c != el, "%s has a counter element" % el)
+		countered[c] = true
+	_assert_eq(countered.size(), 4, "each element counters exactly one other")
+	for eid in ["slime", "goblin", "stone_warden", "abyssal_sovereign", "volt_wisp", "tide_crab"]:
+		_assert(StatCalc.ELEMENTS.has(GameData.get_enemy_element(eid)), "enemy has an element: %s" % eid)
+	var prev_name: String = ""
+	for stage in range(1, 201):
+		var z: Dictionary = GameData.get_zone_for_stage(stage)
+		if str(z.get("name", "")) == prev_name:
+			continue
+		prev_name = str(z.get("name", ""))
+		var zel: String = GameData.get_zone_element(stage)
+		_assert(StatCalc.ELEMENTS.has(zel), "%s has an element" % prev_name)
+		_assert_eq(GameData.get_enemy_element(str(z.get("boss", ""))), zel, "%s boss shares the zone element" % prev_name)
+		for eid in z.get("enemies", []):
+			_assert(StatCalc.ELEMENTS.has(GameData.get_enemy_element(str(eid))), "%s mob has an element: %s" % [prev_name, str(eid)])
+		if stage >= 21:
+			var has_counter: bool = false
+			for sk in GameData.get_skills():
+				if float(sk.get("coeff", 0.0)) > 0.0 and StatCalc.element_mult(str(sk.get("element", "")), zel) > 1.0:
+					has_counter = true
+			_assert(has_counter, "%s (stage %d+) has a damaging counter skill" % [prev_name, stage])
+
+	# Zone toughness multiplies mob, boss and trial HP of that zone only.
+	var zt: float = GameData.get_zone_hp_mult(41)
+	_assert(zt > 1.0, "Frostfang has extra toughness")
+	_assert_eq(GameData.get_zone_hp_mult(1), 1.0, "Sunlit Meadow has no toughness bonus")
+	var raw41: float = StatCalc.MOB_HP_BASE * pow(StatCalc.MOB_HP_GROWTH, 40.0)
+	_assert(absf(StatCalc.mob_hp(41).to_float() / raw41 - zt) < 0.001, "mob HP includes zone toughness")
+	_assert(absf(StatCalc.boss_hp(41).to_float() / StatCalc.mob_hp(41).to_float() - 20.0) < 0.001, "boss HP inherits zone toughness")
+	# Skill hits apply the element bucket in combat (Frost Lance vs a Frost mob = x0.75).
+	var el_state := GameState.create_default()
+	el_state.reset()
+	el_state.stage = 41
+	el_state.max_stage_reached = 41
+	var el_loop: Node = _combat_loop_script.new()
+	root.add_child(el_loop)
+	await process_frame
+	el_loop.call("initialize", el_state, false)
+	var pool: Object = el_loop.get("enemy_pool")
+	pool.call("release_all")
+	var mob: Object = pool.call("spawn", "frost_jelly", BigNumber.from_parts(1.0, 30), 1.0, BigNumber.zero(), BigNumber.zero(), Vector2(200, 240))
+	_assert_eq(str((mob.get("def") as Dictionary).get("element", "")), "Frost", "spawned mob carries its element")
+	el_loop.free()
+
+	# --- Dailies ------------------------------------------------------------
+	var t0: int = 1767200400  # 2026-01-01 00:00 WIB
+	_assert_eq(DailySystem.day_key(t0), "2026-01-01", "WIB midnight starts the new day")
+	_assert_eq(DailySystem.day_key(t0 - 1), "2025-12-31", "23:59:59 WIB is still the previous day")
+	_assert_eq(DailySystem.day_key(t0 + 16 * 3600 + 59 * 60), "2026-01-01", "16:59 UTC+0 is still the same WIB day")
+	var ds := GameState.create_default()
+	ds.reset()
+	_assert(DailySystem.ensure_day(ds, t0), "first ensure_day starts a cycle")
+	_assert(not DailySystem.ensure_day(ds, t0 + 3600), "same day does not reset")
+	_assert_eq(GameData.get_daily_missions().size(), 5, "5 daily missions")
+	var m_kills: Dictionary = GameData.get_daily_mission("d_kills")
+	_assert(not DailySystem.is_claimable(ds, m_kills), "unfinished mission not claimable")
+	DailySystem.record(ds, "kills", int(m_kills.get("target", 200)))
+	_assert(DailySystem.is_claimable(ds, m_kills), "finished mission claimable")
+	var dia0: float = ds.diamonds.to_float()
+	var cr: Dictionary = DailySystem.claim_mission(ds, "d_kills")
+	_assert(bool(cr.get("ok", false)), "daily claim succeeds")
+	_assert(absf(ds.diamonds.to_float() - (dia0 + float(m_kills.get("reward_dia", 0)))) < 1e-6, "daily reward paid")
+	_assert(not bool(DailySystem.claim_mission(ds, "d_kills").get("ok", true)), "daily cannot be claimed twice")
+	_assert(DailySystem.ensure_day(ds, t0 + 86400), "next WIB day resets dailies")
+	_assert_eq(DailySystem.get_progress(ds, "kills"), 0, "progress reset on rollover")
+	_assert(not DailySystem.is_claimed(ds, "d_kills"), "claims reset on rollover")
+	# Event hooks feed the counters
+	ds.gold = BigNumber.from_float(1.0e6)
+	ds.try_buy_enhance("hp")
+	_assert_eq(DailySystem.get_progress(ds, "enhance"), 1, "enhance purchase counts for the daily")
+	ds.diamonds = BigNumber.from_float(1000.0)
+	SummonSystem.summon_weapons(ds, 10, null)
+	_assert_eq(DailySystem.get_progress(ds, "summons"), 10, "10x summon counts 10 pulls")
+
+	# Login streak
+	var ls := GameState.create_default()
+	ls.reset()
+	var rewards: Array = GameData.get_streak_rewards()
+	_assert_eq(rewards.size(), 7, "7-day streak reward cycle")
+	var l1: Dictionary = DailySystem.claim_login(ls, t0 + 3600)
+	_assert(bool(l1.get("ok", false)) and int(l1.get("streak", 0)) == 1, "first login claim is day 1")
+	_assert(not bool(DailySystem.claim_login(ls, t0 + 7200).get("ok", true)), "login claim once per day")
+	var l2: Dictionary = DailySystem.claim_login(ls, t0 + 86400 + 60)
+	_assert_eq(int(l2.get("streak", 0)), 2, "next day continues the streak")
+	var l3: Dictionary = DailySystem.claim_login(ls, t0 + 3 * 86400 + 60)
+	_assert_eq(int(l3.get("streak", 0)), 1, "missed day restarts the streak")
+	_assert_eq(DailySystem.streak_reward(8), int(rewards[0]), "day 8 wraps to the day-1 reward")
+	_assert_eq(DailySystem.streak_reward(7), int(rewards[6]), "day 7 pays the top reward")
+
+	# Save v5 round-trip and v4 defaults
+	var sv := GameState.create_default()
+	sv.reset()
+	DailySystem.ensure_day(sv, t0)
+	DailySystem.record(sv, "skills", 7)
+	DailySystem.mark_claimed(sv, "d_enhance")
+	sv.login_streak = 4
+	sv.login_last_day = "2026-01-01"
+	var sv2 := GameState.create_default()
+	sv2.apply_dict(sv.to_dict())
+	_assert_eq(int(sv.to_dict().get("version", 0)), 5, "save version is 5")
+	_assert_eq(sv2.daily_day, "2026-01-01", "daily_day persists")
+	_assert_eq(DailySystem.get_progress(sv2, "skills"), 7, "daily progress persists")
+	_assert(DailySystem.is_claimed(sv2, "d_enhance"), "daily claims persist")
+	_assert_eq(sv2.login_streak, 4, "login streak persists")
+	var sv4 := GameState.create_default()
+	sv4.apply_dict({ "version": 4, "stage": 3 })
+	_assert_eq(sv4.login_streak, 0, "v4 save defaults login streak")
+	_assert(sv4.daily_claimed.is_empty(), "v4 save defaults daily claims")
+
+	# --- Cloud: daily RPC deltas & account validation -----------------------
+	var client: Node = _supabase_script.new()
+	root.add_child(client)
+	await process_frame
+	client.call("configure", "", "", "user://test_sb_m3.json")
+	var errs: Array[String] = []
+	client.call("rpc_claim_daily", "d_kills", func(r: Dictionary) -> void: errs.append(str(r.get("error", ""))))
+	client.call("request_signin_code", "a@b.co", func(r: Dictionary) -> void: errs.append(str(r.get("error", ""))))
+	_assert(errs.size() == 2 and errs[0] == "LOCAL_ONLY" and errs[1] == "LOCAL_ONLY", "daily RPC & account calls answer LOCAL_ONLY offline")
+	var live := GameState.create_default()
+	live.reset()
+	live.diamonds = BigNumber.from_float(100.0)
+	client.call("apply_rpc_result", "rpc_claim_daily", { "ok": true, "id": "d_skills", "reward_dia": 10 }, live)
+	_assert(live.diamonds.eq(BigNumber.from_float(110.0)), "server daily reward added")
+	_assert(DailySystem.is_claimed(live, "d_skills"), "server daily claim marked locally")
+	client.call("apply_rpc_result", "rpc_claim_daily", { "ok": true, "id": "login", "reward_dia": 15, "streak": 3 }, live)
+	_assert_eq(live.login_streak, 3, "server login streak applied")
+	_assert(live.diamonds.eq(BigNumber.from_float(125.0)), "server login reward added")
+	_assert(not bool(DailySystem.login_status(live, DailySystem.now_unix()).get("claimable", true)), "login not claimable again today")
+
+	_assert(_supabase_script.call("is_valid_email", "slayer@example.com"), "valid email accepted")
+	_assert(not _supabase_script.call("is_valid_email", "not-an-email"), "invalid email rejected")
+	_assert(not _supabase_script.call("is_valid_email", "a b@c.d"), "email with space rejected")
+	_assert(_supabase_script.call("is_valid_otp", "123456"), "6-digit code accepted")
+	_assert(not _supabase_script.call("is_valid_otp", "12ab56"), "non-numeric code rejected")
+	_assert(not _supabase_script.call("is_valid_otp", "123"), "short code rejected")
+	_assert_eq(str(_supabase_script.call("auth_error_text", "{\"msg\":\"Token has expired or is invalid\"}", 403)), "Token has expired or is invalid", "auth error message parsed")
+	_assert_eq(str(_supabase_script.call("auth_error_text", "", 0)), "OFFLINE", "auth network error reported")
+
+	# A verified sign-in switches the session to the permanent account.
+	client.set("base_url", "https://example.invalid")
+	client.set("anon_key", "k")
+	var verified: Array[Dictionary] = []
+	client.set("_current_req", { "op": "auth_call", "auth_kind": "signin_verify", "callback": func(r: Dictionary) -> void: verified.append(r) })
+	var body := JSON.stringify({ "access_token": "at", "refresh_token": "rt", "expires_in": 3600, "user": { "id": "user-a", "email": "a@b.co", "is_anonymous": false } })
+	client.call("_on_request_completed", HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), body.to_utf8_buffer())
+	_assert(verified.size() == 1 and bool(verified[0].get("ok", false)), "verify success reported")
+	_assert_eq(str(client.get("user_id")), "user-a", "session switched to the account user")
+	_assert(not bool(client.get("is_anonymous")), "account is permanent after verify")
+	_assert_eq(str(client.get("account_email")), "a@b.co", "account email stored")
+	client.set("_current_req", { "op": "auth_call", "auth_kind": "signin_verify", "callback": func(r: Dictionary) -> void: verified.append(r) })
+	client.call("_on_request_completed", HTTPRequest.RESULT_SUCCESS, 403, PackedStringArray(), "{\"msg\":\"Token has expired or is invalid\"}".to_utf8_buffer())
+	_assert(verified.size() == 2 and not bool(verified[1].get("ok", true)), "rejected code reported as failure")
+	_assert_eq(str(client.get("user_id")), "user-a", "rejected code keeps the session")
+	client.queue_free()
+	await process_frame
+	for f in ["user://test_sb_m3.json"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 
 
 func _test_save_manager() -> void:

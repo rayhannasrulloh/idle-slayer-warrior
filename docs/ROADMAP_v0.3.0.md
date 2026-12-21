@@ -1,7 +1,7 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.3.0 "Beyond the Keep"
 
-> **Status:** approved (2026-12-21), decisions in §5. M0 and M1 in progress. Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
-> **Theme:** turn Stage 21+ into a real journey up to the Mythril promotion (Stage 175), keep player progress safe across devices, and give players a reason to come back every day.
+> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2 and M3 (3.1–3.3) done; M4 next. Migration `0008` applied and live-tested (14/14, 2026-12-21). Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
+> **Theme:** turn Stage 21+ into a real journey up to the Mythril promotion (Stage 170), keep player progress safe across devices, and give players a reason to come back every day.
 
 ## 1. Where v0.2.2 Stands
 
@@ -30,26 +30,26 @@ Sizes: **S** ≈ ≤1 day, **M** ≈ 2–4 days, **L** ≈ 1–2 weeks of focuse
 ### M1 — Balance Simulator (gate before adding content)
 | # | Item | Size | Done when |
 |---|---|---|---|
-| 1.1 | Headless simulator `godot/tests/balance_sim.gd`: runs `StatCalc` with a simple "buy the cheapest efficient upgrade" policy and reports time-to-stage and boss win rate per stage | M | Prints a table for Stage 1–200 in < 60 s headless |
-| 1.2 | Agree on a pacing target (see §5) and tune `mob_atk`, hero HP sources and promotion `rec_stage` to it | M | Simulator curve within ±25% of target at Stage 15/35/60/95/130/175; survivability check passes (mob ATK grows ×1.06/stage while hero HP is linear today) |
-| 1.3 | CI job runs the simulator and fails if pacing drifts beyond the tolerance | S | Balance regressions block merges |
+| 1.1 | Headless simulator `godot/tests/balance_sim.gd`: runs `StatCalc` with a simple "buy the cheapest efficient upgrade" policy and reports time-to-stage and boss win rate per stage | M | ✅ Drives the real `CombatLoop` and systems; table for Stage 1–200 in about 60 s per seed |
+| 1.2 | Agree on a pacing target (see §5) and tune `mob_atk`, hero HP sources and promotion `rec_stage` to it | M | ✅ All six promotions within ±25% (16-seed median); 0% of lost boss fights end in death. Details in `docs/BALANCE_DESIGN.md` §4 |
+| 1.3 | CI job runs the simulator and fails if pacing drifts beyond the tolerance | S | ✅ `.github/workflows/balance.yml` (16 fixed seeds, runs when balance inputs change) |
 
 ### M2 — Content to Stage 200
-| # | Item | Size | Done when |
-|---|---|---|---|
-| 2.1 | **5 new zones** replacing the open-ended Obsidian Keep range, all original names and CC0 art: *Obsidian Keep* (21–40), *Frostfang Pass* (41–70), *Sunken Bastion* (71–110), *Stormspire Heights* (111–150), *Abyssal Throne* (151–200) | L | `stages.json` covers 1–200 with no zone reused past its range; Stage 200+ loops the last zone with a "+N" suffix |
-| 2.2 | 2 new farm mobs per new zone (32×32) + 1 boss per zone (80×80), via the existing Aseprite Lua pipeline | L | Preview contact sheet reviewed; every zone has ≥ 2 mob types |
-| 2.3 | Per-zone BGM (`scripts/gen_audio.py`) with a short crossfade in `AudioManager` on zone change | M | Each zone has its own loop; no audible gap on zone change |
-| 2.4 | Drop tables up to Legendary/Mythic in late zones; promotion trials use the boss of the trial's recommended zone | S | Data + tests updated |
-| 2.5 | Milestone quests extended to Stage 200, Level 150, every promotion rank | S | ≥ 25 milestone quests; the last one needs Mythril |
+| # | Item | Size | Done when | Status |
+|---|---|---|---|---|
+| 2.1 | **5 new zones** replacing the open-ended Obsidian Keep range, all original names and CC0 art: *Obsidian Keep* (21–40), *Frostfang Pass* (41–70), *Sunken Bastion* (71–110), *Stormspire Heights* (111–150), *Abyssal Throne* (151–200) | L | `stages.json` covers 1–200 with no zone reused past its range; Stage 200+ loops the last zone with a "+N" suffix | ✅ 8 zones cover 1–200; Stage 201–250 shows `ABYSSAL THRONE +1`, 251–300 `+2`, … |
+| 2.2 | 2 new farm mobs per new zone (32×32) + 1 boss per zone (80×80), via the existing Aseprite Lua pipeline | L | Preview contact sheet reviewed; every zone has ≥ 2 mob types | ✅ 10 mobs + 4 bosses from `art_source/scripts/gen_zones_v030.lua` (bosses share `boss_kit.lua`); Sunlit Meadow now also spawns goblins |
+| 2.3 | Per-zone BGM (`scripts/gen_audio.py`) with a short crossfade in `AudioManager` on zone change | M | Each zone has its own loop; no audible gap on zone change | ✅ 7 new loops (6.9–10.7 s, own key and tempo each); 0.8 s crossfade on two players |
+| 2.4 | Drop tables up to Legendary/Mythic in late zones; promotion trials use the boss of the trial's recommended zone | S | Data + tests updated | ✅ Legendary from Stormspire, Mythic IV in the Abyssal Throne (balance gate still passes); trials use `GameData.get_trial_boss_id()` |
+| 2.5 | Milestone quests extended to Stage 200, Level 150, every promotion rank | S | ≥ 25 milestone quests; the last one needs Mythril | ✅ 28 quests, new `promotion_rank` metric, last = Mythril |
 
 ### M3 — Systems
-| # | Item | Size | Done when |
-|---|---|---|---|
-| 3.1 | **Elemental affinities:** each enemy gets an element (Ember / Frost / Gale / Storm); counter element ×1.5, same element ×0.75. New `ElementMultiplier` bucket in `BALANCE_DESIGN.md`; zone banner shows the zone element | M | Unit tests for the multiplier; skill tab hints which skills counter the current zone |
-| 3.2 | **Daily missions + login streak:** 5 dailies (kills, skills cast, boss clears, enhance, summon) reset at **00:00 WIB (UTC+7)**; claimed via `rpc_claim_daily` (server date, once per day) so Diamonds stay inside the `0006` growth limits | M | Migration `0008_dailies.sql`; changing the device clock cannot claim twice; works in `LOCAL_ONLY` with the device clock |
-| 3.3 | **Account linking:** "Secure account" in the Cloud popup converts the anonymous user to a permanent one with **email + 6-digit OTP** (Supabase Auth), and "Sign in on another device" restores it with the same OTP | M | Device B signs in with OTP and pulls Device A's save; works on Web and Android without deep links |
-| 3.4 | *(Moved to v0.4.0, §5)* **Ascension (prestige):** unlocks at Stage 100; resets stage and Gold enhancements, keeps weapons/skills/promotion; grants *Soul Embers* from best stage, spent on a permanent bonus tree. Server-side `rpc_ascend` computes Embers; `0006` limits extended to Embers | L | Simulator shows ascending beats pushing at the target point; tests for reset/keep rules |
+| # | Item | Size | Done when | Status |
+|---|---|---|---|---|
+| 3.1 | **Elemental affinities:** each enemy gets an element (Ember / Frost / Gale / Storm); counter element ×1.5, same element ×0.75. New `ElementMultiplier` bucket in `BALANCE_DESIGN.md`; zone banner shows the zone element | M | Unit tests for the multiplier; skill tab hints which skills counter the current zone | ✅ Cycle Ember→Frost→Storm→Gale→Ember; zone tag beside the wave bar; skill tab shows COUNTERS / RESISTED; `WEAK` / `RESIST` damage text. Zone toughness `hp_mult` keeps pacing in the gate |
+| 3.2 | **Daily missions + login streak:** 5 dailies (kills, skills cast, boss clears, enhance, summon) reset at **00:00 WIB (UTC+7)**; claimed via `rpc_claim_daily` (server date, once per day) so Diamonds stay inside the `0006` growth limits | M | Migration `0008_dailies.sql`; changing the device clock cannot claim twice; works in `LOCAL_ONLY` with the device clock | ✅ `DailySystem` + `dailies.json` (5 dailies, 7-day streak); `0008_dailies.sql` with `rpc_claim_daily`, `daily_claims`, `login_streaks`; CI checks rewards match the SQL. Boss daily counts *challenges* so late-game players can always finish it. Live-tested 14/14 on 2026-12-21 |
+| 3.3 | **Account linking:** "Secure account" in the Cloud popup converts the anonymous user to a permanent one with **email + 6-digit OTP** (Supabase Auth), and "Sign in on another device" restores it with the same OTP | M | Device B signs in with OTP and pulls Device A's save; works on Web and Android without deep links | ✅ Client done (`PUT /auth/v1/user` + `verify type=email_change`; `POST /auth/v1/otp` + `verify type=email`). Needs the Supabase email templates to include `{{ .Token }}` and a working SMTP; two-device test pending |
+| 3.4 | *(Moved to v0.4.0, §5)* **Ascension (prestige):** unlocks at Stage 100; resets stage and Gold enhancements, keeps weapons/skills/promotion; grants *Soul Embers* from best stage, spent on a permanent bonus tree. Server-side `rpc_ascend` computes Embers; `0006` limits extended to Embers | L | Simulator shows ascending beats pushing at the target point; tests for reset/keep rules | v0.4.0 |
 
 ### M4 — Polish & Performance
 | # | Item | Size | Done when |
@@ -75,6 +75,7 @@ Sizes: **S** ≈ ≤1 day, **M** ≈ 2–4 days, **L** ≈ 1–2 weeks of focuse
 ## 5. Decisions (approved 2026-12-21)
 1. **Ascension:** moved to **v0.4.0**. v0.3.0 = content + dailies + account linking.
 2. **Pacing target** (calendar time for a regular player, see the profile in `godot/tests/balance_sim.gd`): Copper ≈ 30 min, Iron ≈ 3 h, Bronze ≈ 1 day, Silver ≈ 4 days, Gold ≈ 10 days, Mythril ≈ 3–4 weeks.
+   - *M1 revision:* Copper ≈ **4 min** (onboarding gifts always carry a new player to Stage 15 that fast; a 30-minute Copper would need a grindy first session). Recommended stages retuned: Silver 105, Gold 140, Mythril 170.
 3. **Account linking:** **email + 6-digit OTP only** (no Google sign-in).
 4. **Daily reset:** **00:00 WIB (UTC+7)**.
 

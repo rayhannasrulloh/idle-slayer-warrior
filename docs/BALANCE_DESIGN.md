@@ -14,7 +14,10 @@ FinalDamage = BaseATK
             × CritMultiplier              # 1.0 or (1.5 + CritDmg%) when rolled
             × ExecuteMultiplier           # 1.0 or (1.0 + ExecuteDmg%) rare burst proc (Death-Strike-style)
             × SkillCoefficient            # e.g. 1.0 basic attack, 4.5x..35x skill
+            × ElementMultiplier           # skill hits only (v0.3.0): 1.5 counter, 0.75 same element, else 1.0
 ```
+
+- **Elements (v0.3.0):** every enemy and zone has an element. Skill hits carry the skill's element; basic attacks are neutral. The counter cycle is **Ember → Frost → Storm → Gale → Ember** (Ember melts Frost, Frost grounds Storm, Storm scatters Gale, Gale smothers Ember). Gale skills are passives, so Ember zones (only Ashen Ridge, Stage 11–20) have no damaging counter; every zone from Stage 21 on does.
 
 - **Basic Attack Speed** caps cleanly (e.g., `1.0` → `4.0` hits/sec) while **Strike-Triggered Skills** fire every `N` basic hits, making Attack Speed compound both DPS and skill uptime.
 - **MP Regeneration** stays relevant: combining 2–3 passive `0 MP` skills with active `MP` skills creates real buildcraft (Burst Boss vs Fast Farm vs Sustain).
@@ -34,8 +37,8 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
 ### A. Gold Enhancements (Repeatable Sinks)
 | Stat | Base Effect / Lv | Base Cost | Growth Formula | Soft Milestone |
 |---|---|---|---|---|
-| **ATK** | `+10` (scaled by tier multiplier) | `10` Gold | Piecewise multiplier every `5,000` levels (`1.0× → 1.2× → 1.5× → 2.0× → ...`) | High level quest milestones |
-| **HP** | `+80` | `10` Gold | Same piecewise rhythm | Keep slightly cheaper than ATK |
+| **ATK** | `+10` flat, then base ATK `×1.055` per level (compounding, v0.3.0) | `25,000` Gold | `1.065^lv`, `+25%` step every `5,000` levels | First bought around Stage 20–25, when the onboarding gifts run out |
+| **HP** | `+80` flat, then Max HP `×1.01` per level (compounding, v0.3.0) | `10` Gold | `1.058^lv`, same step rhythm | Keeps boss survivability tied to gold |
 | **HP Regen** | `+6 / s` | `15` Gold | Moderate exponential | Sustains tanking boss hits |
 | **CRIT Rate** | `+0.1%` (cap `100%` at Lv.1000) | `50` Gold | Smooth geometric (`1.035^lv`) | Early spike |
 | **CRIT DMG** | `+2.0%` | `40` Gold | Piecewise geometric | Mid-game sink |
@@ -57,9 +60,11 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
 | **Copper** | Stage 15 | `2×` | `+10% EXP` |
 | **Iron** | Stage 35 | `5×` | `+20% EXP, +15% Gold` |
 | **Bronze** | Stage 60 | `15×` | `+35% EXP, +25% Gold` |
-| **Silver** | Stage 95 | `35×` | `+50% EXP, +40% Gold` |
-| **Gold** | Stage 130 | `100×` | `+75% EXP, +60% Gold` |
-| **Mythril** | Stage 175 | `300×` | `+100% EXP, +80% Gold` |
+| **Silver** | Stage 105 | `35×` | `+50% EXP, +40% Gold` |
+| **Gold** | Stage 140 | `100×` | `+75% EXP, +60% Gold` |
+| **Mythril** | Stage 170 | `300×` | `+100% EXP, +80% Gold` |
+
+Recommended stages were retuned in v0.3.0 (Silver 95→105, Gold 130→140, Mythril 175→170); see §4.
 
 ### D. Weapons (Rarity × Sub-Grade Matrix)
 - **6 Rarities:** `Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`, `Mythic`
@@ -94,3 +99,46 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
   - `BossHP ≈ MobHP × 25..40` (larger spike every 10th stage as a satisfying gear check).
   - `GoldReward` grows smoothly with area multiplier stepping up every 20 stages after Stage 50.
   - **Stage Drop Table:** each stage has a small chance (`0.05%–0.5%`) to drop a tier-appropriate Weapon or Shards while idling.
+
+## 4. Pacing & Balance Simulator (v0.3.0)
+
+### Why v0.2 had to change
+The M1 simulator showed two structural walls in v0.2.2: ATK and HP enhancements were purely linear (`+10` / `+80` per level, costs `×1.065` / `×1.058`), while mob HP grows `×1.24` and boss ATK `×1.06` per stage. Gold only bought about 3 levels per stage, so power grew polynomially against an exponential curve: a fresh player reached Stage 50 in 13 minutes, then the boss killed the hero in every attempt around Stage 55–60 and no amount of farming helped.
+
+### Current formulas (`godot/src/systems/StatCalc.gd`)
+```text
+BaseATK  = (500 + 5·(Level-1) + 5·STR + 10·ATKLv) × 1.055^ATKLv
+MaxHP    = (250 + 30·(Level-1) + 30·HPpts + 80·HPLv) × 1.01^HPLv × PromotionMult
+ATK cost = 25,000 × 1.065^ATKLv
+MobHP(s) = 1,400 × 1.307^(s-1)                     (Stage 1 ratio to BaseATK unchanged: 42 : 15)
+MobATK(s)= (9 + 4.5·(s-1)) × 1.035^(s-1)
+```
+Gold, EXP and level-EXP formulas are unchanged because `rpc_claim_offline_reward` mirrors them on the server. Compounding enhancement multipliers make hero power grow like `(gold × time)^0.85`, so a wall gives way to farming at a predictable rate instead of never.
+
+### Pacing targets and measured medians (16 seeds, v0.3.0: Stage 200 content, elements, dailies)
+Calendar time from install for the scripted player (4 h onboarding session on day 1, then four 30-minute check-ins a day, offline reward claimed each time). Gate: median within ±25%.
+
+| Promotion | Stage | Target | Median | Range |
+|---|---|---|---|---|
+| Copper | 15 | ≈ 4 min | 4 min | 3–5 min |
+| Iron | 35 | ≈ 3 h | 2.8 h | 1.3–13 h |
+| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–2.2 d |
+| Silver | 105 | ≈ 4 days | 3.4 d | 2.0–5.4 d |
+| Gold | 140 | ≈ 10 days | 8.6 d | 5.4–12.0 d |
+| Mythril | 170 | ≈ 3.5 weeks | 21.9 d | 15.0–30.0 d |
+
+The Copper target was revised from 30 min: the starter diamonds and quests carry every run to Stage 15 in about 4 minutes, and slowing that down would mean a grindy first session. The spread between seeds comes mostly from gacha luck (an early Legendary weapon roughly halves the time to the next promotion).
+
+Content levers checked by the gate (M3): elements made every Frost zone much easier, because Ember (the strongest skills) counters Frost: without compensation Bronze came 44% early. Each zone from Stage 21 therefore has a **toughness** `hp_mult` in `stages.json` (mob, boss and trial HP of that zone): Obsidian Keep ×1.15, Frostfang Pass ×1.3, Sunken Bastion ×1.1, Stormspire Heights ×1.15, Abyssal Throne ×1.6. A zone is built to be countered; a player who ignores elements progresses more slowly than the targets. Daily missions and the login streak (about 80 Diamonds a day) cost roughly 10% on Gold and Mythril on their own and are part of the measured profile.
+
+Content levers checked by the gate (M2): zone mob pairs average the goblin's `×1.35` HP / `×1.2` ATK that the curve was tuned against; weapon drops step up one grade per zone (Legendary IV from Stormspire, Mythic IV only in the Abyssal Throne); milestone quest rewards are kept small (about 1,400 Diamonds over all 18 v0.3.0 quests) because the first draft (3,700 Diamonds) made Silver and Mythril about 30% too fast.
+
+Survivability gate: lost boss fights must mostly end on the timer, not by the hero dying (currently 0% deaths), and farming deaths stay under 3 per active hour (currently about 1).
+
+### Running it
+```bash
+# one seed, full table (about 60 s)
+godot --headless --path godot -s res://tests/balance_sim.gd -- --seed=1 [--days=35] [--trace]
+# 16 seeds, median gate (what the Balance workflow runs)
+python scripts/balance_check.py --godot <godot-binary> --seeds 16 --check
+```
