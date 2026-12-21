@@ -108,8 +108,9 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
 
 ### 4.1 Combat loop (`CombatLoop`, modes `FARMING`, `BOSS_FIGHT`, `PROMO_TRIAL`)
 
-- **Farming.** Enemies from the zone's `enemies` list spawn at `x ∈ [260, 342]` and walk toward the hero (`x = 82`, ground `y = 240`). The hero auto-attacks at `attack_speed` hits per second (base 1.4, cap 4.0) within range 90. Each kill:
+- **Farming.** Enemies from the zone's `enemies` list spawn in packs: up to `MAX_ALIVE = 7` alive, one every `0.28 s`, at `x ∈ [300, 352]`. They rush toward the hero (`x = 82`, ground `y = 240`) at `1.8 ×` their data speed. Packs keep spawning after the wave quota is full. The hero auto-attacks at `attack_speed` hits per second (base 1.4, cap 4.0) within range 90. Each basic attack **cleaves**: every other living mob within `30 px` behind the target takes `0.6 ×` that hit (same roll, no extra RNG draw). Farm mobs use `atk_mult × 0.40` and `gold_mult` / `exp_mult × 0.25` (`PACK_ATK_SCALE`, `PACK_REWARD_SCALE`) as inputs to the unchanged formulas. Bosses, trials and offline rewards are not scaled. Each kill:
   - gives gold and EXP (with bonus multipliers);
+  - extends the kill streak (`EventBus.mob_killed`; resets after 2.5 s without a kill), shown as `N KILLS!` from 3 kills;
   - adds `+1 wave_kills`, capped at the quota;
   - rolls drops (§4.6).
 - **Wave quota:** `clamp(5 + floor((stage-1)/15), 5, 14)` kills.

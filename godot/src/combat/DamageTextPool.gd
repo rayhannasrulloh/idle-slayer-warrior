@@ -3,7 +3,7 @@ extends Control
 ## Pooled floating damage / crit / gold / loot labels with vertical AoE stagger
 ## (zero instantiate/queue_free per hit).
 
-const POOL_SIZE: int = 28
+const POOL_SIZE: int = 40
 const STAGGER_WINDOW_SEC: float = 0.35
 const STAGGER_DIST_X: float = 34.0
 const STAGGER_STEP_Y: float = 11.0

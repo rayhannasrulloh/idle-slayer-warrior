@@ -15,6 +15,7 @@ signal equipment_changed
 signal skills_changed
 signal quests_changed
 signal toast_message(text: String)
+signal mob_killed(streak: int)
 signal save_completed
 ## Emitted after the whole GameState was replaced (e.g. a newer cloud save won).
 signal state_reloaded

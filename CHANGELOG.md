@@ -4,6 +4,17 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Tabs could not be scrolled on a phone:** every card and button in the HERO, EQUIP, SKILL and QUEST lists swallowed the touch, so a drag never reached the scroll area. Cards and buttons now pass the drag through. A drag that starts on a button scrolls the list and does not press the button.
+
+### Changed
+- **Faster, livelier combat.** Packs of up to 7 mobs rush in, where the hero used to walk toward one mob at a time, and they keep coming after the wave is cleared. Basic attacks cleave mobs bunched behind the target. Mobs flinch on hits and pop on death, and the hero steps into each swing. A `N KILLS!` streak counter shows during combat, and boss transitions are shorter. Measured kill rate while farming: 15–22 → 77–166 per minute. Time spent walking: 76–93% → 9–46%.
+- To keep progression on target, each farm mob gives 25% of the old gold and EXP and hits for 40% of the old ATK. The 16-seed balance gate passes: Copper ×0.81, Iron ×0.81, Bronze ×1.00, Silver ×0.85, Gold ×0.88, Mythril ×0.84; farming deaths 2.0/h. The early ranks come a little sooner than before.
+- The hero no longer flinches on every hit: swings and casts are not interrupted, and the flinch plays at most once a second.
+
+### Added
+- **Summon reveal animation:** every weapon or skill pull opens a card reveal. Cards flip one at a time with the best last, and rare pulls flash. Tap to skip; AGAIN repeats the pull.
+
 ## [0.3.1] - 2026-12-21
 
 ### Fixed

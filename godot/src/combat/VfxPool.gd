@@ -2,7 +2,7 @@ class_name VfxPool
 extends Node2D
 ## Pooled grayscale tintable VFX player (reuses Sprite2D nodes with zero per-hit allocs).
 
-const POOL_SIZE: int = 16
+const POOL_SIZE: int = 24
 const VFX_SPECS := {
 	"slash": { "path": "res://assets/sprites/vfx/vfx_slash.png", "hframes": 4, "fps": 16.0, "offset": Vector2(0, 0) },
 	"burst": { "path": "res://assets/sprites/vfx/vfx_burst.png", "hframes": 5, "fps": 14.0, "offset": Vector2(0, 0) },
