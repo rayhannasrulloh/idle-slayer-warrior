@@ -2,7 +2,7 @@
 
 All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
-## [Unreleased]
+## [0.2.2] - 2026-12-21
 
 ### Changed
 - **Weapon collection rule:** once unlocked, a weapon stays collected forever: it is equippable and keeps its owned ATK bonus even with 0 copies (copies are only combine material). Combining auto-equips a newly forged weapon only when it outranks the equipped one (client and `rpc_batch_combine`).
@@ -13,6 +13,7 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ### Security
 - Migration `0006_design_rules.sql`: direct client writes to `player_saves` may only grow `max_stage_reached` and diamonds at a bounded rate (since the last save, or since account creation for a first insert), and leaderboard entries can never exceed the player's own saved progress. This blocks blatant edits; it is a mitigation, not full server authority (combat still runs on the client).
+- Migration `0007_upsert_limits_fix.sql`: the first-save limits from `0006` (based on account age) no longer fire on the client's upsert when the save row already exists, which wrongly rejected normal progress on young accounts.
 
 ## [0.2.1] - 2026-12-21
 
