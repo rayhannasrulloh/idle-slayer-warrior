@@ -21,6 +21,9 @@ const STARTER_SKILLS: Array[String] = ["ember_arc", "frost_lance", "cinder_burst
 ## Crit Rate reaches 100% at Lv.950 (5% base + 0.1%/lv); Execute Rate reaches 50% at Lv.500.
 const CRIT_RATE_MAX_LEVEL: int = 950
 const EXECUTE_RATE_MAX_LEVEL: int = 500
+## Skills cap at Lv.50; each duplicate summoned past the cap converts into Shards.
+const MAX_SKILL_LEVEL: int = 50
+const SKILL_OVERFLOW_SHARDS: int = 5
 
 var gold: BigNumber = BigNumber.from_float(0.0)
 var diamonds: BigNumber = BigNumber.from_float(100.0)
@@ -189,10 +192,20 @@ func is_skill_unlocked(sid: String) -> bool:
 	return get_skill_level(sid) > 0
 
 
+## Adds one summoned copy of a skill. Returns true when it unlocked or leveled the
+## skill, false when the skill was already max level and the copy became Shards.
+func add_skill_copy(sid: String) -> bool:
+	var cur: int = get_skill_level(sid)
+	if cur >= MAX_SKILL_LEVEL:
+		add_shards(BigNumber.from_float(float(SKILL_OVERFLOW_SHARDS)))
+		return false
+	skill_levels[sid] = cur + 1
+	return true
+
+
 func unlock_or_level_skill(sid: String) -> int:
-	var new_lv: int = get_skill_level(sid) + 1
-	skill_levels[sid] = new_lv
-	return new_lv
+	add_skill_copy(sid)
+	return get_skill_level(sid)
 
 
 func get_unlocked_active_skills() -> Array[String]:
@@ -356,21 +369,28 @@ func apply_dict(data: Dictionary) -> void:
 	var saved_pts: int = maxi(0, int(data.get("growth_points", 0)))
 	growth_points = maxi(saved_pts, maxi(0, expected_total_pts - spent_pts))
 
+	# Unknown weapon IDs (corrupt or tampered saves) are dropped; equipped falls back to default.
 	equipped_weapon_id = migrate_weapon_id(str(data.get("equipped_weapon_id", DEFAULT_WEAPON_ID)))
+	if not GameData.has_weapon(equipped_weapon_id):
+		equipped_weapon_id = DEFAULT_WEAPON_ID
 	var saved_owned: Variant = data.get("owned_weapons", {})
 	if saved_owned is Dictionary and not saved_owned.is_empty():
 		owned_weapons = {}
 		for wid in saved_owned.keys():
 			var m_id: String = migrate_weapon_id(str(wid))
+			if not GameData.has_weapon(m_id):
+				continue
 			owned_weapons[m_id] = int(owned_weapons.get(m_id, 0)) + maxi(0, int(saved_owned[wid]))
-	else:
+	if owned_weapons.is_empty():
 		owned_weapons = { DEFAULT_WEAPON_ID: 1 }
 
 	unlocked_weapons = []
 	var saved_unlocked: Variant = data.get("unlocked_weapons", [])
 	if saved_unlocked is Array:
 		for wid in saved_unlocked:
-			unlock_weapon(migrate_weapon_id(str(wid)))
+			var u_id: String = migrate_weapon_id(str(wid))
+			if GameData.has_weapon(u_id):
+				unlock_weapon(u_id)
 	for wid in owned_weapons.keys():
 		if int(owned_weapons[wid]) > 0:
 			unlock_weapon(str(wid))
@@ -382,13 +402,15 @@ func apply_dict(data: Dictionary) -> void:
 	if saved_wlv is Dictionary:
 		for wid in saved_wlv.keys():
 			var m_id: String = migrate_weapon_id(str(wid))
+			if not GameData.has_weapon(m_id):
+				continue
 			weapon_levels[m_id] = maxi(int(weapon_levels.get(m_id, 0)), clampi(int(saved_wlv[wid]), 0, 200))
 
 	skill_levels = {}
 	var saved_slv: Variant = data.get("skill_levels", {})
 	if saved_slv is Dictionary and not saved_slv.is_empty():
 		for sid in saved_slv.keys():
-			var lv: int = maxi(0, int(saved_slv[sid]))
+			var lv: int = clampi(int(saved_slv[sid]), 0, MAX_SKILL_LEVEL)
 			if lv > 0:
 				skill_levels[str(sid)] = lv
 	for sid in STARTER_SKILLS:

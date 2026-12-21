@@ -323,8 +323,17 @@ func is_boss_like_mode() -> bool:
 	return mode == MODE_BOSS or mode == MODE_PROMO_TRIAL
 
 
+func is_wave_cleared() -> bool:
+	return state != null and state.wave_kills >= StatCalc.stage_wave_quota(state.stage)
+
+
+## The stage boss unlocks once the wave quota is cleared (manual and auto alike).
+## wave_kills stays full after a failed attempt, so retrying is immediate.
 func start_boss_fight() -> bool:
 	if is_boss_like_mode():
+		return false
+	if not is_wave_cleared():
+		EventBus.toast_message.emit("Clear the wave first! (%d/%d)" % [state.wave_kills, StatCalc.stage_wave_quota(state.stage)])
 		return false
 	enemy_pool.release_all()
 	mode = MODE_BOSS

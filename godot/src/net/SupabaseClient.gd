@@ -510,7 +510,8 @@ func apply_rpc_result(rpc_name: String, resp: Dictionary, target: GameState = nu
 						st.add_weapon_copies(str(id), n)
 					else:
 						for _i in range(n):
-							st.unlock_or_level_skill(str(id))
+							if not st.add_skill_copy(str(id)):
+								resp["overflow_shards"] = int(resp.get("overflow_shards", 0)) + GameState.SKILL_OVERFLOW_SHARDS
 			if kind == "weapon":
 				st.weapon_summons += count
 			else:

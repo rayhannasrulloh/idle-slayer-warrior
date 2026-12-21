@@ -5,7 +5,6 @@ extends Control
 ## with smooth eased progress, animated hero idle sprite, and fade transition.
 
 const TARGET_SCENE: String = "res://src/ui/SafeAreaRoot.tscn"
-const VERSION_LABEL: String = "v0.2.1"
 const MIN_DISPLAY_SEC: float = 1.05
 const FADE_OUT_SEC: float = 0.24
 const TIPS: PackedStringArray = [
@@ -40,7 +39,8 @@ func _ready() -> void:
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 
-	lbl_version.text = "IDLE ACTION RPG  |  %s" % VERSION_LABEL
+	# Single source of truth: application/config/version in project.godot.
+	lbl_version.text = "IDLE ACTION RPG  |  v%s" % str(ProjectSettings.get_setting("application/config/version", "dev"))
 	lbl_tip.text = TIPS[randi() % TIPS.size()]
 	_set_bar_ratio(0.0)
 	lbl_status.text = "INITIALIZING..."

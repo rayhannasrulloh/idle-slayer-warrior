@@ -60,7 +60,12 @@ static func get_weapon(id: String) -> Dictionary:
 	for w in _weapons:
 		if w.get("id", "") == id:
 			return w
-	return _weapons[0] if not _weapons.is_empty() else {}
+	# Unknown IDs return {} instead of silently masquerading as the first weapon.
+	return {}
+
+
+static func has_weapon(id: String) -> bool:
+	return get_weapon_index(id) >= 0
 
 
 static func get_skills() -> Array:

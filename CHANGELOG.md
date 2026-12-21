@@ -2,6 +2,18 @@
 
 All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **Weapon collection rule:** once unlocked, a weapon stays collected forever: it is equippable and keeps its owned ATK bonus even with 0 copies (copies are only combine material). Combining auto-equips a newly forged weapon only when it outranks the equipped one (client and `rpc_batch_combine`).
+- **Stage boss requires a cleared wave:** manual and auto boss fights unlock once the wave quota is full; retrying after a loss stays immediate. The BOSS button is dimmed until then.
+- **Skill level cap Lv.50:** duplicates summoned past the cap give +5 Shards each (client and `rpc_summon`); loaded saves are clamped.
+- **Unknown weapon IDs** in a save are dropped and an unknown equipped weapon falls back to Common IV, instead of silently showing as Common IV.
+- **Single version source:** `application/config/version` in `godot/project.godot` now drives the Android version name, loading screen, Web loading shell and `version.json`; CI checks it has a CHANGELOG entry.
+
+### Security
+- Migration `0006_design_rules.sql`: direct client writes to `player_saves` may only grow `max_stage_reached` and diamonds at a bounded rate (since the last save, or since account creation for a first insert), and leaderboard entries can never exceed the player's own saved progress. This blocks blatant edits; it is a mitigation, not full server authority (combat still runs on the client).
+
 ## [0.2.1] - 2026-12-21
 
 ### Fixed

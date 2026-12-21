@@ -56,6 +56,16 @@ jobs:
           assert "security definer" in all_sql and "set search_path = public, pg_temp" in all_sql
           print(f"SQL OK: {len(sql_files)} migrations, RLS on {sorted(rls_tables)}")
 
+          # 2b. Single version source: project.godot drives Android, web shell and loading screen
+          proj = pathlib.Path("godot/project.godot").read_text(encoding="utf-8")
+          ver_m = re.search(r'^config/version="([^"]+)"', proj, re.M)
+          assert ver_m, "application/config/version missing in godot/project.godot"
+          version = ver_m.group(1)
+          presets = pathlib.Path("godot/export_presets.cfg").read_text(encoding="utf-8")
+          assert re.search(r'^version/name=""$', presets, re.M), "Android version/name must stay empty (uses project version)"
+          assert f"## [{version}]" in pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8"), f"CHANGELOG has no entry for {version}"
+          print(f"VERSION OK: {version}")
+
           # 3. Workflow YAML files
           wf_files = sorted(pathlib.Path(".github/workflows").glob("*.yml"))
           for p in wf_files:

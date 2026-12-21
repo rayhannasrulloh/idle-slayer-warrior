@@ -4,7 +4,7 @@
 
 param(
     [string]$GodotExe = "C:\Games\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64_console.exe",
-    [string]$Version = "0.2.1"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +17,13 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ProjDir = Join-Path $RepoRoot "godot"
 $OutDir = Join-Path $RepoRoot "build\web"
 $VercelConfig = Join-Path $RepoRoot "web\vercel.json"
+
+# Version comes from application/config/version in project.godot (single source of truth).
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $verLine = Select-String -Path (Join-Path $ProjDir "project.godot") -Pattern '^config/version="([^"]+)"' | Select-Object -First 1
+    if ($null -eq $verLine) { throw "application/config/version missing in project.godot" }
+    $Version = $verLine.Matches[0].Groups[1].Value
+}
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
@@ -65,6 +72,7 @@ $html = $html.Replace('<script src="index.js"></script>', "<script src=`"$prefix
 $html = $html.Replace('"executable":"index"', "`"executable`":`"$prefix`"")
 $html = $html.Replace('"index.pck"', "`"$prefix.pck`"")
 $html = $html.Replace('"index.wasm"', "`"$prefix.wasm`"")
+$html = $html.Replace('__GAME_VERSION__', $Version)
 $utf8NoBom = New-Object Text.UTF8Encoding($false)
 [IO.File]::WriteAllText($htmlPath, $html, $utf8NoBom)
 

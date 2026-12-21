@@ -1,6 +1,11 @@
 class_name EquipSystem
 extends RefCounted
 ## Weapon equip, Shard enhancement (Lv.0..200), 5->1 combine, and cascading Batch Combine.
+##
+## Collection rule: once a weapon is unlocked it stays collected forever. It can be
+## equipped and keeps its owned ATK bonus even with 0 copies; copies are only
+## combine material. Combining auto-equips a newly forged weapon only when it
+## outranks the weapon currently equipped.
 
 const COMBINE_RATIO: int = 5
 const MAX_WEAPON_LEVEL: int = 200
@@ -58,7 +63,7 @@ static func combine_weapon(state: GameState, wid: String) -> Dictionary:
 	state.combines_done += 1
 
 	var auto_equipped: bool = false
-	if state.equipped_weapon_id == wid and state.get_weapon_count(wid) == 0:
+	if idx + 1 > GameData.get_weapon_index(state.equipped_weapon_id):
 		state.equipped_weapon_id = next_id
 		auto_equipped = true
 	return { "ok": true, "combined": 1, "to_id": next_id, "auto_equipped": auto_equipped }
@@ -94,16 +99,14 @@ static func batch_combine(state: GameState) -> Dictionary:
 		state.combines_done += batches
 		gained[next_id] = int(gained.get(next_id, 0)) + batches
 
-	if total_combines > 0 and state.get_weapon_count(prev_equipped) == 0:
-		# Equip the highest grade with remaining copies, but never downgrade:
-		# a weapon with 0 copies stays equippable, so only switch to a better one.
-		var prev_idx: int = GameData.get_weapon_index(prev_equipped)
-		for i in range(weapons.size() - 1, prev_idx, -1):
-			var wid: String = str(weapons[i].get("id", ""))
-			if state.get_weapon_count(wid) > 0:
-				state.equipped_weapon_id = wid
-				auto_equipped_id = wid
-				break
+	if total_combines > 0:
+		# Auto-equip the best newly forged weapon, only if it outranks the equipped one.
+		var best_idx: int = -1
+		for gid in gained.keys():
+			best_idx = maxi(best_idx, GameData.get_weapon_index(str(gid)))
+		if best_idx > GameData.get_weapon_index(prev_equipped):
+			auto_equipped_id = str(weapons[best_idx].get("id", ""))
+			state.equipped_weapon_id = auto_equipped_id
 
 	return {
 		"total_combines": total_combines,

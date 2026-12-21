@@ -128,6 +128,9 @@ jobs:
           html = html.replace('"executable":"index"', f'"executable":"{prefix}"')
           html = html.replace('"index.pck"', f'"{prefix}.pck"')
           html = html.replace('"index.wasm"', f'"{prefix}.wasm"')
+          import re
+          version = re.search(r'^config/version="([^"]+)"', pathlib.Path("godot/project.godot").read_text(encoding="utf-8"), re.M).group(1)
+          html = html.replace("__GAME_VERSION__", version)
           for tok in (
               f'<script src="{prefix}.js"></script>',
               f'"executable":"{prefix}"',
@@ -140,6 +143,7 @@ jobs:
           html_path.write_text(html, encoding="utf-8")
 
           meta = {
+              "version": version,
               "prefix": prefix,
               "hash": digest,
               "ref": os.environ.get("BUILD_SHA", ""),

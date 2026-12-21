@@ -95,6 +95,7 @@ static func summon_skills(state: GameState, count: int, rng: RandomNumberGenerat
 		total_weight += float(SKILL_RARITY_WEIGHTS.get(str(sk.get("rarity", "Common")), 10.0))
 
 	var results: Dictionary = {}
+	var overflow_shards: int = 0
 	for _i in range(n):
 		var roll: float = (rng.randf() if rng != null else randf()) * total_weight
 		var accum: float = 0.0
@@ -104,8 +105,9 @@ static func summon_skills(state: GameState, count: int, rng: RandomNumberGenerat
 			if roll <= accum:
 				picked = str(sk.get("id", picked))
 				break
-		state.unlock_or_level_skill(picked)
+		if not state.add_skill_copy(picked):
+			overflow_shards += GameState.SKILL_OVERFLOW_SHARDS
 		results[picked] = int(results.get(picked, 0)) + 1
 
 	state.skill_summons += n
-	return { "ok": true, "results": results, "cost": cost }
+	return { "ok": true, "results": results, "cost": cost, "overflow_shards": overflow_shards }

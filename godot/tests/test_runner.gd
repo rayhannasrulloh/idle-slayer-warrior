@@ -30,7 +30,7 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — v0.2.1 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — v%s Headless Tests ===" % str(ProjectSettings.get_setting("application/config/version", "dev")))
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript
@@ -189,6 +189,41 @@ func _test_phase3_progression() -> void:
 	dg.equipped_weapon_id = "legendary_4"
 	EquipSystem.batch_combine(dg)
 	_assert_eq(dg.equipped_weapon_id, "legendary_4", "batch combine keeps higher 0-copy weapon equipped")
+
+	# Collection rule: single combine only auto-equips an upgrade
+	var cu := GameState.create_default()
+	cu.reset()
+	cu.owned_weapons = { "common_4": 5, "rare_4": 1 }
+	cu.unlocked_weapons = ["common_4", "rare_4"]
+	cu.equipped_weapon_id = "rare_4"
+	var cres: Dictionary = EquipSystem.combine_weapon(cu, "common_4")
+	_assert(bool(cres["ok"]) and not bool(cres["auto_equipped"]), "forging a lower grade does not change the equipped weapon")
+	_assert_eq(cu.equipped_weapon_id, "rare_4", "rare_4 stays equipped")
+	cu.owned_weapons["rare_4"] = 5
+	cres = EquipSystem.combine_weapon(cu, "rare_4")
+	_assert(bool(cres["auto_equipped"]) and cu.equipped_weapon_id == "rare_3", "forging a higher grade auto-equips it")
+	_assert(EquipSystem.equip_weapon(cu, "rare_4"), "0-copy collected weapon stays equippable")
+
+	# Skill level cap: duplicates past Lv.50 convert into Shards
+	var sk := GameState.create_default()
+	sk.reset()
+	sk.skill_levels["ember_arc"] = GameState.MAX_SKILL_LEVEL - 1
+	_assert(sk.add_skill_copy("ember_arc"), "copy below cap levels the skill")
+	_assert_eq(sk.get_skill_level("ember_arc"), GameState.MAX_SKILL_LEVEL, "skill reaches max level")
+	_assert(not sk.add_skill_copy("ember_arc"), "copy at cap converts instead of leveling")
+	_assert_eq(sk.get_skill_level("ember_arc"), GameState.MAX_SKILL_LEVEL, "skill level stays capped")
+	_assert(sk.shards.eq(BigNumber.from_float(float(GameState.SKILL_OVERFLOW_SHARDS))), "overflow copy grants Shards")
+	var sk_load := GameState.create_default()
+	sk_load.apply_dict({ "skill_levels": { "ember_arc": 999 } })
+	_assert_eq(sk_load.get_skill_level("ember_arc"), GameState.MAX_SKILL_LEVEL, "loaded skill levels are clamped to the cap")
+
+	# Unknown weapon IDs are rejected instead of masquerading as Common IV
+	_assert(GameData.get_weapon("not_a_weapon").is_empty(), "unknown weapon lookup returns empty")
+	var wv := GameState.create_default()
+	wv.apply_dict({ "equipped_weapon_id": "hacked_blade", "owned_weapons": { "hacked_blade": 9, "rare_4": 2 }, "unlocked_weapons": ["hacked_blade", "rare_4"] })
+	_assert_eq(wv.equipped_weapon_id, GameState.DEFAULT_WEAPON_ID, "unknown equipped weapon falls back to default")
+	_assert(not wv.owned_weapons.has("hacked_blade") and not wv.unlocked_weapons.has("hacked_blade"), "unknown weapon IDs dropped on load")
+	_assert_eq(wv.get_weapon_count("rare_4"), 2, "known weapons kept on load")
 
 	# Crit Rate stops selling levels once it reaches 100%
 	var cr := GameState.create_default()
@@ -555,6 +590,7 @@ func _test_combat_loop_and_pools() -> void:
 	st.hero_mp = StatCalc.max_mp(st)
 	st.hero_hp = StatCalc.max_hp(st) * 0.4
 	loop.call("refresh_skills")
+	st.wave_kills = StatCalc.stage_wave_quota(st.stage)
 	loop.call("start_boss_fight")
 	for _k in range(300):
 		loop.call("step", 0.05)
@@ -570,7 +606,10 @@ func _test_combat_loop_and_pools() -> void:
 	# Verify boss timeout gracefully falls back to FARMING
 	st.stage = 30
 	st.enhance_levels["atk"] = 0
+	st.wave_kills = 0
 	loop.call("initialize", st, false)
+	_assert(not bool(loop.call("start_boss_fight")), "boss stays locked until the wave quota is cleared")
+	st.wave_kills = StatCalc.stage_wave_quota(st.stage)
 	_assert(bool(loop.call("start_boss_fight")), "start_boss_fight enters BOSS_FIGHT")
 	_assert_eq(str(loop.get("mode")), mode_boss, "mode is BOSS_FIGHT")
 	for _t in range(700): # 35s > 30s boss limit

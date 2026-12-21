@@ -479,7 +479,9 @@ func _rebuild_skill_tab() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 8)
 		title.add_theme_color_override("font_color", Color.from_string(str(sk.get("tint", "#fce47e")), Color.WHITE))
-		var lv_tag: String = "Lv.%d" % slv if unlocked else "LOCKED"
+		var lv_tag: String = "LOCKED"
+		if unlocked:
+			lv_tag = "Lv.MAX" if slv >= GameState.MAX_SKILL_LEVEL else "Lv.%d" % slv
 		title.text = "%s | %s | %s" % [str(sk.get("name", "")), str(sk.get("element", "")), lv_tag]
 		var desc := Label.new()
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -547,7 +549,8 @@ func _build_summon_tab() -> void:
 	var s_desc := Label.new()
 	s_desc.add_theme_font_size_override("font_size", 8)
 	s_desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-	s_desc.text = "Unlocks all 8 starter skills; duplicates level up skill power!"
+	s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s_desc.text = "8 skills. Duplicates level up (max Lv.%d); extras give +%d Shards." % [GameState.MAX_SKILL_LEVEL, GameState.SKILL_OVERFLOW_SHARDS]
 	var s_btns := HBoxContainer.new()
 	s_btns.add_theme_constant_override("separation", 6)
 	_btn_s1 = _make_btn("PULL x1 (15 Dia)", Vector2(0, 26), 8)
@@ -848,7 +851,7 @@ func _on_summon_skills(count: int) -> void:
 	if not bool(res["ok"]):
 		_show_toast("Not enough Diamonds!")
 		return
-	_apply_skill_summon_summary(count, res["results"] as Dictionary)
+	_apply_skill_summon_summary(count, res["results"] as Dictionary, int(res.get("overflow_shards", 0)))
 	_play_sfx("summon")
 	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
@@ -864,7 +867,7 @@ func _on_rpc_summon_done(res: Dictionary, kind: String, count: int) -> void:
 	if kind == "weapon":
 		_apply_weapon_summon_summary(count, results)
 	else:
-		_apply_skill_summon_summary(count, results)
+		_apply_skill_summon_summary(count, results, int(res.get("overflow_shards", 0)))
 	_refresh_hero_rows()
 
 
@@ -883,12 +886,14 @@ func _apply_weapon_summon_summary(count: int, results: Dictionary) -> void:
 	EventBus.quests_changed.emit()
 
 
-func _apply_skill_summon_summary(count: int, results: Dictionary) -> void:
+func _apply_skill_summon_summary(count: int, results: Dictionary, overflow_shards: int = 0) -> void:
 	var parts: PackedStringArray = []
 	for sid in results.keys():
 		var sk: Dictionary = GameData.get_skill(str(sid))
 		parts.append("%s x%d" % [str(sk.get("name", sid)), int(results[sid])])
 	_last_pull_text = "Skill Pull (x%d): %s" % [count, ", ".join(parts)]
+	if overflow_shards > 0:
+		_last_pull_text += " | MAX skills -> +%d Shards" % overflow_shards
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
 	_refresh_currencies()
@@ -1121,7 +1126,8 @@ func _on_wave_changed(kills: int, quota: int) -> void:
 	_bar_wave_fill.color = Color(0.31, 0.53, 0.31, 1.0)
 	_bar_wave_fill.anchor_right = r
 	_lbl_wave.text = "WAVE %d / %d" % [kills, quota]
-	_btn_boss.modulate = Color(1.0, 0.92, 0.52) if kills >= quota else Color.WHITE
+	# Boss unlocks after the wave quota; dim the button until then.
+	_btn_boss.modulate = Color(1.0, 0.92, 0.52) if kills >= quota else Color(0.62, 0.6, 0.72)
 
 
 func _on_mode_changed(new_mode: String) -> void:
