@@ -34,8 +34,8 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
 ### A. Gold Enhancements (Repeatable Sinks)
 | Stat | Base Effect / Lv | Base Cost | Growth Formula | Soft Milestone |
 |---|---|---|---|---|
-| **ATK** | `+10` (scaled by tier multiplier) | `10` Gold | Piecewise multiplier every `5,000` levels (`1.0× → 1.2× → 1.5× → 2.0× → ...`) | High level quest milestones |
-| **HP** | `+80` | `10` Gold | Same piecewise rhythm | Keep slightly cheaper than ATK |
+| **ATK** | `+10` flat, then base ATK `×1.055` per level (compounding, v0.3.0) | `25,000` Gold | `1.065^lv`, `+25%` step every `5,000` levels | First bought around Stage 20–25, when the onboarding gifts run out |
+| **HP** | `+80` flat, then Max HP `×1.01` per level (compounding, v0.3.0) | `10` Gold | `1.058^lv`, same step rhythm | Keeps boss survivability tied to gold |
 | **HP Regen** | `+6 / s` | `15` Gold | Moderate exponential | Sustains tanking boss hits |
 | **CRIT Rate** | `+0.1%` (cap `100%` at Lv.1000) | `50` Gold | Smooth geometric (`1.035^lv`) | Early spike |
 | **CRIT DMG** | `+2.0%` | `40` Gold | Piecewise geometric | Mid-game sink |
@@ -57,9 +57,11 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
 | **Copper** | Stage 15 | `2×` | `+10% EXP` |
 | **Iron** | Stage 35 | `5×` | `+20% EXP, +15% Gold` |
 | **Bronze** | Stage 60 | `15×` | `+35% EXP, +25% Gold` |
-| **Silver** | Stage 95 | `35×` | `+50% EXP, +40% Gold` |
-| **Gold** | Stage 130 | `100×` | `+75% EXP, +60% Gold` |
-| **Mythril** | Stage 175 | `300×` | `+100% EXP, +80% Gold` |
+| **Silver** | Stage 105 | `35×` | `+50% EXP, +40% Gold` |
+| **Gold** | Stage 140 | `100×` | `+75% EXP, +60% Gold` |
+| **Mythril** | Stage 170 | `300×` | `+100% EXP, +80% Gold` |
+
+Recommended stages were retuned in v0.3.0 (Silver 95→105, Gold 130→140, Mythril 175→170); see §4.
 
 ### D. Weapons (Rarity × Sub-Grade Matrix)
 - **6 Rarities:** `Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`, `Mythic`
@@ -94,3 +96,42 @@ Display suffixes: `""`, `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`), `Qa
   - `BossHP ≈ MobHP × 25..40` (larger spike every 10th stage as a satisfying gear check).
   - `GoldReward` grows smoothly with area multiplier stepping up every 20 stages after Stage 50.
   - **Stage Drop Table:** each stage has a small chance (`0.05%–0.5%`) to drop a tier-appropriate Weapon or Shards while idling.
+
+## 4. Pacing & Balance Simulator (v0.3.0)
+
+### Why v0.2 had to change
+The M1 simulator showed two structural walls in v0.2.2: ATK and HP enhancements were purely linear (`+10` / `+80` per level, costs `×1.065` / `×1.058`), while mob HP grows `×1.24` and boss ATK `×1.06` per stage. Gold only bought about 3 levels per stage, so power grew polynomially against an exponential curve: a fresh player reached Stage 50 in 13 minutes, then the boss killed the hero in every attempt around Stage 55–60 and no amount of farming helped.
+
+### Current formulas (`godot/src/systems/StatCalc.gd`)
+```text
+BaseATK  = (500 + 5·(Level-1) + 5·STR + 10·ATKLv) × 1.055^ATKLv
+MaxHP    = (250 + 30·(Level-1) + 30·HPpts + 80·HPLv) × 1.01^HPLv × PromotionMult
+ATK cost = 25,000 × 1.065^ATKLv
+MobHP(s) = 1,400 × 1.307^(s-1)                     (Stage 1 ratio to BaseATK unchanged: 42 : 15)
+MobATK(s)= (9 + 4.5·(s-1)) × 1.035^(s-1)
+```
+Gold, EXP and level-EXP formulas are unchanged because `rpc_claim_offline_reward` mirrors them on the server. Compounding enhancement multipliers make hero power grow like `(gold × time)^0.85`, so a wall gives way to farming at a predictable rate instead of never.
+
+### Pacing targets and measured medians (16 seeds)
+Calendar time from install for the scripted player (4 h onboarding session on day 1, then four 30-minute check-ins a day, offline reward claimed each time). Gate: median within ±25%.
+
+| Promotion | Stage | Target | Median | Range |
+|---|---|---|---|---|
+| Copper | 15 | ≈ 4 min | 4 min | 3–5 min |
+| Iron | 35 | ≈ 3 h | 3.4 h | 1.5–13 h |
+| Bronze | 60 | ≈ 1 day | 24.1 h | 9 h–2 d |
+| Silver | 105 | ≈ 4 days | 4.0 d | 2.2–6.4 d |
+| Gold | 140 | ≈ 10 days | 11.5 d | 6.6–17.2 d |
+| Mythril | 170 | ≈ 3.5 weeks | 26.5 d | 15.2 d–not reached in 35 d |
+
+The Copper target was revised from 30 min: the starter diamonds and quests carry every run to Stage 15 in about 4 minutes, and slowing that down would mean a grindy first session. The spread between seeds comes mostly from gacha luck (an early Legendary weapon roughly halves the time to the next promotion).
+
+Survivability gate: lost boss fights must mostly end on the timer, not by the hero dying (currently 0% deaths), and farming deaths stay under 3 per active hour (currently about 1).
+
+### Running it
+```bash
+# one seed, full table (about 60 s)
+godot --headless --path godot -s res://tests/balance_sim.gd -- --seed=1 [--days=35] [--trace]
+# 16 seeds, median gate (what the Balance workflow runs)
+python scripts/balance_check.py --godot <godot-binary> --seeds 16 --check
+```

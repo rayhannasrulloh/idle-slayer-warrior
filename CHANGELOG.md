@@ -2,6 +2,17 @@
 
 All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Balance simulator** (`godot/tests/balance_sim.gd`): plays a scripted regular player through the real combat loop and systems for 35 in-game days and reports time-to-stage, boss win rate, hero deaths and promotion times. `scripts/balance_check.py` runs it over several seeds and judges the median.
+- **Balance CI** (`.github/workflows/balance.yml`): fails when promotion pacing drifts more than ±25% from the targets or the hero starts dying instead of timing out.
+
+### Changed
+- **Rebalanced progression** so the game no longer hits a hard wall at Stage 55–60 (the boss killed the hero in every attempt and farming could not fix it). ATK and HP enhancements now compound (`×1.055` and `×1.01` per level on top of `+10` / `+80`), the first ATK level costs 25,000 Gold, base ATK is 500 with mob HP scaled to match (Stage 1 feels the same), mob HP grows `×1.307` and mob ATK `×1.035` per stage. Gold and EXP formulas are unchanged (the server mirrors them).
+- **Promotion stages:** Silver 95→105, Gold 130→140, Mythril 175→170. Measured pacing (16-seed median): Copper 4 min, Iron 3.4 h, Bronze 1 day, Silver 4 days, Gold 11.5 days, Mythril 26.5 days.
+- Enhance tab shows the compounding part (`+10, +5.5%/lv`).
+
 ## [0.2.2] - 2026-12-21
 
 ### Changed

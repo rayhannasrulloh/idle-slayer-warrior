@@ -1065,9 +1065,9 @@ func _refresh_hero_rows() -> void:
 		lv_lbl.text = "%s  Lv.%d" % [str(info["name"]), lv]
 		match k:
 			"atk":
-				desc_lbl.text = "Base ATK %s  (+10/lv)" % StatCalc.base_atk(_state).format(0)
+				desc_lbl.text = "Base ATK %s  (+10, +%s%%/lv)" % [StatCalc.base_atk(_state).format(0), _pct_label(StatCalc.ATK_ENHANCE_GROWTH)]
 			"hp":
-				desc_lbl.text = "Max HP %d  (+80/lv)" % int(round(StatCalc.max_hp(_state)))
+				desc_lbl.text = "Max HP %s  (+80, +%s%%/lv)" % [BigNumber.from_float(StatCalc.max_hp(_state)).format(0), _pct_label(StatCalc.HP_ENHANCE_GROWTH)]
 			"regen":
 				desc_lbl.text = "Regen %.0f/s  (+6/lv)" % StatCalc.hp_regen(_state)
 			"crit_rate":
@@ -1527,3 +1527,9 @@ func _refresh_cloud_popup() -> void:
 		hb.add_child(nm_lbl)
 		hb.add_child(st_lbl)
 		_lb_list.add_child(row)
+
+
+## "1.055" -> "5.5", "1.01" -> "1": compounding growth shown as a percentage.
+func _pct_label(growth: float) -> String:
+	var pct: float = (growth - 1.0) * 100.0
+	return ("%.0f" % pct) if is_equal_approx(pct, roundf(pct)) else ("%.1f" % pct)

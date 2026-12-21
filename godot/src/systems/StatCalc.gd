@@ -3,7 +3,7 @@ extends RefCounted
 ## Pure balance & scaling formulas implementing `docs/BALANCE_DESIGN.md`.
 ## Uses multiplicative damage buckets and BigNumber for overflow safety.
 
-const BASE_ATK: float = 15.0
+const BASE_ATK: float = 500.0
 const BASE_HP: float = 250.0
 const BASE_MP: float = 100.0
 const BASE_MP_REGEN: float = 6.0
@@ -13,18 +13,34 @@ const BASE_CRIT_MULT: float = 1.5
 const BASE_ATTACK_SPEED: float = 1.4
 const MAX_ATTACK_SPEED: float = 4.0
 
+## Pacing levers (v0.3.0), tuned with `tests/balance_sim.gd` +
+## `scripts/balance_check.py` against the promotion pacing targets.
+## Each ATK enhance level adds +10 flat ATK and multiplies base ATK by
+## ATK_ENHANCE_GROWTH; each HP level adds +80 and multiplies by
+## HP_ENHANCE_GROWTH. Compounding is what lets gold keep pace with the
+## exponential mob curve; ATK_COST_BASE sets how long each wall takes.
+## Mob HP base keeps the v0.2 ratio to BASE_ATK (42:15), so Stage 1 feels
+## the same. Gold/EXP formulas are mirrored server-side and stay untouched.
+const ATK_ENHANCE_GROWTH: float = 1.055
+const HP_ENHANCE_GROWTH: float = 1.01
+const ATK_COST_BASE: float = 25000.0
+const MOB_HP_BASE: float = 1400.0
+const MOB_HP_GROWTH: float = 1.307
+const MOB_ATK_GROWTH: float = 1.035
+
 
 static func base_atk(state: GameState) -> BigNumber:
 	var lv: int = state.get_enhance_level("atk")
 	var str_pts: int = state.get_growth_alloc("str")
 	var level_bonus: float = float(state.level - 1) * 5.0
-	return BigNumber.from_float(BASE_ATK + level_bonus + float(str_pts) * 5.0 + float(lv) * 10.0)
+	var flat: float = BASE_ATK + level_bonus + float(str_pts) * 5.0 + float(lv) * 10.0
+	return BigNumber.from_float(flat).mul(BigNumber.pow_base(ATK_ENHANCE_GROWTH, float(lv)))
 
 
 static func max_hp(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("hp")
 	var hp_pts: int = state.get_growth_alloc("hp")
-	return (BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0) * promotion_mult(state)
+	return (BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0) * pow(HP_ENHANCE_GROWTH, float(lv)) * promotion_mult(state)
 
 
 static func max_mp(_state: GameState) -> float:
@@ -238,7 +254,7 @@ static func enhance_cost(stat_key: String, current_lv: int) -> BigNumber:
 	match stat_key:
 		"atk":
 			var step_mult: float = 1.0 + floor(float(lv) / 5000.0) * 0.25
-			return BigNumber.from_float(10.0).mul(BigNumber.pow_base(1.065, float(lv))).mul_float(step_mult).floor_val()
+			return BigNumber.from_float(ATK_COST_BASE).mul(BigNumber.pow_base(1.065, float(lv))).mul_float(step_mult).floor_val()
 		"hp":
 			var step_mult: float = 1.0 + floor(float(lv) / 5000.0) * 0.25
 			return BigNumber.from_float(10.0).mul(BigNumber.pow_base(1.058, float(lv))).mul_float(step_mult).floor_val()
@@ -268,12 +284,12 @@ static func stage_wave_quota(stage: int) -> int:
 
 static func mob_hp(stage: int, hp_mult: float = 1.0) -> BigNumber:
 	var s: int = maxi(1, stage)
-	return BigNumber.from_float(42.0).mul(BigNumber.pow_base(1.24, float(s - 1))).mul_float(hp_mult).floor_val()
+	return BigNumber.from_float(MOB_HP_BASE).mul(BigNumber.pow_base(MOB_HP_GROWTH, float(s - 1))).mul_float(hp_mult).floor_val()
 
 
 static func mob_atk(stage: int, atk_mult: float = 1.0) -> float:
 	var s: int = maxi(1, stage)
-	return (9.0 + float(s - 1) * 4.5) * pow(1.06, float(s - 1)) * atk_mult
+	return (9.0 + float(s - 1) * 4.5) * pow(MOB_ATK_GROWTH, float(s - 1)) * atk_mult
 
 
 static func mob_gold(stage: int, gold_mult: float = 1.0) -> BigNumber:

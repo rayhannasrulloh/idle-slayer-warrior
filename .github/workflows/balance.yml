@@ -1,0 +1,71 @@
+name: Balance
+
+# Pacing gate (roadmap v0.3.0, M1.3): plays the scripted regular player
+# through the real game code for 35 in-game days over 16 fixed seeds and fails
+# when a median promotion time drifts outside the tolerance, or when the hero
+# starts dying instead of timing out. Runs only when balance inputs change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/src/**"
+      - "godot/data/**"
+      - "godot/tests/balance_sim.gd"
+      - "scripts/balance_check.py"
+      - ".github/workflows/balance.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot/src/**"
+      - "godot/data/**"
+      - "godot/tests/balance_sim.gd"
+      - "scripts/balance_check.py"
+      - ".github/workflows/balance.yml"
+  workflow_dispatch:
+
+jobs:
+  balance-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: "4.6.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Godot binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: /tmp/godot
+          key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/godot
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /tmp/godot/godot
+          chmod +x /tmp/godot/godot
+          rm -f /tmp/godot.zip
+
+      - name: Import project
+        run: /tmp/godot/godot --headless --path godot --import
+
+      - name: Balance simulator (16 seeds, median gate)
+        run: |
+          rc=0
+          python scripts/balance_check.py --godot /tmp/godot/godot --seeds 16 --check > balance.txt 2>&1 || rc=$?
+          cat balance.txt
+          {
+            echo '### Balance simulator'
+            echo '```'
+            cat balance.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc

@@ -123,11 +123,28 @@ func _test_stat_calc() -> void:
 	_assert(mult_common > 1.15, "starter common weapon grants equipped + owned ATK bonus")
 
 	# Gold enhancement purchase flow
-	st.gold = BigNumber.from_float(100.0)
 	var c0 := StatCalc.enhance_cost("atk", 0)
-	_assert(st.try_buy_enhance("atk"), "buy ATK lv 0->1 succeeds with 100 G")
+	st.gold = c0.sub_clamped(BigNumber.one())
+	_assert(not st.try_buy_enhance("atk"), "buy ATK lv 0->1 refused 1 G short")
+	st.gold = c0.add(BigNumber.from_float(100.0))
+	var atk_lv0: float = StatCalc.base_atk(st).to_float()
+	_assert(st.try_buy_enhance("atk"), "buy ATK lv 0->1 succeeds with cost + 100 G")
 	_assert_eq(st.get_enhance_level("atk"), 1, "ATK level incremented to 1")
-	_assert(st.gold.eq(BigNumber.from_float(100.0).sub_clamped(c0)), "Gold deducted properly")
+	_assert(absf(st.gold.to_float() - 100.0) < 1e-6, "Gold deducted properly")
+	_assert(absf(StatCalc.base_atk(st).to_float() - (atk_lv0 + 10.0) * StatCalc.ATK_ENHANCE_GROWTH) < 1e-3,
+		"ATK enhance adds +10 flat then compounds by ATK_ENHANCE_GROWTH")
+	st.enhance_levels["atk"] = 100
+	_assert(StatCalc.base_atk(st).to_float() > (atk_lv0 + 1000.0) * 100.0, "ATK compounding outgrows flat bonus by Lv.100")
+	st.enhance_levels["atk"] = 0
+	var hp_lv0: float = StatCalc.max_hp(st)
+	st.enhance_levels["hp"] = 1
+	_assert(absf(StatCalc.max_hp(st) - (hp_lv0 + 80.0) * StatCalc.HP_ENHANCE_GROWTH) < 1e-3,
+		"HP enhance adds +80 flat then compounds by HP_ENHANCE_GROWTH")
+	st.enhance_levels["hp"] = 0
+
+	# Pacing levers keep Stage 1 as it was in v0.2 (mob HP : base ATK = 42 : 15)
+	_assert(absf(StatCalc.MOB_HP_BASE / StatCalc.BASE_ATK - 42.0 / 15.0) < 1e-6, "Stage 1 mob HP/ATK ratio unchanged")
+	_assert(StatCalc.mob_atk(100) < (9.0 + 99.0 * 4.5) * pow(1.06, 99.0), "Mob ATK grows slower than v0.2 (x1.06/stage)")
 
 	# Stage scaling monotonic growth
 	_assert(StatCalc.mob_hp(10).gt(StatCalc.mob_hp(1)), "Stage 10 mob HP > Stage 1")
