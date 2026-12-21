@@ -745,6 +745,8 @@ func _test_phase5_cloud_offline() -> void:
 	client.call("configure", "", "", "user://test_sb_sess.json")
 	_assert(not bool(client.call("is_enabled")), "empty config disables cloud client")
 	_assert_eq(str(client.get("status_text")), "LOCAL_ONLY", "status is LOCAL_ONLY")
+	var http_node: HTTPRequest = client.get("_http") as HTTPRequest
+	_assert(http_node != null and not http_node.accept_gzip, "HTTPRequest does not inflate gzip itself (Web double-inflate bug)")
 	client.call("mark_dirty", "boss_clear", true)
 	_assert(not bool(client.call("is_busy")), "LOCAL_ONLY mark_dirty makes zero network calls")
 

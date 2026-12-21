@@ -38,6 +38,10 @@ var _on_remote_save_cb: Callable = Callable()
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.timeout = 12.0
+	# On Web the browser's fetch already inflates gzip bodies but keeps the
+	# Content-Encoding header, so Godot would inflate them a second time and fail
+	# with RESULT_BODY_DECOMPRESS_FAILED on HTTP 200 ("OFFLINE (200)").
+	_http.accept_gzip = false
 	add_child(_http)
 	_http.request_completed.connect(_on_request_completed)
 	configure(AppConfig.get_supabase_url(), AppConfig.get_supabase_anon_key(), DEFAULT_SESSION_PATH)

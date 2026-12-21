@@ -27,6 +27,9 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - **Promotion trials** fight the boss of the rank's recommended zone instead of always the Stone Warden.
 - Sunlit Meadow also spawns Moss Goblins, so every zone has at least two enemy types.
 
+### Fixed
+- **Web build stuck "OFFLINE (200)":** the browser already inflates gzip responses, and Godot tried to inflate them again, so every compressed Supabase reply failed even with HTTP 200. The leaderboard, summons, combines, daily claims and offline rewards all failed in cloud mode on Web. The client no longer asks for gzip.
+
 ## [0.2.2] - 2026-12-21
 
 ### Changed
