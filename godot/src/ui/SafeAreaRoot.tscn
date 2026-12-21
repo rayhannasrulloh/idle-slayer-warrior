@@ -419,7 +419,12 @@ stretch_mode = 5
 
 [node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot4"]
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
 text = ""
+horizontal_alignment = 1
 
 [node name="Slot5" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
 custom_minimum_size = Vector2(46, 46)
@@ -433,7 +438,12 @@ stretch_mode = 5
 
 [node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot5"]
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
 text = ""
+horizontal_alignment = 1
 
 [node name="Slot6" type="PanelContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar"]
 custom_minimum_size = Vector2(46, 46)
@@ -447,17 +457,22 @@ stretch_mode = 5
 
 [node name="Overlay" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/SkillBar/Slot6"]
 layout_mode = 2
+size_flags_vertical = 8
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
 text = ""
+horizontal_alignment = 1
 
 [node name="TabHeader" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Tab_hero" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBox_tab_active")
 theme_override_styles/hover = SubResource("StyleBox_tab_active")
 text = "HERO"
@@ -466,7 +481,7 @@ text = "HERO"
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "EQUIP"
@@ -475,7 +490,7 @@ text = "EQUIP"
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "SKILL"
@@ -484,10 +499,19 @@ text = "SKILL"
 custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
 theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
 text = "SUMMON"
+
+[node name="Tab_quest" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabHeader"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = SubResource("StyleBox_tab_inactive")
+theme_override_styles/hover = SubResource("StyleBox_tab_inactive")
+text = "QUEST"
 
 [node name="TabScroll" type="ScrollContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
@@ -514,6 +538,11 @@ layout_mode = 2
 theme_override_constants/separation = 4
 
 [node name="Page_summon" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Page_quest" type="VBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/TabScroll/TabStack"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 4

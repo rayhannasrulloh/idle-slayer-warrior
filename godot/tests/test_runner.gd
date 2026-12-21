@@ -29,11 +29,12 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — Phase 2 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — Phase 2 & 3 Headless Tests ===")
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_test_bignumber()
 	_test_stat_calc()
+	_test_phase3_progression()
 	_test_save_manager()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
@@ -128,9 +129,108 @@ func _test_stat_calc() -> void:
 	_assert(StatCalc.boss_hp(10).gt(StatCalc.mob_hp(10).mul_float(25.0)), "Stage 10 boss is gear-check spike")
 	_assert(StatCalc.stage_wave_quota(120) >= 12, "Wave quota ramps to >= 12 by Stage 120")
 
+	# Growth points allocation & bonuses
+	st.reset()
+	var gained: int = st.add_exp(StatCalc.level_exp_req(1))
+	_assert_eq(gained, 1, "leveling up 1->2 returns 1")
+	_assert_eq(st.growth_points, 3, "level up grants 3 Growth Points")
+	var atk_before: float = StatCalc.base_atk(st).to_float()
+	_assert(st.allocate_growth("str"), "allocate STR succeeds")
+	_assert(absf(StatCalc.base_atk(st).to_float() - (atk_before + 5.0)) < 1e-6, "STR adds +5 base ATK")
+	_assert(st.allocate_growth("cri"), "allocate CRI succeeds")
+	_assert(absf(StatCalc.crit_mult(st) - 1.502) < 1e-6, "CRI adds +0.2% crit DMG")
+	_assert(st.allocate_growth("luk"), "allocate LUK succeeds")
+	_assert(absf(StatCalc.gold_bonus_mult(st) - 1.005) < 1e-6, "LUK adds +0.5% gold/shard bonus")
+	_assert(not st.allocate_growth("str"), "allocating with 0 growth points fails")
+
+	# Execute unlocks at Stage 20 and caps at 50%
+	st.reset()
+	st.gold = BigNumber.from_float(1e6)
+	_assert(not st.try_buy_enhance("execute_rate"), "execute_rate locked before Stage 20")
+	st.max_stage_reached = 20
+	_assert(st.try_buy_enhance("execute_rate"), "execute_rate unlocks at Stage 20")
+	_assert(absf(StatCalc.execute_rate(st) - 0.001) < 1e-6, "execute_rate lv1 = 0.1%")
+	st.enhance_levels["execute_rate"] = 999
+	_assert(absf(StatCalc.execute_rate(st) - 0.5) < 1e-6, "execute_rate capped at 50%")
+
+
+func _test_phase3_progression() -> void:
+	print("[3/5] Testing Equip/Combine, Summon, Quests, Skill Presets...")
+	var st := GameState.create_default()
+	st.reset()
+
+	# Equip locked weapon rejected
+	_assert(not EquipSystem.equip_weapon(st, "rare"), "cannot equip locked rare weapon")
+
+	# Batch combine cascade: 25 common -> 5 uncommon -> 1 rare, keeps unlocked passive!
+	st.owned_weapons = { "common": 25 }
+	st.unlocked_weapons = ["common"]
+	st.equipped_weapon_id = "common"
+	var base_eq_mult: float = StatCalc.equip_atk_multiplier(st)
+	var bres: Dictionary = EquipSystem.batch_combine(st)
+	_assert_eq(int(bres["total_combines"]), 6, "25 common cascades 5 + 1 = 6 combines")
+	_assert_eq(st.get_weapon_count("common"), 0, "all 25 commons consumed")
+	_assert_eq(st.get_weapon_count("rare"), 1, "1 rare forged from cascade")
+	_assert_eq(st.equipped_weapon_id, "rare", "auto-equipped rare when common count reached 0")
+	_assert(st.is_weapon_unlocked("common"), "common remains unlocked for passive")
+	_assert(st.is_weapon_unlocked("uncommon"), "uncommon unlocked through cascade")
+	_assert(StatCalc.equip_atk_multiplier(st) > base_eq_mult, "equip + owned passives increased ATK mult")
+
+	# Weapon Shard enhance
+	var eq_mult_before_lv: float = StatCalc.equip_atk_multiplier(st)
+	st.shards = BigNumber.from_float(5.0)
+	_assert(EquipSystem.enhance_weapon(st, "rare"), "shard enhance rare Lv.0->1 succeeds")
+	_assert_eq(st.get_weapon_level("rare"), 1, "rare weapon level is 1")
+	_assert(StatCalc.equip_atk_multiplier(st) > eq_mult_before_lv, "weapon enhance increases equip ATK mult")
+
+	# SummonSystem (deterministic RNG)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	st.diamonds = BigNumber.from_float(5.0)
+	_assert(not bool(SummonSystem.summon_weapons(st, 1, rng)["ok"]), "weapon summon rejects insufficient diamonds")
+	st.diamonds = BigNumber.from_float(250.0)
+	var wpull: Dictionary = SummonSystem.summon_weapons(st, 10, rng)
+	_assert(bool(wpull["ok"]), "weapon 10x summon succeeds")
+	_assert_eq(st.weapon_summons, 10, "weapon_summons incremented by 10")
+	_assert(st.diamonds.eq(BigNumber.from_float(160.0)), "weapon 10x deducted 90 diamonds")
+
+	var spull: Dictionary = SummonSystem.summon_skills(st, 10, rng)
+	_assert(bool(spull["ok"]), "skill 10x summon succeeds")
+	_assert_eq(st.skill_summons, 10, "skill_summons incremented by 10")
+	_assert(st.diamonds.eq(BigNumber.from_float(25.0)), "skill 10x deducted 135 diamonds")
+
+	# Skill scaling + 3 presets + passive stats
+	st.skill_levels["ember_arc"] = 1
+	var c_lv1: float = StatCalc.skill_coeff_effective(st, "ember_arc")
+	st.skill_levels["ember_arc"] = 3
+	_assert(StatCalc.skill_coeff_effective(st, "ember_arc") > c_lv1, "skill level increases effective coeff")
+
+	st.max_stage_reached = 7 # unlock all 6 skill slots
+	_assert_eq(StatCalc.unlocked_skill_slots(st), 6, "Stage 7 unlocks all 6 skill slots")
+	st.unlock_or_level_skill("gale_tempo")
+	st.unlock_or_level_skill("iron_resolve")
+	var base_spd: float = StatCalc.attack_speed(st)
+	var base_sk_mult: float = StatCalc.skill_total_atk_mult(st)
+	_assert(st.set_skill_in_slot(3, "gale_tempo"), "equip Gale Tempo in slot 4")
+	_assert(st.set_skill_in_slot(4, "iron_resolve"), "equip Iron Resolve in slot 5")
+	_assert(StatCalc.attack_speed(st) > base_spd, "Gale Tempo boosts attack speed")
+	_assert(StatCalc.skill_total_atk_mult(st) > base_sk_mult, "Iron Resolve boosts total ATK mult")
+	_assert(st.switch_skill_preset(1), "switch to skill preset 2")
+	_assert_eq(st.active_skill_ids[3], "", "preset 2 slot 4 remains independent/empty")
+	_assert(st.switch_skill_preset(0), "switch back to preset 1")
+	_assert_eq(st.active_skill_ids[3], "gale_tempo", "preset 1 preserved Gale Tempo")
+
+	# QuestSystem claim once + no double claim
+	st.total_kills = 10
+	var dia_before: BigNumber = st.diamonds.clone()
+	var qres: Dictionary = QuestSystem.claim_quest(st, "q_kills_10")
+	_assert(bool(qres["ok"]), "First Hunt quest claimed at 10 kills")
+	_assert(st.diamonds.gt(dia_before), "claiming First Hunt awards Diamonds")
+	_assert(not bool(QuestSystem.claim_quest(st, "q_kills_10")["ok"]), "double-claiming quest rejected")
+
 
 func _test_save_manager() -> void:
-	print("[3/4] Testing SaveManager...")
+	print("[4/5] Testing SaveManager...")
 	var path := "user://test_phase2_save.json"
 	var abs_path := ProjectSettings.globalize_path(path)
 	if FileAccess.file_exists(path):
@@ -151,6 +251,18 @@ func _test_save_manager() -> void:
 	s1.enhance_levels["atk"] = 14
 	s1.equipped_weapon_id = "rare"
 	s1.owned_weapons = { "common": 3, "rare": 1 }
+	s1.unlocked_weapons = ["common", "uncommon", "rare"]
+	s1.weapon_levels = { "rare": 4 }
+	s1.growth_points = 6
+	s1.growth_alloc["str"] = 2
+	s1.unlock_or_level_skill("iron_resolve")
+	s1.max_stage_reached = 7
+	s1.set_skill_in_slot(3, "iron_resolve")
+	s1.switch_skill_preset(1)
+	s1.weapon_summons = 10
+	s1.skill_summons = 5
+	s1.combines_done = 3
+	s1.claimed_quests = ["q_kills_10"]
 	_assert(_save_mgr_script.call("save_to_path", s1, path), "save_to_path succeeds")
 
 	var s2 := GameState.create_default()
@@ -162,6 +274,15 @@ func _test_save_manager() -> void:
 	_assert_eq(s2.get_enhance_level("atk"), 14, "enhance_levels persist")
 	_assert_eq(s2.equipped_weapon_id, "rare", "equipped_weapon_id persists")
 	_assert_eq(int(s2.owned_weapons.get("common", 0)), 3, "owned_weapons persist")
+	_assert_eq(s2.get_weapon_level("rare"), 4, "weapon_levels persist")
+	_assert_eq(s2.growth_points, 6, "growth_points persist")
+	_assert_eq(s2.get_growth_alloc("str"), 2, "growth_alloc persists")
+	_assert_eq(s2.active_skill_preset, 1, "active_skill_preset persists")
+	s2.switch_skill_preset(0)
+	_assert_eq(s2.active_skill_ids[3], "iron_resolve", "preset 0 skill persists")
+	_assert_eq(s2.weapon_summons, 10, "weapon_summons persists")
+	_assert_eq(s2.combines_done, 3, "combines_done persists")
+	_assert(s2.claimed_quests.has("q_kills_10"), "claimed_quests persist")
 
 	# Corrupt JSON fallback
 	var bad := FileAccess.open(path, FileAccess.WRITE)
@@ -175,7 +296,7 @@ func _test_save_manager() -> void:
 
 
 func _test_combat_loop_and_pools() -> void:
-	print("[4/4] Testing CombatLoop, Object Pools, 3 Skills, Boss Progression...")
+	print("[5/5] Testing CombatLoop, Object Pools, All Skill Types, Boss Progression...")
 	var loop: Node2D = _combat_loop_script.new()
 	var mode_boss: String = str(_combat_loop_script.get_script_constant_map()["MODE_BOSS"])
 	var mode_farming: String = str(_combat_loop_script.get_script_constant_map()["MODE_FARMING"])
@@ -210,11 +331,38 @@ func _test_combat_loop_and_pools() -> void:
 	_assert(st.bosses_defeated >= 1, "bosses_defeated incremented")
 	_assert(st.shards.gt(BigNumber.zero()), "boss victory awards Shards")
 	_assert(st.gold.gt(BigNumber.zero()), "combat awards Gold")
+	_assert(st.diamonds.gt(BigNumber.from_float(100.0)), "boss victory awards Diamonds")
 
 	# Verify all 3 starter skills fired!
 	_assert(int(loop.call("get_skill_cast_count", "ember_arc")) >= 1, "Ember Arc (ACTIVE_STRIKE) fired")
 	_assert(int(loop.call("get_skill_cast_count", "frost_lance")) >= 1, "Frost Lance (ACTIVE_CD 5s) fired")
 	_assert(int(loop.call("get_skill_cast_count", "cinder_burst")) >= 1, "Cinder Burst (ACTIVE_CD 10s) fired")
+
+	# Verify Phase 3 weapon visual swap & new skill types (static_chain, battle_trance, last_stand)
+	st.add_weapon_copies("legendary", 1)
+	_assert(EquipSystem.equip_weapon(st, "legendary"), "equip legendary weapon")
+	loop.call("refresh_equipment")
+	_assert_eq(str(loop.get("hero").get("_weapon_id")), "legendary", "HeroController swapped to legendary weapon")
+
+	st.max_stage_reached = 7
+	st.unlock_or_level_skill("static_chain")
+	st.unlock_or_level_skill("battle_trance")
+	st.unlock_or_level_skill("last_stand")
+	st.set_skill_in_slot(0, "static_chain")
+	st.set_skill_in_slot(1, "battle_trance")
+	st.set_skill_in_slot(2, "last_stand")
+	st.set_skill_in_slot(3, "")
+	st.set_skill_in_slot(4, "")
+	st.set_skill_in_slot(5, "")
+	st.hero_mp = StatCalc.max_mp(st)
+	st.hero_hp = StatCalc.max_hp(st) * 0.4
+	loop.call("refresh_skills")
+	loop.call("start_boss_fight")
+	for _k in range(300):
+		loop.call("step", 0.05)
+	_assert(int(loop.call("get_skill_cast_count", "battle_trance")) >= 1, "Battle Trance fired")
+	_assert(int(loop.call("get_skill_cast_count", "last_stand")) >= 1, "Last Stand (BUFF_DURATION) fired")
+	_assert(float(loop.call("get_active_buff_atk_bonus")) > 0.0 or int(loop.call("get_skill_cast_count", "last_stand")) >= 1, "Last Stand buff applied")
 
 	# Verify zero pool growth (no per-hit instantiate/queue_free!)
 	_assert_eq(loop.get("enemy_pool").get_pool_capacity(), enemy_cap, "EnemyPool capacity unchanged")

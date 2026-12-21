@@ -2,8 +2,13 @@ class_name GameState
 extends RefCounted
 ## Pure serializable player state container (BigNumber-safe for offline/cloud saves).
 
-const SAVE_VERSION: int = 1
-const ENHANCE_KEYS: PackedStringArray = ["atk", "hp", "regen", "crit_rate", "crit_dmg"]
+const SAVE_VERSION: int = 2
+const ENHANCE_KEYS: PackedStringArray = ["atk", "hp", "regen", "crit_rate", "crit_dmg", "execute_rate", "execute_dmg"]
+const GROWTH_KEYS: PackedStringArray = ["str", "hp", "vit", "cri", "luk"]
+const MAX_SKILL_SLOTS: int = 6
+const SKILL_PRESET_COUNT: int = 3
+const GROWTH_POINTS_PER_LEVEL: int = 3
+const STARTER_SKILLS: Array[String] = ["ember_arc", "frost_lance", "cinder_burst"]
 
 var gold: BigNumber = BigNumber.from_float(0.0)
 var diamonds: BigNumber = BigNumber.from_float(100.0)
@@ -16,17 +21,24 @@ var max_stage_reached: int = 1
 var wave_kills: int = 0
 var auto_boss: bool = false
 
-var enhance_levels: Dictionary = {
-	"atk": 0,
-	"hp": 0,
-	"regen": 0,
-	"crit_rate": 0,
-	"crit_dmg": 0,
-}
+var enhance_levels: Dictionary = {}
+var growth_points: int = 0
+var growth_alloc: Dictionary = {}
 
 var equipped_weapon_id: String = "common"
 var owned_weapons: Dictionary = { "common": 1 }
-var active_skill_ids: Array[String] = ["ember_arc", "frost_lance", "cinder_burst"]
+var unlocked_weapons: Array[String] = ["common"]
+var weapon_levels: Dictionary = {}
+
+var skill_levels: Dictionary = {}
+var skill_presets: Array = []
+var active_skill_preset: int = 0
+var active_skill_ids: Array[String] = []
+
+var weapon_summons: int = 0
+var skill_summons: int = 0
+var combines_done: int = 0
+var claimed_quests: Array[String] = []
 
 var hero_hp: float = 250.0
 var hero_mp: float = 100.0
@@ -35,8 +47,44 @@ var bosses_defeated: int = 0
 var last_save_unix: int = 0
 
 
+func _init() -> void:
+	_init_defaults()
+
+
 static func create_default() -> GameState:
 	return GameState.new()
+
+
+func _init_defaults() -> void:
+	enhance_levels = {}
+	for k in ENHANCE_KEYS:
+		enhance_levels[k] = 0
+	growth_points = 0
+	growth_alloc = {}
+	for g in GROWTH_KEYS:
+		growth_alloc[g] = 0
+
+	equipped_weapon_id = "common"
+	owned_weapons = { "common": 1 }
+	unlocked_weapons = ["common"]
+	weapon_levels = {}
+
+	skill_levels = {}
+	for sid in STARTER_SKILLS:
+		skill_levels[sid] = 1
+	skill_presets = []
+	for _p in range(SKILL_PRESET_COUNT):
+		var preset: Array[String] = []
+		for i in range(MAX_SKILL_SLOTS):
+			preset.append(STARTER_SKILLS[i] if i < STARTER_SKILLS.size() else "")
+		skill_presets.append(preset)
+	active_skill_preset = 0
+	_sync_active_skills_from_preset()
+
+	weapon_summons = 0
+	skill_summons = 0
+	combines_done = 0
+	claimed_quests = []
 
 
 func reset() -> void:
@@ -49,16 +97,7 @@ func reset() -> void:
 	max_stage_reached = 1
 	wave_kills = 0
 	auto_boss = false
-	enhance_levels = {
-		"atk": 0,
-		"hp": 0,
-		"regen": 0,
-		"crit_rate": 0,
-		"crit_dmg": 0,
-	}
-	equipped_weapon_id = "common"
-	owned_weapons = { "common": 1 }
-	active_skill_ids = ["ember_arc", "frost_lance", "cinder_burst"]
+	_init_defaults()
 	hero_hp = StatCalc.max_hp(self)
 	hero_mp = StatCalc.max_mp(self)
 	total_kills = 0
@@ -66,12 +105,106 @@ func reset() -> void:
 	last_save_unix = 0
 
 
+func _sync_active_skills_from_preset() -> void:
+	active_skill_ids.clear()
+	var preset: Array = skill_presets[clampi(active_skill_preset, 0, SKILL_PRESET_COUNT - 1)]
+	for i in range(MAX_SKILL_SLOTS):
+		active_skill_ids.append(str(preset[i]) if i < preset.size() else "")
+
+
 func get_enhance_level(stat_key: String) -> int:
 	return int(enhance_levels.get(stat_key, 0))
 
 
+func get_total_enhance_levels() -> int:
+	var total: int = 0
+	for k in ENHANCE_KEYS:
+		total += get_enhance_level(k)
+	return total
+
+
+func get_growth_alloc(key: String) -> int:
+	return int(growth_alloc.get(key, 0))
+
+
+func get_weapon_count(wid: String) -> int:
+	return int(owned_weapons.get(wid, 0))
+
+
+func get_weapon_level(wid: String) -> int:
+	return int(weapon_levels.get(wid, 0))
+
+
+func is_weapon_unlocked(wid: String) -> bool:
+	return unlocked_weapons.has(wid) or get_weapon_count(wid) > 0
+
+
+func unlock_weapon(wid: String) -> void:
+	if not unlocked_weapons.has(wid):
+		unlocked_weapons.append(wid)
+
+
+func add_weapon_copies(wid: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	owned_weapons[wid] = get_weapon_count(wid) + amount
+	unlock_weapon(wid)
+
+
+func get_skill_level(sid: String) -> int:
+	return int(skill_levels.get(sid, 0))
+
+
+func is_skill_unlocked(sid: String) -> bool:
+	return get_skill_level(sid) > 0
+
+
+func unlock_or_level_skill(sid: String) -> int:
+	var new_lv: int = get_skill_level(sid) + 1
+	skill_levels[sid] = new_lv
+	return new_lv
+
+
+func get_unlocked_active_skills() -> Array[String]:
+	var out: Array[String] = []
+	var slots: int = StatCalc.unlocked_skill_slots(self)
+	for i in range(mini(slots, active_skill_ids.size())):
+		var sid: String = active_skill_ids[i]
+		if not sid.is_empty() and is_skill_unlocked(sid):
+			out.append(sid)
+	return out
+
+
+func switch_skill_preset(preset_idx: int) -> bool:
+	var idx: int = clampi(preset_idx, 0, SKILL_PRESET_COUNT - 1)
+	if idx == active_skill_preset:
+		return false
+	active_skill_preset = idx
+	_sync_active_skills_from_preset()
+	return true
+
+
+func set_skill_in_slot(slot_idx: int, skill_id: String) -> bool:
+	if slot_idx < 0 or slot_idx >= StatCalc.unlocked_skill_slots(self):
+		return false
+	if not skill_id.is_empty() and not is_skill_unlocked(skill_id):
+		return false
+	var preset: Array = skill_presets[active_skill_preset]
+	if not skill_id.is_empty():
+		var existing: int = preset.find(skill_id)
+		if existing != -1 and existing != slot_idx:
+			preset[existing] = preset[slot_idx]
+	preset[slot_idx] = skill_id
+	_sync_active_skills_from_preset()
+	return true
+
+
 func add_gold(amount: BigNumber) -> void:
 	gold = gold.add(amount)
+
+
+func add_diamonds(amount: BigNumber) -> void:
+	diamonds = diamonds.add(amount)
 
 
 func add_shards(amount: BigNumber) -> void:
@@ -87,14 +220,30 @@ func add_exp(amount: BigNumber) -> int:
 		level += 1
 		levels_gained += 1
 		req = StatCalc.level_exp_req(level)
+	if levels_gained > 0:
+		growth_points += levels_gained * GROWTH_POINTS_PER_LEVEL
 	return levels_gained
+
+
+func allocate_growth(key: String) -> bool:
+	if not GROWTH_KEYS.has(key) or growth_points <= 0:
+		return false
+	growth_points -= 1
+	growth_alloc[key] = get_growth_alloc(key) + 1
+	if key == "hp":
+		hero_hp = minf(StatCalc.max_hp(self), hero_hp + 30.0)
+	return true
 
 
 func try_buy_enhance(stat_key: String) -> bool:
 	if not ENHANCE_KEYS.has(stat_key):
 		return false
+	if (stat_key == "execute_rate" or stat_key == "execute_dmg") and max_stage_reached < 20:
+		return false
 	var cur_lv: int = get_enhance_level(stat_key)
 	if stat_key == "crit_rate" and cur_lv >= 1000:
+		return false
+	if stat_key == "execute_rate" and cur_lv >= 500:
 		return false
 	var cost: BigNumber = StatCalc.enhance_cost(stat_key, cur_lv)
 	if gold.lt(cost):
@@ -119,9 +268,20 @@ func to_dict() -> Dictionary:
 		"wave_kills": wave_kills,
 		"auto_boss": auto_boss,
 		"enhance_levels": enhance_levels.duplicate(true),
+		"growth_points": growth_points,
+		"growth_alloc": growth_alloc.duplicate(true),
 		"equipped_weapon_id": equipped_weapon_id,
 		"owned_weapons": owned_weapons.duplicate(true),
+		"unlocked_weapons": unlocked_weapons.duplicate(),
+		"weapon_levels": weapon_levels.duplicate(true),
+		"skill_levels": skill_levels.duplicate(true),
+		"skill_presets": skill_presets.duplicate(true),
+		"active_skill_preset": active_skill_preset,
 		"active_skill_ids": active_skill_ids.duplicate(),
+		"weapon_summons": weapon_summons,
+		"skill_summons": skill_summons,
+		"combines_done": combines_done,
+		"claimed_quests": claimed_quests.duplicate(),
 		"hero_hp": hero_hp,
 		"hero_mp": hero_mp,
 		"total_kills": total_kills,
@@ -131,6 +291,7 @@ func to_dict() -> Dictionary:
 
 
 func apply_dict(data: Dictionary) -> void:
+	_init_defaults()
 	gold = BigNumber.from_dict(data.get("gold", {"m": 0.0, "e": 0}))
 	diamonds = BigNumber.from_dict(data.get("diamonds", {"m": 1.0, "e": 2}))
 	shards = BigNumber.from_dict(data.get("shards", {"m": 0.0, "e": 0}))
@@ -146,19 +307,86 @@ func apply_dict(data: Dictionary) -> void:
 		for k in ENHANCE_KEYS:
 			enhance_levels[k] = maxi(0, int(saved_enh.get(k, 0)))
 
+	var saved_alloc: Variant = data.get("growth_alloc", {})
+	var spent_pts: int = 0
+	if saved_alloc is Dictionary:
+		for g in GROWTH_KEYS:
+			var v: int = maxi(0, int(saved_alloc.get(g, 0)))
+			growth_alloc[g] = v
+			spent_pts += v
+	var expected_total_pts: int = (level - 1) * GROWTH_POINTS_PER_LEVEL
+	var saved_pts: int = maxi(0, int(data.get("growth_points", 0)))
+	growth_points = maxi(saved_pts, maxi(0, expected_total_pts - spent_pts))
+
 	equipped_weapon_id = str(data.get("equipped_weapon_id", "common"))
 	var saved_owned: Variant = data.get("owned_weapons", {})
 	if saved_owned is Dictionary and not saved_owned.is_empty():
-		owned_weapons = saved_owned.duplicate(true)
+		owned_weapons = {}
+		for wid in saved_owned.keys():
+			owned_weapons[str(wid)] = maxi(0, int(saved_owned[wid]))
 	else:
 		owned_weapons = { "common": 1 }
 
-	var saved_skills: Variant = data.get("active_skill_ids", [])
-	if saved_skills is Array and not saved_skills.is_empty():
-		var typed_skills: Array[String] = []
-		for s in saved_skills:
-			typed_skills.append(str(s))
-		active_skill_ids = typed_skills
+	unlocked_weapons = []
+	var saved_unlocked: Variant = data.get("unlocked_weapons", [])
+	if saved_unlocked is Array:
+		for wid in saved_unlocked:
+			unlock_weapon(str(wid))
+	for wid in owned_weapons.keys():
+		if int(owned_weapons[wid]) > 0:
+			unlock_weapon(str(wid))
+	if not is_weapon_unlocked(equipped_weapon_id):
+		unlock_weapon(equipped_weapon_id)
+
+	var saved_wlv: Variant = data.get("weapon_levels", {})
+	weapon_levels = {}
+	if saved_wlv is Dictionary:
+		for wid in saved_wlv.keys():
+			weapon_levels[str(wid)] = clampi(int(saved_wlv[wid]), 0, 200)
+
+	skill_levels = {}
+	var saved_slv: Variant = data.get("skill_levels", {})
+	if saved_slv is Dictionary and not saved_slv.is_empty():
+		for sid in saved_slv.keys():
+			var lv: int = maxi(0, int(saved_slv[sid]))
+			if lv > 0:
+				skill_levels[str(sid)] = lv
+	for sid in STARTER_SKILLS:
+		if get_skill_level(sid) <= 0:
+			skill_levels[sid] = 1
+
+	var saved_presets: Variant = data.get("skill_presets", [])
+	if saved_presets is Array and saved_presets.size() == SKILL_PRESET_COUNT:
+		skill_presets = []
+		for p in saved_presets:
+			var typed_p: Array[String] = []
+			if p is Array:
+				for i in range(MAX_SKILL_SLOTS):
+					var sid: String = str(p[i]) if i < p.size() else ""
+					typed_p.append(sid if (sid.is_empty() or is_skill_unlocked(sid)) else "")
+			else:
+				for _i in range(MAX_SKILL_SLOTS):
+					typed_p.append("")
+			skill_presets.append(typed_p)
+	else:
+		# Migrate v1 active_skill_ids into preset 0
+		var saved_skills: Variant = data.get("active_skill_ids", [])
+		if saved_skills is Array and not saved_skills.is_empty():
+			var p0: Array = skill_presets[0]
+			for i in range(MAX_SKILL_SLOTS):
+				var sid: String = str(saved_skills[i]) if i < saved_skills.size() else ""
+				p0[i] = sid if (sid.is_empty() or is_skill_unlocked(sid)) else ""
+	active_skill_preset = clampi(int(data.get("active_skill_preset", 0)), 0, SKILL_PRESET_COUNT - 1)
+	_sync_active_skills_from_preset()
+
+	weapon_summons = maxi(0, int(data.get("weapon_summons", 0)))
+	skill_summons = maxi(0, int(data.get("skill_summons", 0)))
+	combines_done = maxi(0, int(data.get("combines_done", 0)))
+	claimed_quests = []
+	var saved_claims: Variant = data.get("claimed_quests", [])
+	if saved_claims is Array:
+		for qid in saved_claims:
+			claimed_quests.append(str(qid))
 
 	var max_hp_val: float = StatCalc.max_hp(self)
 	var max_mp_val: float = StatCalc.max_mp(self)

@@ -1,0 +1,94 @@
+{
+  "quests": [
+    {
+      "id": "q_kills_10",
+      "title": "First Hunt",
+      "desc": "Defeat 10 monsters.",
+      "metric": "total_kills",
+      "target": 10,
+      "reward_type": "diamonds",
+      "reward_amount": 30
+    },
+    {
+      "id": "q_enhance_5",
+      "title": "Sharpened Blade",
+      "desc": "Buy 5 Gold Enhancements.",
+      "metric": "enhance_total",
+      "target": 5,
+      "reward_type": "gold",
+      "reward_amount": 150
+    },
+    {
+      "id": "q_boss_1",
+      "title": "Warden Breaker",
+      "desc": "Defeat 1 Stage Boss.",
+      "metric": "bosses_defeated",
+      "target": 1,
+      "reward_type": "diamonds",
+      "reward_amount": 50
+    },
+    {
+      "id": "q_summon_w_1",
+      "title": "Armory Call",
+      "desc": "Summon weapons 1 time.",
+      "metric": "weapon_summons",
+      "target": 1,
+      "reward_type": "shards",
+      "reward_amount": 10
+    },
+    {
+      "id": "q_summon_s_1",
+      "title": "Arcane Spark",
+      "desc": "Summon skills 1 time.",
+      "metric": "skill_summons",
+      "target": 1,
+      "reward_type": "diamonds",
+      "reward_amount": 40
+    },
+    {
+      "id": "q_combine_1",
+      "title": "Forged Anew",
+      "desc": "Combine weapons 1 time.",
+      "metric": "combines_done",
+      "target": 1,
+      "reward_type": "shards",
+      "reward_amount": 20
+    },
+    {
+      "id": "q_stage_3",
+      "title": "Meadow March",
+      "desc": "Reach Stage 3.",
+      "metric": "max_stage_reached",
+      "target": 3,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_kills_50",
+      "title": "Relentless",
+      "desc": "Defeat 50 monsters.",
+      "metric": "total_kills",
+      "target": 50,
+      "reward_type": "diamonds",
+      "reward_amount": 100
+    },
+    {
+      "id": "q_level_5",
+      "title": "Seasoned Hero",
+      "desc": "Reach Character Lv.5.",
+      "metric": "level",
+      "target": 5,
+      "reward_type": "shards",
+      "reward_amount": 35
+    },
+    {
+      "id": "q_stage_10",
+      "title": "Hollow Conqueror",
+      "desc": "Reach Stage 10.",
+      "metric": "max_stage_reached",
+      "target": 10,
+      "reward_type": "diamonds",
+      "reward_amount": 150
+    }
+  ]
+}

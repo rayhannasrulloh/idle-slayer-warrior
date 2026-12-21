@@ -6,6 +6,7 @@ static var _enemies: Dictionary = {}
 static var _weapons: Array = []
 static var _skills: Array = []
 static var _zones: Array = []
+static var _quests: Array = []
 static var _boss_time_limit: float = 30.0
 static var _loaded: bool = false
 
@@ -23,6 +24,9 @@ static func ensure_loaded() -> void:
 	var s_data: Variant = _load_json("res://data/skills.json")
 	if s_data is Dictionary:
 		_skills = s_data.get("skills", [])
+	var q_data: Variant = _load_json("res://data/quests.json")
+	if q_data is Dictionary:
+		_quests = q_data.get("quests", [])
 	var st_data: Variant = _load_json("res://data/stages.json")
 	if st_data is Dictionary:
 		_zones = st_data.get("zones", [])
@@ -66,6 +70,27 @@ static func get_skill(id: String) -> Dictionary:
 		if s.get("id", "") == id:
 			return s
 	return {}
+
+
+static func get_quests() -> Array:
+	ensure_loaded()
+	return _quests
+
+
+static func get_quest(id: String) -> Dictionary:
+	ensure_loaded()
+	for q in _quests:
+		if q.get("id", "") == id:
+			return q
+	return {}
+
+
+static func get_weapon_index(id: String) -> int:
+	ensure_loaded()
+	for i in range(_weapons.size()):
+		if str(_weapons[i].get("id", "")) == id:
+			return i
+	return -1
 
 
 static func get_zone_for_stage(stage: int) -> Dictionary:

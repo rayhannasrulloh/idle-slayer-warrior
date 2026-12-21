@@ -16,13 +16,15 @@ const MAX_ATTACK_SPEED: float = 4.0
 
 static func base_atk(state: GameState) -> BigNumber:
 	var lv: int = state.get_enhance_level("atk")
+	var str_pts: int = state.get_growth_alloc("str")
 	var level_bonus: float = float(state.level - 1) * 5.0
-	return BigNumber.from_float(BASE_ATK + level_bonus + float(lv) * 10.0)
+	return BigNumber.from_float(BASE_ATK + level_bonus + float(str_pts) * 5.0 + float(lv) * 10.0)
 
 
 static func max_hp(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("hp")
-	return BASE_HP + float(state.level - 1) * 30.0 + float(lv) * 80.0
+	var hp_pts: int = state.get_growth_alloc("hp")
+	return BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0
 
 
 static func max_mp(_state: GameState) -> float:
@@ -31,7 +33,8 @@ static func max_mp(_state: GameState) -> float:
 
 static func hp_regen(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("regen")
-	return BASE_HP_REGEN + float(lv) * 6.0
+	var vit_pts: int = state.get_growth_alloc("vit")
+	return BASE_HP_REGEN + float(vit_pts) * 5.0 + float(lv) * 6.0
 
 
 static func mp_regen(_state: GameState) -> float:
@@ -45,31 +48,103 @@ static func crit_rate(state: GameState) -> float:
 
 static func crit_mult(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("crit_dmg")
-	return BASE_CRIT_MULT + float(lv) * 0.02
+	var cri_pts: int = state.get_growth_alloc("cri")
+	return BASE_CRIT_MULT + float(lv) * 0.02 + float(cri_pts) * 0.002
 
 
-static func execute_rate(_state: GameState) -> float:
-	# Unlocked after Stage 20 in Phase 3.
-	return 0.0
+static func execute_rate(state: GameState) -> float:
+	if state.max_stage_reached < 20:
+		return 0.0
+	var lv: int = state.get_enhance_level("execute_rate")
+	return clampf(float(lv) * 0.001, 0.0, 0.5)
 
 
-static func execute_mult(_state: GameState) -> float:
+static func execute_mult(state: GameState) -> float:
+	var lv: int = state.get_enhance_level("execute_dmg")
+	return 2.0 + float(lv) * 0.05
+
+
+static func gold_bonus_mult(state: GameState) -> float:
+	return 1.0 + float(state.get_growth_alloc("luk")) * 0.005
+
+
+static func shard_bonus_mult(state: GameState) -> float:
+	return 1.0 + float(state.get_growth_alloc("luk")) * 0.005
+
+
+static func promotion_mult(_state: GameState) -> float:
+	# Promotion tier trials land in Phase 6.
 	return 1.0
 
 
-static func attack_speed(_state: GameState) -> float:
-	return clampf(BASE_ATTACK_SPEED, 0.5, MAX_ATTACK_SPEED)
+static func unlocked_skill_slots(state: GameState) -> int:
+	var s: int = state.max_stage_reached
+	var count: int = 3
+	if s >= 2:
+		count += 1
+	if s >= 4:
+		count += 1
+	if s >= 7:
+		count += 1
+	return clampi(count, 3, GameState.MAX_SKILL_SLOTS)
+
+
+static func slot_unlock_stage(slot_idx: int) -> int:
+	match slot_idx:
+		3: return 2
+		4: return 4
+		5: return 7
+		_: return 1
+
+
+static func attack_speed(state: GameState) -> float:
+	var spd_bonus: float = 0.0
+	for sid in state.get_unlocked_active_skills():
+		var def: Dictionary = GameData.get_skill(sid)
+		if str(def.get("trigger_type", "")) == "PASSIVE" and def.has("atk_spd_bonus"):
+			var slv: int = maxi(1, state.get_skill_level(sid))
+			spd_bonus += float(def.get("atk_spd_bonus", 0.0)) + float(slv - 1) * 0.02
+	return clampf(BASE_ATTACK_SPEED * (1.0 + spd_bonus), 0.5, MAX_ATTACK_SPEED)
+
+
+static func skill_total_atk_mult(state: GameState, active_buff_atk_bonus: float = 0.0) -> float:
+	var bonus: float = active_buff_atk_bonus
+	for sid in state.get_unlocked_active_skills():
+		var def: Dictionary = GameData.get_skill(sid)
+		if str(def.get("trigger_type", "")) == "PASSIVE" and def.has("total_atk_bonus"):
+			var slv: int = maxi(1, state.get_skill_level(sid))
+			bonus += float(def.get("total_atk_bonus", 0.0)) + float(slv - 1) * 0.05
+	return 1.0 + bonus
+
+
+static func skill_coeff_effective(state: GameState, skill_id: String) -> float:
+	var def: Dictionary = GameData.get_skill(skill_id)
+	var base_coeff: float = float(def.get("coeff", 0.0))
+	var slv: int = maxi(1, state.get_skill_level(skill_id))
+	return base_coeff * (1.0 + float(slv - 1) * 0.15)
+
+
+static func weapon_equipped_bonus(state: GameState, wid: String) -> float:
+	var w: Dictionary = GameData.get_weapon(wid)
+	var base_val: float = float(w.get("equipped_atk_bonus", 0.0))
+	var wlv: int = state.get_weapon_level(wid)
+	return base_val * (1.0 + float(wlv) * 0.05)
+
+
+static func weapon_owned_bonus(state: GameState, wid: String) -> float:
+	var w: Dictionary = GameData.get_weapon(wid)
+	var base_val: float = float(w.get("owned_atk_bonus", 0.0))
+	var wlv: int = state.get_weapon_level(wid)
+	return base_val * (1.0 + float(wlv) * 0.02)
 
 
 static func equip_atk_multiplier(state: GameState) -> float:
-	var equipped_bonus: float = 0.0
+	var equipped_bonus: float = weapon_equipped_bonus(state, state.equipped_weapon_id)
 	var owned_bonus: float = 0.0
 	for w in GameData.get_weapons():
 		var wid: String = str(w.get("id", ""))
-		if wid == state.equipped_weapon_id:
-			equipped_bonus = float(w.get("equipped_atk_bonus", 0.0))
-		if int(state.owned_weapons.get(wid, 0)) > 0:
-			owned_bonus += float(w.get("owned_atk_bonus", 0.0))
+		if state.is_weapon_unlocked(wid):
+			owned_bonus += weapon_owned_bonus(state, wid)
 	return 1.0 + equipped_bonus + owned_bonus
 
 
@@ -86,7 +161,12 @@ static func compute_damage(
 	return base_atk_val.mul_float(combined)
 
 
-static func roll_hit_damage(state: GameState, skill_coeff: float, rng: RandomNumberGenerator = null) -> Dictionary:
+static func roll_hit_damage(
+	state: GameState,
+	skill_coeff: float,
+	rng: RandomNumberGenerator = null,
+	active_buff_atk_bonus: float = 0.0
+) -> Dictionary:
 	var r_crit: float = rng.randf() if rng != null else randf()
 	var is_crit: bool = r_crit < crit_rate(state)
 	var is_exec: bool = false
@@ -101,8 +181,8 @@ static func roll_hit_damage(state: GameState, skill_coeff: float, rng: RandomNum
 	var dmg: BigNumber = compute_damage(
 		base_atk(state),
 		equip_atk_multiplier(state),
-		1.0,
-		1.0,
+		skill_total_atk_mult(state, active_buff_atk_bonus),
+		promotion_mult(state),
 		c_mult,
 		e_mult,
 		skill_coeff
@@ -114,15 +194,16 @@ static func roll_hit_damage(state: GameState, skill_coeff: float, rng: RandomNum
 	}
 
 
-static func estimated_dps(state: GameState) -> BigNumber:
+static func estimated_dps(state: GameState, active_buff_atk_bonus: float = 0.0) -> BigNumber:
 	var avg_crit: float = 1.0 + crit_rate(state) * (crit_mult(state) - 1.0)
+	var avg_exec: float = 1.0 + execute_rate(state) * (execute_mult(state) - 1.0)
 	var per_hit: BigNumber = compute_damage(
 		base_atk(state),
 		equip_atk_multiplier(state),
-		1.0,
-		1.0,
+		skill_total_atk_mult(state, active_buff_atk_bonus),
+		promotion_mult(state),
 		avg_crit,
-		1.0,
+		avg_exec,
 		1.0
 	)
 	return per_hit.mul_float(attack_speed(state))
@@ -135,15 +216,25 @@ static func enhance_cost(stat_key: String, current_lv: int) -> BigNumber:
 			var step_mult: float = 1.0 + floor(float(lv) / 5000.0) * 0.25
 			return BigNumber.from_float(10.0).mul(BigNumber.pow_base(1.065, float(lv))).mul_float(step_mult).floor_val()
 		"hp":
-			return BigNumber.from_float(10.0).mul(BigNumber.pow_base(1.058, float(lv))).floor_val()
+			var step_mult: float = 1.0 + floor(float(lv) / 5000.0) * 0.25
+			return BigNumber.from_float(10.0).mul(BigNumber.pow_base(1.058, float(lv))).mul_float(step_mult).floor_val()
 		"regen":
 			return BigNumber.from_float(15.0).mul(BigNumber.pow_base(1.07, float(lv))).floor_val()
 		"crit_rate":
 			return BigNumber.from_float(50.0).mul(BigNumber.pow_base(1.035, float(lv))).floor_val()
 		"crit_dmg":
 			return BigNumber.from_float(40.0).mul(BigNumber.pow_base(1.055, float(lv))).floor_val()
+		"execute_rate":
+			return BigNumber.from_float(250.0).mul(BigNumber.pow_base(1.12, float(lv))).floor_val()
+		"execute_dmg":
+			return BigNumber.from_float(200.0).mul(BigNumber.pow_base(1.09, float(lv))).floor_val()
 		_:
 			return BigNumber.from_float(10.0)
+
+
+static func weapon_enhance_cost(current_lv: int) -> BigNumber:
+	var lv: int = maxi(0, current_lv)
+	return BigNumber.from_float(2.0).mul(BigNumber.pow_base(1.06, float(lv))).floor_val()
 
 
 static func stage_wave_quota(stage: int) -> int:

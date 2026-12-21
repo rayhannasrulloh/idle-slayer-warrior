@@ -11,5 +11,8 @@ signal boss_timer_changed(remaining: float, total: float)
 signal boss_hp_changed(hp: BigNumber, max_hp: BigNumber, boss_name: String)
 signal skill_state_changed(slot_idx: int, progress: float, max_val: float, is_strike: bool, ready: bool)
 signal stats_changed
+signal equipment_changed
+signal skills_changed
+signal quests_changed
 signal toast_message(text: String)
 signal save_completed

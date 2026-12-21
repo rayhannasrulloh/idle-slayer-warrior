@@ -34,6 +34,7 @@ var _attack_timer: float = 0.25
 var _spawn_timer: float = 0.25
 var _transition_timer: float = 0.0
 var _skill_runtime: Array[Dictionary] = []
+var _active_buffs: Dictionary = {} # skill_id -> remaining seconds
 var _emit_accum: float = 0.0
 var _initialized: bool = false
 var _kills_this_session: int = 0
@@ -91,27 +92,62 @@ func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect) ->
 
 func _init_skill_runtime() -> void:
 	_skill_runtime.clear()
-	for i in range(state.active_skill_ids.size()):
+	_active_buffs.clear()
+	var unlocked_slots: int = StatCalc.unlocked_skill_slots(state)
+	for i in range(mini(unlocked_slots, state.active_skill_ids.size())):
 		var sid: String = state.active_skill_ids[i]
+		if sid.is_empty() or not state.is_skill_unlocked(sid):
+			continue
 		var def: Dictionary = GameData.get_skill(sid)
 		if def.is_empty():
 			continue
-		var is_strike: bool = str(def.get("trigger_type", "ACTIVE_CD")) == "ACTIVE_STRIKE"
+		var ttype: String = str(def.get("trigger_type", "ACTIVE_CD"))
+		var is_strike: bool = (ttype == "ACTIVE_STRIKE")
+		var is_passive: bool = (ttype == "PASSIVE")
 		_skill_runtime.append({
 			"slot": i,
 			"id": sid,
 			"def": def,
+			"trigger_type": ttype,
 			"is_strike": is_strike,
+			"is_passive": is_passive,
 			"strikes": 0,
 			"req_strikes": int(def.get("req_strikes", 6)),
-			"cd_remaining": 0.5 if not is_strike else 0.0,
+			"cd_remaining": 0.5 if (not is_strike and not is_passive) else 0.0,
 			"cooldown": float(def.get("cooldown", 5.0)),
+			"duration": float(def.get("duration", 0.0)),
 			"mp_cost": float(def.get("mp_cost", 10.0)),
-			"coeff": float(def.get("coeff", 4.0)),
-			"max_targets": int(def.get("max_targets", 2)),
+			"max_targets": int(def.get("max_targets", 0)),
 			"vfx": str(def.get("vfx", "slash")),
 			"tint": Color.from_string(str(def.get("tint", "#f27c3d")), Color.WHITE),
 		})
+
+
+func refresh_skills() -> void:
+	_init_skill_runtime()
+	EventBus.skills_changed.emit()
+	EventBus.stats_changed.emit()
+	_emit_tick_ui()
+
+
+func get_active_buff_atk_bonus() -> float:
+	if state == null:
+		return 0.0
+	var bonus: float = 0.0
+	var max_hp_val: float = maxf(1.0, StatCalc.max_hp(state))
+	var missing_ratio: float = clampf(1.0 - (state.hero_hp / max_hp_val), 0.0, 1.0)
+	for sid in _active_buffs.keys():
+		if float(_active_buffs[sid]) <= 0.0:
+			continue
+		var def: Dictionary = GameData.get_skill(str(sid))
+		if def.has("buff_atk_base"):
+			var slv: int = maxi(1, state.get_skill_level(str(sid)))
+			bonus += float(def.get("buff_atk_base", 0.0)) + float(def.get("buff_atk_missing_hp", 0.0)) * missing_ratio + float(slv - 1) * 0.04
+	return bonus
+
+
+func is_buff_active(skill_id: String) -> bool:
+	return float(_active_buffs.get(skill_id, 0.0)) > 0.0
 
 
 func _process(delta: float) -> void:
@@ -137,10 +173,21 @@ func step(delta: float) -> void:
 	state.hero_hp = minf(max_hp_val, state.hero_hp + StatCalc.hp_regen(state) * delta)
 	state.hero_mp = minf(max_mp_val, state.hero_mp + StatCalc.mp_regen(state) * delta)
 
-	# Cooldown timers on CD-triggered skills
+	# Cooldown timers on CD-triggered & duration-buff skills
 	for sk in _skill_runtime:
-		if not bool(sk["is_strike"]) and float(sk["cd_remaining"]) > 0.0:
+		if not bool(sk["is_strike"]) and not bool(sk["is_passive"]) and float(sk["cd_remaining"]) > 0.0:
 			sk["cd_remaining"] = maxf(0.0, float(sk["cd_remaining"]) - delta)
+
+	# Tick active duration buffs
+	var expired_buffs: Array[String] = []
+	for sid in _active_buffs.keys():
+		var rem: float = maxf(0.0, float(_active_buffs[sid]) - delta)
+		if rem <= 0.0:
+			expired_buffs.append(str(sid))
+		else:
+			_active_buffs[sid] = rem
+	for sid in expired_buffs:
+		_active_buffs.erase(sid)
 
 	if _transition_timer > 0.0:
 		_transition_timer -= delta
@@ -248,6 +295,7 @@ func set_auto_boss(enabled: bool) -> void:
 func refresh_equipment() -> void:
 	if hero != null:
 		hero.set_weapon(state.equipped_weapon_id)
+	EventBus.equipment_changed.emit()
 	EventBus.stats_changed.emit()
 
 
@@ -283,12 +331,13 @@ func _perform_basic_attack(target: EnemyActor) -> void:
 	if target == null or not target.alive:
 		return
 	hero.play_attack()
-	var res: Dictionary = StatCalc.roll_hit_damage(state, 1.0, rng)
+	var res: Dictionary = StatCalc.roll_hit_damage(state, 1.0, rng, get_active_buff_atk_bonus())
 	var dmg: BigNumber = res["damage"] as BigNumber
 	var is_crit: bool = bool(res["is_crit"])
-	_apply_damage_to_enemy(target, dmg, is_crit, false)
+	var is_exec: bool = bool(res["is_execute"])
+	_apply_damage_to_enemy(target, dmg, is_crit, false, is_exec)
 	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9)
-	if is_crit:
+	if is_crit or is_exec:
 		_shake_timer = 0.08
 
 	# Advance strike-triggered skills
@@ -301,6 +350,8 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 	if living.is_empty():
 		return
 	for sk in _skill_runtime:
+		if bool(sk["is_passive"]):
+			continue
 		var cost: float = float(sk["mp_cost"])
 		if state.hero_mp < cost:
 			continue
@@ -320,31 +371,64 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 			sk["cd_remaining"] = float(sk["cooldown"])
 
 		var sid: String = str(sk["id"])
+		var def: Dictionary = sk["def"] as Dictionary
+		var ttype: String = str(sk["trigger_type"])
 		_skills_cast_count[sid] = get_skill_cast_count(sid) + 1
 		hero.play_cast()
+
+		if ttype == "BUFF_DURATION":
+			var dur: float = float(sk["duration"])
+			_active_buffs[sid] = dur
+			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.15)
+			EventBus.toast_message.emit("%s!" % str(def.get("name", sid)))
+			_shake_timer = 0.09
+			return
+
+		if def.has("cd_reduce_ratio"):
+			var ratio: float = float(def.get("cd_reduce_ratio", 0.25))
+			for other in _skill_runtime:
+				if str(other["id"]) == sid or bool(other["is_passive"]):
+					continue
+				if bool(other["is_strike"]):
+					var req: int = int(other["req_strikes"])
+					var boost: int = maxi(1, int(ceil(float(req) * ratio)))
+					other["strikes"] = mini(req, int(other["strikes"]) + boost)
+				else:
+					other["cd_remaining"] = maxf(0.0, float(other["cd_remaining"]) * (1.0 - ratio))
+			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.1)
+			dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 46.0), "-%d%% CD" % int(round(ratio * 100.0)), Color(0.44, 0.78, 0.91), 9)
+			_shake_timer = 0.08
+			return
+
 		if sid == "cinder_burst":
 			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.15)
 			_shake_timer = 0.16
 		else:
 			_shake_timer = 0.09
 
+		var eff_coeff: float = StatCalc.skill_coeff_effective(state, sid)
+		var buff_bonus: float = get_active_buff_atk_bonus()
 		var max_t: int = mini(living.size(), int(sk["max_targets"]))
 		for i in range(max_t):
 			var target: EnemyActor = living[i]
 			if target == null or not target.alive:
 				continue
-			var res: Dictionary = StatCalc.roll_hit_damage(state, float(sk["coeff"]), rng)
-			_apply_damage_to_enemy(target, res["damage"] as BigNumber, bool(res["is_crit"]), true)
+			var res: Dictionary = StatCalc.roll_hit_damage(state, eff_coeff, rng, buff_bonus)
+			_apply_damage_to_enemy(target, res["damage"] as BigNumber, bool(res["is_crit"]), true, bool(res["is_execute"]))
 			vfx_pool.play(str(sk["vfx"]), target.get_hit_center(), sk["tint"] as Color, 1.1)
 		return
 
 
-func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool) -> void:
+func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool, is_exec: bool = false) -> void:
 	var killed: bool = target.take_damage(dmg)
 	var col: Color = Color(0.96, 0.97, 1.0)
 	var sz: int = 10
 	var prefix: String = ""
-	if is_skill:
+	if is_exec:
+		col = Color(0.91, 0.42, 0.89)
+		sz = 13
+		prefix = "EXEC "
+	elif is_skill:
 		col = Color(0.988, 0.894, 0.494)
 		sz = 12
 		prefix = "!" if is_crit else ""
@@ -361,37 +445,48 @@ func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, i
 
 
 func _on_mob_killed(actor: EnemyActor) -> void:
-	state.add_gold(actor.gold_reward)
+	var prev_unlocked: int = StatCalc.unlocked_skill_slots(state)
+	var gold_gain: BigNumber = actor.gold_reward.mul_float(StatCalc.gold_bonus_mult(state)).floor_val()
+	state.add_gold(gold_gain)
 	var lv_up: int = state.add_exp(actor.exp_reward)
 	state.total_kills += 1
 	_kills_this_session += 1
 	var quota: int = StatCalc.stage_wave_quota(state.stage)
 	state.wave_kills = mini(quota, state.wave_kills + 1)
 
-	dmg_pool.spawn_text(actor.position + Vector2(0, -28), "+%s G" % actor.gold_reward.format(1), Color(0.90, 0.66, 0.21), 9)
+	dmg_pool.spawn_text(actor.position + Vector2(0, -28), "+%s G" % gold_gain.format(1), Color(0.90, 0.66, 0.21), 9)
 	if lv_up > 0:
 		state.hero_hp = StatCalc.max_hp(state)
 		vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color(0.99, 0.89, 0.49), 1.1)
-		EventBus.toast_message.emit("LEVEL UP! Lv.%d" % state.level)
+		EventBus.toast_message.emit("LEVEL UP! Lv.%d (+%d PTS)" % [state.level, lv_up * GameState.GROWTH_POINTS_PER_LEVEL])
 		EventBus.stats_changed.emit()
 
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
 	EventBus.wave_progress_changed.emit(state.wave_kills, quota)
+	EventBus.quests_changed.emit()
+	if StatCalc.unlocked_skill_slots(state) != prev_unlocked:
+		refresh_skills()
 
 	if mode == MODE_FARMING and state.auto_boss and state.wave_kills >= quota:
 		start_boss_fight()
 
 
 func _handle_boss_victory() -> void:
+	var prev_unlocked: int = StatCalc.unlocked_skill_slots(state)
 	var boss: EnemyActor = boss_ctrl.active_boss
 	if boss != null:
-		state.add_gold(boss.gold_reward)
-		state.add_shards(BigNumber.from_float(1.0 + floor(float(state.stage) / 5.0)))
+		var gold_gain: BigNumber = boss.gold_reward.mul_float(StatCalc.gold_bonus_mult(state)).floor_val()
+		var shard_gain: BigNumber = BigNumber.from_float(1.0 + floor(float(state.stage) / 5.0)).mul_float(StatCalc.shard_bonus_mult(state)).floor_val()
+		if shard_gain.lt(BigNumber.one()):
+			shard_gain = BigNumber.one()
+		state.add_gold(gold_gain)
+		state.add_shards(shard_gain)
+		state.add_diamonds(BigNumber.from_float(20.0))
 		var lv_up: int = state.add_exp(boss.exp_reward)
 		if lv_up > 0:
 			EventBus.stats_changed.emit()
-		dmg_pool.spawn_text(boss.position + Vector2(0, -56), "+%s G" % boss.gold_reward.format(1), Color(0.99, 0.89, 0.49), 12)
+		dmg_pool.spawn_text(boss.position + Vector2(0, -56), "+%s G" % gold_gain.format(1), Color(0.99, 0.89, 0.49), 12)
 	state.bosses_defeated += 1
 	state.stage += 1
 	state.max_stage_reached = maxi(state.max_stage_reached, state.stage)
@@ -401,11 +496,14 @@ func _handle_boss_victory() -> void:
 	_transition_timer = 0.85
 
 	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
-	EventBus.toast_message.emit("BOSS CLEARED! Stage %d" % state.stage)
+	EventBus.toast_message.emit("BOSS CLEARED! Stage %d (+20 Dia)" % state.stage)
 	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
 	EventBus.wave_progress_changed.emit(0, StatCalc.stage_wave_quota(state.stage))
+	EventBus.quests_changed.emit()
+	if StatCalc.unlocked_skill_slots(state) != prev_unlocked:
+		refresh_skills()
 	if auto_save_on_events:
 		SaveManager.save_game()
 
@@ -451,9 +549,19 @@ func _emit_tick_ui() -> void:
 	if mode == MODE_BOSS and boss_ctrl.active_boss != null:
 		EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
 		EventBus.boss_hp_changed.emit(boss_ctrl.active_boss.hp, boss_ctrl.active_boss.max_hp, boss_ctrl.boss_name)
+	var by_slot: Dictionary = {}
 	for sk in _skill_runtime:
+		by_slot[int(sk["slot"])] = sk
+	for slot_idx in range(GameState.MAX_SKILL_SLOTS):
+		if not by_slot.has(slot_idx):
+			EventBus.skill_state_changed.emit(slot_idx, 0.0, 0.0, false, false)
+			continue
+		var sk: Dictionary = by_slot[slot_idx]
+		if bool(sk["is_passive"]):
+			EventBus.skill_state_changed.emit(slot_idx, -1.0, 0.0, false, true)
+			continue
 		var is_strike: bool = bool(sk["is_strike"])
 		var progress: float = float(sk["strikes"]) if is_strike else float(sk["cd_remaining"])
 		var max_val: float = float(sk["req_strikes"]) if is_strike else float(sk["cooldown"])
 		var ready: bool = (progress >= max_val) if is_strike else (progress <= 0.0)
-		EventBus.skill_state_changed.emit(int(sk["slot"]), progress, max_val, is_strike, ready)
+		EventBus.skill_state_changed.emit(slot_idx, progress, max_val, is_strike, ready)

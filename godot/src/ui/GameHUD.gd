@@ -1,8 +1,16 @@
 class_name GameHUD
 extends Node
-## Connects SafeAreaRoot UI widgets to CombatLoop, GameState, EventBus, and SaveManager.
+## Connects SafeAreaRoot UI widgets to CombatLoop, GameState, EventBus, SaveManager,
+## and all Phase 3 progression systems (Growth, Equip/Combine, Skills/Presets, Summon, Quests).
 
-const TAB_NAMES: PackedStringArray = ["hero", "equip", "skill", "summon"]
+const TAB_NAMES: PackedStringArray = ["hero", "equip", "skill", "summon", "quest"]
+const TAB_LABELS := {
+	"hero": "HERO",
+	"equip": "EQUIP",
+	"skill": "SKILL",
+	"summon": "SUMMON",
+	"quest": "QUEST",
+}
 
 @export var combat_viewport_path: NodePath
 @export var bottom_panel_path: NodePath
@@ -10,8 +18,12 @@ const TAB_NAMES: PackedStringArray = ["hero", "equip", "skill", "summon"]
 var _combat: CombatLoop
 var _state: GameState
 var _active_tab: String = "hero"
+var _selected_skill_slot: int = 0
 var _toast_timer: float = 0.0
 var _save_flash_timer: float = 0.0
+var _last_pull_text: String = "Pull weapons or skills to expand your build."
+var _last_shards: BigNumber = BigNumber.zero()
+var _lock_tex: Texture2D
 
 # Top HUD refs
 var _lbl_gold: Label
@@ -32,7 +44,8 @@ var _lbl_mp: Label
 var _bar_exp_fill: ColorRect
 var _lbl_exp: Label
 
-# Skill slots
+# Skill bar slots
+var _skill_slot_panels: Array[PanelContainer] = []
 var _skill_overlays: Array[Label] = []
 var _skill_icons: Array[TextureRect] = []
 
@@ -44,16 +57,31 @@ var _style_tab_inactive: StyleBoxTexture
 var _style_btn: StyleBoxTexture
 var _style_slot: StyleBoxTexture
 
-# Enhancement rows: key -> { lv_lbl, desc_lbl, btn }
+# Hero tab refs
 var _enhance_rows: Dictionary = {}
+var _growth_rows: Dictionary = {}
+var _lbl_growth_header: Label
+
+# Summon tab dynamic refs
+var _lbl_last_pull: Label
+var _btn_w1: Button
+var _btn_w10: Button
+var _btn_s1: Button
+var _btn_s10: Button
+
 var _lbl_footer: Label
 
 
 func _ready() -> void:
 	_state = SaveManager.state
+	_lock_tex = load("res://assets/sprites/ui/icon_lock.png") as Texture2D
 	_load_styles()
 	_cache_nodes()
-	_build_tab_contents()
+	_build_hero_tab()
+	_rebuild_equip_tab()
+	_rebuild_skill_tab()
+	_build_summon_tab()
+	_rebuild_quest_tab()
 	_connect_signals()
 
 	if _combat != null:
@@ -121,11 +149,15 @@ func _cache_nodes() -> void:
 	_bar_exp_fill = bp.get_node("Body/VitalsRow/ExpBar/Fill") as ColorRect
 	_lbl_exp = bp.get_node("Body/VitalsRow/ExpBar/Label") as Label
 
+	_skill_slot_panels.clear()
 	_skill_overlays.clear()
 	_skill_icons.clear()
 	var skill_bar: HBoxContainer = bp.get_node("Body/SkillBar") as HBoxContainer
-	for i in range(6):
-		var slot: Control = skill_bar.get_child(i) as Control
+	for i in range(GameState.MAX_SKILL_SLOTS):
+		var slot: PanelContainer = skill_bar.get_child(i) as PanelContainer
+		slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot.gui_input.connect(_on_skill_slot_gui_input.bind(i))
+		_skill_slot_panels.append(slot)
 		_skill_icons.append(slot.get_node("Icon") as TextureRect)
 		_skill_overlays.append(slot.get_node("Overlay") as Label)
 
@@ -138,28 +170,46 @@ func _cache_nodes() -> void:
 	_lbl_footer = bp.get_node("Body/Footer") as Label
 
 
-func _build_tab_contents() -> void:
-	# Assign real icons to the 3 starter skill slots
-	for i in range(_state.active_skill_ids.size()):
-		if i >= _skill_icons.size():
-			break
-		var def: Dictionary = GameData.get_skill(_state.active_skill_ids[i])
-		var icon_path: String = str(def.get("icon", ""))
-		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
-			_skill_icons[i].texture = load(icon_path) as Texture2D
+func _clear_container(node: Node) -> void:
+	for ch in node.get_children():
+		node.remove_child(ch)
+		ch.queue_free()
 
-	# HERO tab: 5 Phase 2 Gold Enhancements
+
+func _make_card() -> PanelContainer:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", _style_slot)
+	return row
+
+
+func _make_btn(text_val: String, min_size: Vector2, font_sz: int = 8) -> Button:
+	var btn := Button.new()
+	btn.text = text_val
+	btn.custom_minimum_size = min_size
+	btn.add_theme_font_size_override("font_size", font_sz)
+	btn.add_theme_stylebox_override("normal", _style_btn)
+	btn.add_theme_stylebox_override("hover", _style_btn)
+	return btn
+
+
+func _build_hero_tab() -> void:
 	var hero_page: VBoxContainer = _tab_pages["hero"] as VBoxContainer
+	_clear_container(hero_page)
+	_enhance_rows.clear()
+	_growth_rows.clear()
+
+	# Gold Enhancements (7 stats; Execute unlocks at Stage 20)
 	var specs := [
-		{ "key": "atk", "name": "ATK", "icon": "res://assets/sprites/ui/icon_sword.png" },
-		{ "key": "hp", "name": "Max HP", "icon": "res://assets/sprites/ui/icon_emerald.png" },
-		{ "key": "regen", "name": "HP Regen", "icon": "res://assets/sprites/ui/icon_diamond.png" },
-		{ "key": "crit_rate", "name": "CRIT Rate", "icon": "res://assets/sprites/ui/icon_skill.png" },
-		{ "key": "crit_dmg", "name": "CRIT DMG", "icon": "res://assets/sprites/ui/icon_boss_skull.png" },
+		{ "key": "atk",          "name": "ATK",          "icon": "res://assets/sprites/ui/icon_sword.png" },
+		{ "key": "hp",           "name": "Max HP",       "icon": "res://assets/sprites/ui/icon_emerald.png" },
+		{ "key": "regen",        "name": "HP Regen",     "icon": "res://assets/sprites/ui/icon_diamond.png" },
+		{ "key": "crit_rate",    "name": "CRIT Rate",    "icon": "res://assets/sprites/ui/icon_skill.png" },
+		{ "key": "crit_dmg",     "name": "CRIT DMG",     "icon": "res://assets/sprites/ui/icon_boss_skull.png" },
+		{ "key": "execute_rate", "name": "Execute Rate", "icon": "res://assets/sprites/weapons/icon_epic.png" },
+		{ "key": "execute_dmg",  "name": "Execute DMG",  "icon": "res://assets/sprites/weapons/icon_mythic.png" },
 	]
 	for sp in specs:
-		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", _style_slot)
+		var row := _make_card()
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 6)
 		row.add_child(hbox)
@@ -176,7 +226,7 @@ func _build_tab_contents() -> void:
 		hbox.add_child(info)
 
 		var lv_lbl := Label.new()
-		lv_lbl.add_theme_font_size_override("font_size", 10)
+		lv_lbl.add_theme_font_size_override("font_size", 9)
 		info.add_child(lv_lbl)
 
 		var desc_lbl := Label.new()
@@ -184,11 +234,7 @@ func _build_tab_contents() -> void:
 		desc_lbl.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 		info.add_child(desc_lbl)
 
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(78, 30)
-		btn.add_theme_font_size_override("font_size", 9)
-		btn.add_theme_stylebox_override("normal", _style_btn)
-		btn.add_theme_stylebox_override("hover", _style_btn)
+		var btn := _make_btn("10 G", Vector2(78, 28), 8)
 		var stat_key: String = str(sp["key"])
 		btn.pressed.connect(_on_buy_enhance.bind(stat_key))
 		hbox.add_child(btn)
@@ -201,23 +247,89 @@ func _build_tab_contents() -> void:
 			"btn": btn,
 		}
 
-	# EQUIP tab: 6 starter weapon catalog preview
+	# Growth Points Allocation Section
+	_lbl_growth_header = Label.new()
+	_lbl_growth_header.add_theme_font_size_override("font_size", 9)
+	_lbl_growth_header.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	hero_page.add_child(_lbl_growth_header)
+
+	var growth_specs := [
+		{ "key": "str", "name": "STR (Power)",     "unit": "+5 ATK/pt" },
+		{ "key": "hp",  "name": "HP (Vitality)",   "unit": "+30 HP/pt" },
+		{ "key": "vit", "name": "VIT (Recovery)",  "unit": "+5 Regen/pt" },
+		{ "key": "cri", "name": "CRI (Precision)", "unit": "+0.2% CritDMG/pt" },
+		{ "key": "luk", "name": "LUK (Fortune)",   "unit": "+0.5% Gold/Shd" },
+	]
+	for gs in growth_specs:
+		var row := _make_card()
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		row.add_child(hbox)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		var lbl := Label.new()
+		lbl.add_theme_font_size_override("font_size", 8)
+		var sub := Label.new()
+		sub.add_theme_font_size_override("font_size", 7)
+		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
+		sub.text = str(gs["unit"])
+		info.add_child(lbl)
+		info.add_child(sub)
+		hbox.add_child(info)
+
+		var btn := _make_btn("+1", Vector2(44, 24), 8)
+		var gkey: String = str(gs["key"])
+		btn.pressed.connect(_on_allocate_growth.bind(gkey))
+		hbox.add_child(btn)
+
+		hero_page.add_child(row)
+		_growth_rows[gkey] = { "name": str(gs["name"]), "lbl": lbl, "btn": btn }
+
+
+func _rebuild_equip_tab() -> void:
 	var equip_page: VBoxContainer = _tab_pages["equip"] as VBoxContainer
+	_clear_container(equip_page)
+
+	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 4)
+	var summary := Label.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_theme_font_size_override("font_size", 8)
+	summary.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	summary.text = "EQUIP BONUS: +%d%% ATK" % int(round((StatCalc.equip_atk_multiplier(_state) - 1.0) * 100.0))
+	top_bar.add_child(summary)
+
+	var batch_btn := _make_btn("BATCH COMBINE", Vector2(104, 24), 8)
+	batch_btn.disabled = not EquipSystem.can_any_batch_combine(_state)
+	batch_btn.pressed.connect(_on_batch_combine)
+	top_bar.add_child(batch_btn)
+	equip_page.add_child(top_bar)
+
 	for w in GameData.get_weapons():
 		var wid: String = str(w.get("id", ""))
-		var owned: int = int(_state.owned_weapons.get(wid, 0))
-		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", _style_slot)
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		row.add_child(hbox)
+		var unlocked: bool = _state.is_weapon_unlocked(wid)
+		var count: int = _state.get_weapon_count(wid)
+		var wlv: int = _state.get_weapon_level(wid)
+		var is_eq: bool = (wid == _state.equipped_weapon_id)
+		var enh_cost: BigNumber = StatCalc.weapon_enhance_cost(wlv)
+
+		var row := _make_card()
+		var vbox := VBoxContainer.new()
+		vbox.add_theme_constant_override("separation", 3)
+		row.add_child(vbox)
+
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 6)
+		vbox.add_child(top)
 
 		var icon := TextureRect.new()
 		icon.custom_minimum_size = Vector2(22, 22)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = load(str(w.get("icon", ""))) as Texture2D
-		icon.modulate = Color.WHITE if owned > 0 else Color(0.45, 0.45, 0.55)
-		hbox.add_child(icon)
+		icon.modulate = Color.WHITE if unlocked else Color(0.42, 0.42, 0.52)
+		top.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -225,74 +337,239 @@ func _build_tab_contents() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 9)
 		title.add_theme_color_override("font_color", Color.from_string(str(w.get("color", "#ffffff")), Color.WHITE))
-		title.text = "%s (%s)" % [str(w.get("name", "")), str(w.get("rarity", ""))]
+		title.text = "%s  Lv.%d  ×%d" % [str(w.get("name", "")), wlv, count]
 		var sub := Label.new()
-		sub.add_theme_font_size_override("font_size", 8)
+		sub.add_theme_font_size_override("font_size", 7)
 		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-		sub.text = "Equip +%d%% ATK · Owned +%d%%" % [
-			int(round(float(w.get("equipped_atk_bonus", 0.0)) * 100.0)),
-			int(round(float(w.get("owned_atk_bonus", 0.0)) * 100.0)),
+		sub.text = "Eq +%d%% · Own +%d%% ATK (%s)" % [
+			int(round(StatCalc.weapon_equipped_bonus(_state, wid) * 100.0)),
+			int(round(StatCalc.weapon_owned_bonus(_state, wid) * 100.0)),
+			str(w.get("rarity", "")),
 		]
 		info.add_child(title)
 		info.add_child(sub)
-		hbox.add_child(info)
+		top.add_child(info)
 
-		var status_lbl := Label.new()
-		status_lbl.add_theme_font_size_override("font_size", 8)
-		status_lbl.text = "EQUIPPED" if wid == _state.equipped_weapon_id else ("OWNED" if owned > 0 else "LOCKED")
-		hbox.add_child(status_lbl)
+		var actions := HBoxContainer.new()
+		actions.add_theme_constant_override("separation", 4)
+		vbox.add_child(actions)
+
+		var eq_btn := _make_btn("EQUIPPED" if is_eq else ("EQUIP" if unlocked else "LOCKED"), Vector2(72, 22), 7)
+		eq_btn.disabled = (not unlocked) or is_eq
+		eq_btn.pressed.connect(_on_equip_weapon.bind(wid))
+		actions.add_child(eq_btn)
+
+		var lv_btn := _make_btn("MAX" if wlv >= EquipSystem.MAX_WEAPON_LEVEL else "+LV (%sS)" % enh_cost.format(0), Vector2(78, 22), 7)
+		lv_btn.disabled = not EquipSystem.can_enhance(_state, wid)
+		lv_btn.pressed.connect(_on_enhance_weapon.bind(wid))
+		actions.add_child(lv_btn)
+
+		if wid != "mythic":
+			var cmb_btn := _make_btn("5→1 (%d/5)" % mini(count, 5), Vector2(74, 22), 7)
+			cmb_btn.disabled = not EquipSystem.can_combine(_state, wid)
+			cmb_btn.pressed.connect(_on_combine_weapon.bind(wid))
+			actions.add_child(cmb_btn)
+
 		equip_page.add_child(row)
 
-	# SKILL tab: 3 starter skills info cards
+
+func _rebuild_skill_tab() -> void:
 	var skill_page: VBoxContainer = _tab_pages["skill"] as VBoxContainer
+	_clear_container(skill_page)
+
+	var unlocked_slots: int = StatCalc.unlocked_skill_slots(_state)
+	_selected_skill_slot = clampi(_selected_skill_slot, 0, unlocked_slots - 1)
+
+	# Preset & Slot Selection Header
+	var preset_row := HBoxContainer.new()
+	preset_row.add_theme_constant_override("separation", 4)
+	for p in range(GameState.SKILL_PRESET_COUNT):
+		var is_cur: bool = (p == _state.active_skill_preset)
+		var pb := _make_btn("P%d" % (p + 1), Vector2(36, 22), 8)
+		pb.add_theme_stylebox_override("normal", _style_tab_active if is_cur else _style_tab_inactive)
+		pb.add_theme_stylebox_override("hover", _style_tab_active if is_cur else _style_tab_inactive)
+		pb.pressed.connect(_on_switch_preset.bind(p))
+		preset_row.add_child(pb)
+
+	var slot_lbl := Label.new()
+	slot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	slot_lbl.add_theme_font_size_override("font_size", 8)
+	slot_lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	slot_lbl.text = "TARGET SLOT #%d  (tap bar)" % (_selected_skill_slot + 1)
+	preset_row.add_child(slot_lbl)
+	skill_page.add_child(preset_row)
+
 	for sk in GameData.get_skills():
-		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", _style_slot)
+		var sid: String = str(sk.get("id", ""))
+		var slv: int = _state.get_skill_level(sid)
+		var unlocked: bool = slv > 0
+		var equipped_at: int = -1
+		for i in range(unlocked_slots):
+			if i < _state.active_skill_ids.size() and _state.active_skill_ids[i] == sid:
+				equipped_at = i
+				break
+
+		var row := _make_card()
 		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
+		hbox.add_theme_constant_override("separation", 6)
 		row.add_child(hbox)
 
 		var icon := TextureRect.new()
 		icon.custom_minimum_size = Vector2(22, 22)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = load(str(sk.get("icon", ""))) as Texture2D
+		icon.modulate = Color.WHITE if unlocked else Color(0.40, 0.40, 0.50)
 		hbox.add_child(icon)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
 		var title := Label.new()
-		title.add_theme_font_size_override("font_size", 9)
+		title.add_theme_font_size_override("font_size", 8)
 		title.add_theme_color_override("font_color", Color.from_string(str(sk.get("tint", "#fce47e")), Color.WHITE))
-		title.text = "%s · %s · %d MP" % [str(sk.get("name", "")), str(sk.get("element", "")), int(sk.get("mp_cost", 0))]
+		var lv_tag: String = "Lv.%d" % slv if unlocked else "LOCKED"
+		title.text = "%s · %s · %s" % [str(sk.get("name", "")), str(sk.get("element", "")), lv_tag]
 		var desc := Label.new()
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 8)
+		desc.add_theme_font_size_override("font_size", 7)
 		desc.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
 		desc.text = str(sk.get("desc", ""))
 		info.add_child(title)
 		info.add_child(desc)
 		hbox.add_child(info)
+
+		var btn_label: String = "LOCKED"
+		if unlocked:
+			btn_label = ("CLR #%d" % (equipped_at + 1)) if equipped_at != -1 else ("USE #%d" % (_selected_skill_slot + 1))
+		var act_btn := _make_btn(btn_label, Vector2(56, 26), 7)
+		act_btn.disabled = not unlocked
+		if equipped_at != -1:
+			act_btn.pressed.connect(_on_unequip_skill_slot.bind(equipped_at))
+		else:
+			act_btn.pressed.connect(_on_equip_skill.bind(sid))
+		hbox.add_child(act_btn)
 		skill_page.add_child(row)
 
-	# SUMMON tab placeholder for Phase 3
+
+func _build_summon_tab() -> void:
 	var summon_page: VBoxContainer = _tab_pages["summon"] as VBoxContainer
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _style_slot)
-	var slbl := Label.new()
-	slbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slbl.add_theme_font_size_override("font_size", 9)
-	slbl.text = "SUMMON & BATCH COMBINE\n\nArrives in Phase 3!\nFarm stages & defeat bosses now to stock Diamonds & Shards."
-	card.add_child(slbl)
-	summon_page.add_child(card)
+	_clear_container(summon_page)
+
+	# Weapon Summon Card
+	var w_card := _make_card()
+	var w_v := VBoxContainer.new()
+	w_v.add_theme_constant_override("separation", 4)
+	w_card.add_child(w_v)
+	var w_title := Label.new()
+	w_title.add_theme_font_size_override("font_size", 9)
+	w_title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	w_title.text = "WEAPON SUMMON"
+	var w_rates := Label.new()
+	w_rates.add_theme_font_size_override("font_size", 7)
+	w_rates.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
+	w_rates.text = "Rates: 60% C · 25% U · 10% R · 3.8% E · 1% L · 0.2% M"
+	var w_btns := HBoxContainer.new()
+	w_btns.add_theme_constant_override("separation", 6)
+	_btn_w1 = _make_btn("SUMMON ×1 (10 ◆)", Vector2(0, 26), 8)
+	_btn_w1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_w1.pressed.connect(_on_summon_weapons.bind(1))
+	_btn_w10 = _make_btn("SUMMON ×10 (90 ◆)", Vector2(0, 26), 8)
+	_btn_w10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_w10.pressed.connect(_on_summon_weapons.bind(10))
+	w_btns.add_child(_btn_w1)
+	w_btns.add_child(_btn_w10)
+	w_v.add_child(w_title)
+	w_v.add_child(w_rates)
+	w_v.add_child(w_btns)
+	summon_page.add_child(w_card)
+
+	# Skill Summon Card
+	var s_card := _make_card()
+	var s_v := VBoxContainer.new()
+	s_v.add_theme_constant_override("separation", 4)
+	s_card.add_child(s_v)
+	var s_title := Label.new()
+	s_title.add_theme_font_size_override("font_size", 9)
+	s_title.add_theme_color_override("font_color", Color(0.44, 0.78, 0.91))
+	s_title.text = "SKILL SUMMON"
+	var s_desc := Label.new()
+	s_desc.add_theme_font_size_override("font_size", 7)
+	s_desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
+	s_desc.text = "Unlocks all 8 starter skills; duplicates level up skill power!"
+	var s_btns := HBoxContainer.new()
+	s_btns.add_theme_constant_override("separation", 6)
+	_btn_s1 = _make_btn("SUMMON ×1 (15 ◆)", Vector2(0, 26), 8)
+	_btn_s1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_s1.pressed.connect(_on_summon_skills.bind(1))
+	_btn_s10 = _make_btn("SUMMON ×10 (135 ◆)", Vector2(0, 26), 8)
+	_btn_s10.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_s10.pressed.connect(_on_summon_skills.bind(10))
+	s_btns.add_child(_btn_s1)
+	s_btns.add_child(_btn_s10)
+	s_v.add_child(s_title)
+	s_v.add_child(s_desc)
+	s_v.add_child(s_btns)
+	summon_page.add_child(s_card)
+
+	# Result Card
+	var r_card := _make_card()
+	_lbl_last_pull = Label.new()
+	_lbl_last_pull.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_last_pull.add_theme_font_size_override("font_size", 8)
+	_lbl_last_pull.text = _last_pull_text
+	r_card.add_child(_lbl_last_pull)
+	summon_page.add_child(r_card)
+
+
+func _rebuild_quest_tab() -> void:
+	var quest_page: VBoxContainer = _tab_pages["quest"] as VBoxContainer
+	_clear_container(quest_page)
+
+	for q in GameData.get_quests():
+		var qid: String = str(q.get("id", ""))
+		var claimed: bool = QuestSystem.is_claimed(_state, qid)
+		var claimable: bool = QuestSystem.is_claimable(_state, q)
+		var cur: int = QuestSystem.get_metric_value(_state, str(q.get("metric", "")))
+		var target: int = int(q.get("target", 1))
+		var r_type: String = str(q.get("reward_type", "diamonds"))
+		var r_amt: int = int(q.get("reward_amount", 0))
+		var r_unit: String = "Dia" if r_type == "diamonds" else ("G" if r_type == "gold" else "Shd")
+
+		var row := _make_card()
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		row.add_child(hbox)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		var title := Label.new()
+		title.add_theme_font_size_override("font_size", 9)
+		title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
+		title.text = "%s  (%d/%d)" % [str(q.get("title", "")), mini(cur, target), target]
+		var desc := Label.new()
+		desc.add_theme_font_size_override("font_size", 7)
+		desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
+		desc.text = "%s  ·  +%d %s" % [str(q.get("desc", "")), r_amt, r_unit]
+		info.add_child(title)
+		info.add_child(desc)
+		hbox.add_child(info)
+
+		var btn_txt: String = "DONE" if claimed else ("CLAIM" if claimable else "...")
+		var btn := _make_btn(btn_txt, Vector2(54, 26), 8)
+		btn.disabled = not claimable
+		btn.pressed.connect(_on_claim_quest.bind(qid))
+		hbox.add_child(btn)
+		quest_page.add_child(row)
 
 
 func _connect_signals() -> void:
 	_btn_boss.pressed.connect(_on_boss_pressed)
 	_btn_auto.pressed.connect(_on_auto_pressed)
 
-	EventBus.currency_changed.connect(_refresh_currencies)
-	EventBus.currency_changed.connect(_refresh_enhance_rows)
+	EventBus.currency_changed.connect(_on_currency_changed)
 	EventBus.vitals_changed.connect(_on_vitals_changed)
 	EventBus.exp_changed.connect(_on_exp_changed)
 	EventBus.stage_changed.connect(_on_stage_changed)
@@ -301,8 +578,12 @@ func _connect_signals() -> void:
 	EventBus.boss_timer_changed.connect(_on_boss_timer_changed)
 	EventBus.boss_hp_changed.connect(_on_boss_hp_changed)
 	EventBus.skill_state_changed.connect(_on_skill_state_changed)
-	EventBus.stats_changed.connect(_refresh_enhance_rows)
+	EventBus.stats_changed.connect(_refresh_hero_rows)
+	EventBus.stats_changed.connect(_refresh_tab_badges)
 	EventBus.stats_changed.connect(_update_footer)
+	EventBus.equipment_changed.connect(_on_equipment_changed)
+	EventBus.skills_changed.connect(_on_skills_changed)
+	EventBus.quests_changed.connect(_on_quests_changed)
 	EventBus.toast_message.connect(_show_toast)
 	EventBus.save_completed.connect(_on_save_completed)
 
@@ -315,12 +596,166 @@ func _select_tab(tab_name: String) -> void:
 		btn.add_theme_stylebox_override("normal", _style_tab_active if is_active else _style_tab_inactive)
 		btn.add_theme_stylebox_override("hover", _style_tab_active if is_active else _style_tab_inactive)
 		(_tab_pages[t] as Control).visible = is_active
+	if tab_name == "equip":
+		_rebuild_equip_tab()
+	elif tab_name == "skill":
+		_rebuild_skill_tab()
+	elif tab_name == "quest":
+		_rebuild_quest_tab()
+
+
+func _on_skill_slot_gui_input(event: InputEvent, slot_idx: int) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var unlocked_slots: int = StatCalc.unlocked_skill_slots(_state)
+	if slot_idx >= unlocked_slots:
+		_show_toast("Slot #%d unlocks at Stage %d" % [slot_idx + 1, StatCalc.slot_unlock_stage(slot_idx)])
+		return
+	_selected_skill_slot = slot_idx
+	_refresh_skill_bar_icons()
+	_select_tab("skill")
 
 
 func _on_buy_enhance(stat_key: String) -> void:
 	if _state.try_buy_enhance(stat_key):
 		_refresh_currencies()
-		_refresh_enhance_rows()
+		_refresh_hero_rows()
+		_update_footer()
+		_refresh_tab_badges()
+		if _active_tab == "quest":
+			_rebuild_quest_tab()
+		SaveManager.save_game()
+
+
+func _on_allocate_growth(key: String) -> void:
+	if _state.allocate_growth(key):
+		_refresh_hero_rows()
+		_update_footer()
+		_refresh_tab_badges()
+		SaveManager.save_game()
+
+
+func _on_equip_weapon(wid: String) -> void:
+	if EquipSystem.equip_weapon(_state, wid):
+		if _combat != null:
+			_combat.refresh_equipment()
+		else:
+			_on_equipment_changed()
+		SaveManager.save_game()
+
+
+func _on_enhance_weapon(wid: String) -> void:
+	if EquipSystem.enhance_weapon(_state, wid):
+		_refresh_currencies()
+		_rebuild_equip_tab()
+		_refresh_hero_rows()
+		_update_footer()
+		SaveManager.save_game()
+
+
+func _on_combine_weapon(wid: String) -> void:
+	var res: Dictionary = EquipSystem.combine_weapon(_state, wid)
+	if bool(res["ok"]):
+		var w_next: Dictionary = GameData.get_weapon(str(res["to_id"]))
+		_show_toast("Forged %s!%s" % [str(w_next.get("name", "")), " (Equipped)" if bool(res["auto_equipped"]) else ""])
+		if _combat != null:
+			_combat.refresh_equipment()
+		_rebuild_equip_tab()
+		_refresh_tab_badges()
+		_update_footer()
+		SaveManager.save_game()
+
+
+func _on_batch_combine() -> void:
+	var res: Dictionary = EquipSystem.batch_combine(_state)
+	var total: int = int(res["total_combines"])
+	if total > 0:
+		_show_toast("Batch combined %d×!" % total)
+		if _combat != null:
+			_combat.refresh_equipment()
+		_rebuild_equip_tab()
+		_refresh_tab_badges()
+		_update_footer()
+		SaveManager.save_game()
+
+
+func _on_switch_preset(preset_idx: int) -> void:
+	if _state.switch_skill_preset(preset_idx):
+		if _combat != null:
+			_combat.refresh_skills()
+		else:
+			_on_skills_changed()
+		SaveManager.save_game()
+
+
+func _on_equip_skill(sid: String) -> void:
+	if _state.set_skill_in_slot(_selected_skill_slot, sid):
+		if _combat != null:
+			_combat.refresh_skills()
+		else:
+			_on_skills_changed()
+		SaveManager.save_game()
+
+
+func _on_unequip_skill_slot(slot_idx: int) -> void:
+	if _state.set_skill_in_slot(slot_idx, ""):
+		if _combat != null:
+			_combat.refresh_skills()
+		else:
+			_on_skills_changed()
+		SaveManager.save_game()
+
+
+func _on_summon_weapons(count: int) -> void:
+	var res: Dictionary = SummonSystem.summon_weapons(_state, count)
+	if not bool(res["ok"]):
+		_show_toast("Not enough Diamonds!")
+		return
+	var parts: PackedStringArray = []
+	for wid in (res["results"] as Dictionary).keys():
+		var w: Dictionary = GameData.get_weapon(str(wid))
+		parts.append("%s ×%d" % [str(w.get("rarity", wid)), int(res["results"][wid])])
+	_last_pull_text = "Weapon Pull (×%d): %s" % [count, ", ".join(parts)]
+	if _lbl_last_pull != null:
+		_lbl_last_pull.text = _last_pull_text
+	_refresh_currencies()
+	_refresh_summon_buttons()
+	_refresh_tab_badges()
+	_update_footer()
+	EventBus.quests_changed.emit()
+	SaveManager.save_game()
+
+
+func _on_summon_skills(count: int) -> void:
+	var res: Dictionary = SummonSystem.summon_skills(_state, count)
+	if not bool(res["ok"]):
+		_show_toast("Not enough Diamonds!")
+		return
+	var parts: PackedStringArray = []
+	for sid in (res["results"] as Dictionary).keys():
+		var sk: Dictionary = GameData.get_skill(str(sid))
+		parts.append("%s ×%d" % [str(sk.get("name", sid)), int(res["results"][sid])])
+	_last_pull_text = "Skill Pull (×%d): %s" % [count, ", ".join(parts)]
+	if _lbl_last_pull != null:
+		_lbl_last_pull.text = _last_pull_text
+	_refresh_currencies()
+	_refresh_summon_buttons()
+	_refresh_tab_badges()
+	EventBus.quests_changed.emit()
+	SaveManager.save_game()
+
+
+func _on_claim_quest(qid: String) -> void:
+	var res: Dictionary = QuestSystem.claim_quest(_state, qid)
+	if bool(res["ok"]):
+		_show_toast("Claimed +%d %s!" % [int(res["reward_amount"]), str(res["reward_type"]).capitalize()])
+		_refresh_currencies()
+		_refresh_hero_rows()
+		_rebuild_quest_tab()
+		_refresh_tab_badges()
 		_update_footer()
 		SaveManager.save_game()
 
@@ -336,10 +771,42 @@ func _on_auto_pressed() -> void:
 	_refresh_auto_button()
 
 
+func _on_currency_changed() -> void:
+	_refresh_currencies()
+	_refresh_hero_rows()
+	_refresh_summon_buttons()
+	if not _state.shards.eq(_last_shards):
+		_last_shards = _state.shards.clone()
+		if _active_tab == "equip":
+			_rebuild_equip_tab()
+
+
+func _on_equipment_changed() -> void:
+	_refresh_hero_rows()
+	_rebuild_equip_tab()
+	_refresh_tab_badges()
+	_update_footer()
+
+
+func _on_skills_changed() -> void:
+	_refresh_skill_bar_icons()
+	_rebuild_skill_tab()
+	_update_footer()
+
+
+func _on_quests_changed() -> void:
+	_refresh_tab_badges()
+	if _active_tab == "quest":
+		_rebuild_quest_tab()
+
+
 func _refresh_all() -> void:
 	_refresh_currencies()
 	_refresh_auto_button()
-	_refresh_enhance_rows()
+	_refresh_hero_rows()
+	_refresh_skill_bar_icons()
+	_refresh_summon_buttons()
+	_refresh_tab_badges()
 	var zone: Dictionary = GameData.get_zone_for_stage(_state.stage)
 	_on_stage_changed(_state.stage, str(zone.get("name", "SUNLIT MEADOW")))
 	_on_wave_changed(_state.wave_kills, StatCalc.stage_wave_quota(_state.stage))
@@ -359,7 +826,52 @@ func _refresh_auto_button() -> void:
 	_btn_auto.modulate = Color(0.56, 0.90, 0.56) if _state.auto_boss else Color(0.75, 0.72, 0.85)
 
 
-func _refresh_enhance_rows() -> void:
+func _refresh_summon_buttons() -> void:
+	if _btn_w1 == null:
+		return
+	_btn_w1.disabled = _state.diamonds.lt(SummonSystem.get_weapon_cost(1))
+	_btn_w10.disabled = _state.diamonds.lt(SummonSystem.get_weapon_cost(10))
+	_btn_s1.disabled = _state.diamonds.lt(SummonSystem.get_skill_cost(1))
+	_btn_s10.disabled = _state.diamonds.lt(SummonSystem.get_skill_cost(10))
+
+
+func _refresh_tab_badges() -> void:
+	if _tab_buttons.is_empty():
+		return
+	(_tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 else TAB_LABELS["hero"]
+	(_tab_buttons["equip"] as Button).text = "EQUIP*" if EquipSystem.can_any_batch_combine(_state) else TAB_LABELS["equip"]
+	(_tab_buttons["quest"] as Button).text = "QUEST*" if QuestSystem.count_claimable(_state) > 0 else TAB_LABELS["quest"]
+
+
+func _refresh_skill_bar_icons() -> void:
+	var unlocked_slots: int = StatCalc.unlocked_skill_slots(_state)
+	for i in range(GameState.MAX_SKILL_SLOTS):
+		var icon: TextureRect = _skill_icons[i]
+		var lbl: Label = _skill_overlays[i]
+		var panel: PanelContainer = _skill_slot_panels[i]
+		panel.modulate = Color(1.0, 0.96, 0.76) if i == _selected_skill_slot and i < unlocked_slots else Color.WHITE
+
+		if i >= unlocked_slots:
+			icon.texture = _lock_tex
+			icon.modulate = Color(0.75, 0.75, 0.82)
+			lbl.text = "STG%d" % StatCalc.slot_unlock_stage(i)
+			lbl.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
+			continue
+
+		var sid: String = _state.active_skill_ids[i] if i < _state.active_skill_ids.size() else ""
+		if sid.is_empty() or not _state.is_skill_unlocked(sid):
+			icon.texture = null
+			lbl.text = "EMPTY"
+			lbl.add_theme_color_override("font_color", Color(0.55, 0.53, 0.65))
+		else:
+			var def: Dictionary = GameData.get_skill(sid)
+			var p: String = str(def.get("icon", ""))
+			icon.texture = load(p) as Texture2D if (not p.is_empty() and ResourceLoader.exists(p)) else null
+			icon.modulate = Color.WHITE
+
+
+func _refresh_hero_rows() -> void:
+	var exec_unlocked: bool = (_state.max_stage_reached >= 20)
 	for k in _enhance_rows.keys():
 		var info: Dictionary = _enhance_rows[k]
 		var lv: int = _state.get_enhance_level(k)
@@ -379,11 +891,30 @@ func _refresh_enhance_rows() -> void:
 			"crit_rate":
 				desc_lbl.text = "%.1f%% Crit  (Cap 100%%)" % (StatCalc.crit_rate(_state) * 100.0)
 			"crit_dmg":
-				desc_lbl.text = "%.0f%% DMG  (+2%%/lv)" % (StatCalc.crit_mult(_state) * 100.0)
+				desc_lbl.text = "%.1f%% DMG  (+2%%/lv)" % (StatCalc.crit_mult(_state) * 100.0)
+			"execute_rate":
+				desc_lbl.text = "%.1f%% Exec  (Cap 50%%)" % (StatCalc.execute_rate(_state) * 100.0)
+			"execute_dmg":
+				desc_lbl.text = "%.0f%% DMG  (+5%%/lv)" % (StatCalc.execute_mult(_state) * 100.0)
 
-		var maxed: bool = (k == "crit_rate" and lv >= 1000)
-		btn.text = "MAX" if maxed else ("%s G" % cost.format(1))
-		btn.disabled = maxed or _state.gold.lt(cost)
+		var stage_locked: bool = (k == "execute_rate" or k == "execute_dmg") and not exec_unlocked
+		var maxed: bool = (k == "crit_rate" and lv >= 1000) or (k == "execute_rate" and lv >= 500)
+		if stage_locked:
+			btn.text = "STG 20"
+			btn.disabled = true
+		elif maxed:
+			btn.text = "MAX"
+			btn.disabled = true
+		else:
+			btn.text = "%s G" % cost.format(1)
+			btn.disabled = _state.gold.lt(cost)
+
+	if _lbl_growth_header != null:
+		_lbl_growth_header.text = "GROWTH POINTS: %d  (+3 / Level)" % _state.growth_points
+	for gk in _growth_rows.keys():
+		var gi: Dictionary = _growth_rows[gk]
+		(gi["lbl"] as Label).text = "%s: %d" % [str(gi["name"]), _state.get_growth_alloc(gk)]
+		(gi["btn"] as Button).disabled = (_state.growth_points <= 0)
 
 
 func _on_vitals_changed(hp: float, max_hp: float, mp: float, max_mp: float) -> void:
@@ -439,9 +970,18 @@ func _on_boss_hp_changed(hp: BigNumber, max_hp: BigNumber, boss_name: String) ->
 func _on_skill_state_changed(slot_idx: int, progress: float, max_val: float, is_strike: bool, ready: bool) -> void:
 	if slot_idx < 0 or slot_idx >= _skill_overlays.size():
 		return
+	if slot_idx >= StatCalc.unlocked_skill_slots(_state):
+		return
+	var sid: String = _state.active_skill_ids[slot_idx] if slot_idx < _state.active_skill_ids.size() else ""
+	if sid.is_empty():
+		return
 	var lbl: Label = _skill_overlays[slot_idx]
 	var icon: TextureRect = _skill_icons[slot_idx]
-	if ready:
+	if progress < 0.0:
+		lbl.text = "PSV"
+		lbl.add_theme_color_override("font_color", Color(0.56, 0.78, 0.39))
+		icon.modulate = Color.WHITE
+	elif ready:
 		lbl.text = "RDY"
 		lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
 		icon.modulate = Color.WHITE
@@ -472,7 +1012,8 @@ func _on_save_completed() -> void:
 func _update_footer() -> void:
 	if _lbl_footer == null:
 		return
-	var dps: String = StatCalc.estimated_dps(_state).format(1)
+	var buff_bonus: float = _combat.get_active_buff_atk_bonus() if _combat != null else 0.0
+	var dps: String = StatCalc.estimated_dps(_state, buff_bonus).format(1)
 	var saved_tag: String = "  ·  Saved" if _save_flash_timer > 0.0 else ""
 	_lbl_footer.text = "%s  ·  DPS %s  ·  Stage %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
 	if _combat != null and _combat.mode != CombatLoop.MODE_BOSS:
