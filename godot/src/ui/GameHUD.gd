@@ -962,8 +962,7 @@ func _refresh_all() -> void:
 	_refresh_skill_bar_icons()
 	_refresh_summon_buttons()
 	_refresh_tab_badges()
-	var zone: Dictionary = GameData.get_zone_for_stage(_state.stage)
-	_on_stage_changed(_state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	_on_stage_changed(_state.stage, GameData.get_zone_name(_state.stage))
 	_on_wave_changed(_state.wave_kills, StatCalc.stage_wave_quota(_state.stage))
 	_on_exp_changed(_state.level, _state.exp, StatCalc.level_exp_req(_state.level))
 	_on_vitals_changed(_state.hero_hp, StatCalc.max_hp(_state), _state.hero_mp, StatCalc.max_mp(_state))
@@ -1117,6 +1116,9 @@ func _on_exp_changed(level: int, exp_cur: BigNumber, exp_req: BigNumber) -> void
 func _on_stage_changed(stage: int, zone_name: String) -> void:
 	_lbl_stage.text = "%s | STAGE %d" % [zone_name, stage]
 	_update_footer()
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_stage_bgm"):
+		am.call("play_stage_bgm", stage)
 
 
 func _on_wave_changed(kills: int, quota: int) -> void:

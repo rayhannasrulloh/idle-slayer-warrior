@@ -7,11 +7,18 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 ### Added
 - **Balance simulator** (`godot/tests/balance_sim.gd`): plays a scripted regular player through the real combat loop and systems for 35 in-game days and reports time-to-stage, boss win rate, hero deaths and promotion times. `scripts/balance_check.py` runs it over several seeds and judges the median.
 - **Balance CI** (`.github/workflows/balance.yml`): fails when promotion pacing drifts more than ±25% from the targets or the hero starts dying instead of timing out.
+- **Four new zones to Stage 200:** Frostfang Pass (41–70), Sunken Bastion (71–110), Stormspire Heights (111–150) and Abyssal Throne (151–200); Obsidian Keep now ends at Stage 40. Past Stage 200 the Abyssal Throne repeats as `+1`, `+2`, … every 50 stages.
+- **14 new enemies** (original CC0 pixel art): two farm mobs for Obsidian Keep and each new zone (Gloom Imp, Dusk Bat, Frost Jelly, Rime Wolf, Tide Crab, Drowned Raider, Volt Wisp, Spire Lancer, Void Ooze, Abyss Hound) and four zone bosses (Rimeclaw Behemoth, Coral Juggernaut, Storm Herald, Abyssal Sovereign), plus four new parallax backgrounds.
+- **Per-zone music:** every zone has its own chiptune loop; the music crossfades when you enter a new zone.
+- **18 new milestone quests** (28 in total) for stages up to 200, levels up to 150, kills, boss clears and every promotion rank up to Mythril.
 
 ### Changed
 - **Rebalanced progression** so the game no longer hits a hard wall at Stage 55–60 (the boss killed the hero in every attempt and farming could not fix it). ATK and HP enhancements now compound (`×1.055` and `×1.01` per level on top of `+10` / `+80`), the first ATK level costs 25,000 Gold, base ATK is 500 with mob HP scaled to match (Stage 1 feels the same), mob HP grows `×1.307` and mob ATK `×1.035` per stage. Gold and EXP formulas are unchanged (the server mirrors them).
-- **Promotion stages:** Silver 95→105, Gold 130→140, Mythril 175→170. Measured pacing (16-seed median): Copper 4 min, Iron 3.4 h, Bronze 1 day, Silver 4 days, Gold 11.5 days, Mythril 26.5 days.
+- **Promotion stages:** Silver 95→105, Gold 130→140, Mythril 175→170. Measured pacing with the Stage 200 content (16-seed median): Copper 4 min, Iron 2.6 h, Bronze 1 day, Silver 3.3 days, Gold 9.7 days, Mythril 21 days.
 - Enhance tab shows the compounding part (`+10, +5.5%/lv`).
+- **Weapon drops** step up one grade per zone: Epic I in the Sunken Bastion, Legendary from Stormspire Heights and Mythic IV in the Abyssal Throne.
+- **Promotion trials** fight the boss of the rank's recommended zone instead of always the Stone Warden.
+- Sunlit Meadow also spawns Moss Goblins, so every zone has at least two enemy types.
 
 ## [0.2.2] - 2026-12-21
 

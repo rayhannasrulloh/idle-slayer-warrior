@@ -16,14 +16,23 @@ const SFX_PATHS := {
 	"summon":     "res://assets/audio/sfx_summon.wav",
 	"combine":    "res://assets/audio/sfx_combine.wav",
 }
-const BGM_PATH: String = "res://assets/audio/bgm_meadow.wav"
+const BGM_DIR: String = "res://assets/audio/"
+const DEFAULT_BGM: String = "bgm_meadow"
+const BGM_VOLUME_DB: float = -12.0
+const BGM_SILENT_DB: float = -40.0
+const BGM_CROSSFADE_SEC: float = 0.8
 
 var sfx_enabled: bool = true
 var bgm_enabled: bool = true
 
 var _streams: Dictionary = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
+## Two players for crossfading; `_bgm_player` is always the active one.
 var _bgm_player: AudioStreamPlayer
+var _bgm_fade_player: AudioStreamPlayer
+var _bgm_streams: Dictionary = {}
+var _bgm_tween: Tween
+var current_bgm: String = ""
 var _next_idx: int = 0
 var _last_play_ms: Dictionary = {}
 
@@ -39,8 +48,11 @@ func _ready() -> void:
 
 func _init_players() -> void:
 	_bgm_player = AudioStreamPlayer.new()
-	_bgm_player.volume_db = -12.0
+	_bgm_player.volume_db = BGM_VOLUME_DB
 	add_child(_bgm_player)
+	_bgm_fade_player = AudioStreamPlayer.new()
+	_bgm_fade_player.volume_db = BGM_SILENT_DB
+	add_child(_bgm_fade_player)
 
 	for _i in range(SFX_POOL_SIZE):
 		var p := AudioStreamPlayer.new()
@@ -54,16 +66,67 @@ func _preload_streams() -> void:
 		var path: String = str(SFX_PATHS[k])
 		if ResourceLoader.exists(path):
 			_streams[k] = load(path) as AudioStream
-	if ResourceLoader.exists(BGM_PATH) and _bgm_player != null:
-		var bgm := load(BGM_PATH) as AudioStream
-		if bgm is AudioStreamWAV:
-			var wav := bgm as AudioStreamWAV
-			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			wav.loop_begin = 0
-			# Derive the frame count from duration: `data` holds compressed bytes for
-			# QOA / IMA-ADPCM imports, so dividing its size by sample width is wrong.
-			wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
-		_bgm_player.stream = bgm
+	if _bgm_player != null:
+		var bgm: AudioStream = _get_bgm_stream(DEFAULT_BGM)
+		if bgm != null:
+			_bgm_player.stream = bgm
+			current_bgm = DEFAULT_BGM
+
+
+## Loads (and caches) a looping BGM stream by id, e.g. "bgm_frostfang".
+func _get_bgm_stream(bgm_id: String) -> AudioStream:
+	if _bgm_streams.has(bgm_id):
+		return _bgm_streams[bgm_id] as AudioStream
+	var path: String = BGM_DIR + bgm_id + ".wav"
+	if not ResourceLoader.exists(path):
+		return null
+	var bgm := load(path) as AudioStream
+	if bgm is AudioStreamWAV:
+		var wav := bgm as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		# Derive the frame count from duration: `data` holds compressed bytes for
+		# QOA / IMA-ADPCM imports, so dividing its size by sample width is wrong.
+		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+	_bgm_streams[bgm_id] = bgm
+	return bgm
+
+
+## Switches to the BGM of the zone containing `stage`, crossfading if it changed.
+func play_stage_bgm(stage: int) -> void:
+	var zone: Dictionary = GameData.get_zone_for_stage(stage)
+	play_bgm(str(zone.get("bgm", DEFAULT_BGM)))
+
+
+func play_bgm(bgm_id: String) -> void:
+	if bgm_id == current_bgm or _bgm_player == null:
+		return
+	var stream: AudioStream = _get_bgm_stream(bgm_id)
+	if stream == null:
+		return
+	current_bgm = bgm_id
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	# Swap roles: the old track fades out on the spare player.
+	var old_player: AudioStreamPlayer = _bgm_player
+	_bgm_player = _bgm_fade_player
+	_bgm_fade_player = old_player
+	_bgm_player.stream = stream
+	if not bgm_enabled:
+		_bgm_fade_player.stop()
+		_bgm_player.volume_db = BGM_VOLUME_DB
+		return
+	if not _bgm_fade_player.playing:
+		# Nothing audible to fade from (e.g. before the first web gesture).
+		_bgm_player.volume_db = BGM_VOLUME_DB
+		_bgm_player.play()
+		return
+	_bgm_player.volume_db = BGM_SILENT_DB
+	_bgm_player.play()
+	_bgm_tween = create_tween().set_parallel(true)
+	_bgm_tween.tween_property(_bgm_player, "volume_db", BGM_VOLUME_DB, BGM_CROSSFADE_SEC)
+	_bgm_tween.tween_property(_bgm_fade_player, "volume_db", BGM_SILENT_DB, BGM_CROSSFADE_SEC)
+	_bgm_tween.chain().tween_callback(_bgm_fade_player.stop)
 
 
 func _input(event: InputEvent) -> void:
@@ -114,7 +177,12 @@ func _apply_bgm() -> void:
 		if not _bgm_player.playing:
 			_bgm_player.play()
 	else:
+		if _bgm_tween != null and _bgm_tween.is_valid():
+			_bgm_tween.kill()
 		_bgm_player.stop()
+		_bgm_player.volume_db = BGM_VOLUME_DB
+		if _bgm_fade_player != null:
+			_bgm_fade_player.stop()
 
 
 func _load_prefs() -> void:

@@ -29,6 +29,15 @@
 | **VFX: Aura Ring** | `art_source/vfx/vfx_aura.aseprite` | `48 × 48` | grayscale/white only | `play` (4f @ 10fps) | `godot/assets/sprites/vfx/` |
 | **UI Kit** | `art_source/ui/ui_kit.aseprite` | `128 × 128` atlas | `panel_9slice` (24×24), `btn_normal`/`pressed`, `slot_frame`, `icons` (16×16: gold, diamond, emerald, shard, sword, skill, boss_skull, lock) | sliced PNGs | `godot/assets/sprites/ui/` |
 
+### v0.3.0 Zone Batch (M2)
+
+| Asset | Source / Generator | Canvas | Notes |
+|---|---|---|---|
+| **10 farm mobs** (`gloom_imp`, `dusk_bat`, `frost_jelly`, `rime_wolf`, `tide_crab`, `drowned_raider`, `volt_wisp`, `spire_lancer`, `void_ooze`, `abyss_hound`) | `art_source/scripts/gen_zones_v030.lua` | `32 × 32` | 12 frames: `idle` 0–1, `move` 2–5, `attack` 6–8, `dead` 9–11; layers `body`, `fx`; facing left |
+| **4 zone bosses** (`rimeclaw_behemoth`, `coral_juggernaut`, `storm_herald`, `abyssal_sovereign`) | `art_source/scripts/boss_kit.lua` (shared with the v0.2.0 bosses) | `80 × 80` | 18 frames, same tags as `dread_sentinel` |
+| **4 backgrounds** (`bg_frostfang`, `bg_sunken`, `bg_stormspire`, `bg_abyssal`) | `art_source/scripts/gen_zones_v030.lua` | `360 × 290` | Layers `sky`, `far_mountains`, `mid_trees`, `ground` + `_composite` |
+| **7 BGM loops** (`bgm_hollow` … `bgm_abyssal`) | `scripts/gen_audio.py` (`BGM_ZONES`) | 16 kHz mono WAV | Seamless 32-step loop; key, tempo and melody pattern per zone |
+
 > **Why grayscale VFX?** Painting VFX in white + cool grays lets Godot tint them dynamically via `modulate` or shaders — one crisp slash sheet powers Fire, Frost, Gale, Storm, and Execute hits without multiplying file size!
 
 ## 3. CLI Export Convention (`art_source/export_assets.ps1`)

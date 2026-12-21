@@ -10,7 +10,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ## Features (`v0.2.0`)
 
-- **Mobile-first `360x640` Portrait Combat:** 4 seamless parallax biomes (`Sunlit Meadow`, `Mossy Hollow`, `Ashen Ridge`, `Obsidian Keep`), 4 unique zone bosses (`Stone Warden`, `Mire Colossus`, `Ember Titan`, `Dread Sentinel`), 4 tintable grayscale VFX, AoE-staggered damage text, retro SFX/BGM (`AudioManager`), and global `VCR OSD Mono` pixel font.
+- **Mobile-first `360x640` Portrait Combat:** 8 seamless parallax zones to Stage 200 (`Sunlit Meadow` → `Abyssal Throne`, looping as `+N` beyond), 12 farm mob types and 8 zone bosses, per-zone BGM with crossfade, 4 tintable grayscale VFX, AoE-staggered damage text, retro SFX/BGM (`AudioManager`), and global `VCR OSD Mono` pixel font.
 - **Deep Idle Progression:** `BigNumber` scaling past `1e308`, 7 Gold Enhancements, Level-up Growth Points, **24 Sub-Grade Weapons (`IV->III->II->I`, `common_4`..`mythic_1`)** with Shard enhance, cascading `5->1` `Batch Combine`, & farming drops, 8 Skills across 4 triggers with 3 presets, Weapon/Skill Summon gacha, 10 Milestone Quests, **Promotion Ranks (`Wood` -> `Mythril`, up to `300x` ATK/HP)**, and **Offline Rewards (`50%` efficiency, `8h` cap)**.
 - **Optional Cloud & Anti-Cheat RPCs:** Dual-mode `LOCAL_ONLY` or Supabase Cloud with RLS, explicit table grants, leaderboard, and server-authoritative `rpc_summon`, `rpc_batch_combine`, and `rpc_claim_offline_reward` (`SECURITY DEFINER` + row locking + server clock/RNG).
 

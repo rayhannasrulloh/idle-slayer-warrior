@@ -13,6 +13,7 @@ static func get_metric_value(state: GameState, metric: String) -> int:
 		"skill_summons": return state.skill_summons
 		"combines_done": return state.combines_done
 		"level": return state.level
+		"promotion_rank": return state.promotion_rank
 		_: return 0
 
 

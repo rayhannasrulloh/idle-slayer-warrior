@@ -112,19 +112,21 @@ MobATK(s)= (9 + 4.5·(s-1)) × 1.035^(s-1)
 ```
 Gold, EXP and level-EXP formulas are unchanged because `rpc_claim_offline_reward` mirrors them on the server. Compounding enhancement multipliers make hero power grow like `(gold × time)^0.85`, so a wall gives way to farming at a predictable rate instead of never.
 
-### Pacing targets and measured medians (16 seeds)
+### Pacing targets and measured medians (16 seeds, v0.3.0 content to Stage 200)
 Calendar time from install for the scripted player (4 h onboarding session on day 1, then four 30-minute check-ins a day, offline reward claimed each time). Gate: median within ±25%.
 
 | Promotion | Stage | Target | Median | Range |
 |---|---|---|---|---|
 | Copper | 15 | ≈ 4 min | 4 min | 3–5 min |
-| Iron | 35 | ≈ 3 h | 3.4 h | 1.5–13 h |
-| Bronze | 60 | ≈ 1 day | 24.1 h | 9 h–2 d |
-| Silver | 105 | ≈ 4 days | 4.0 d | 2.2–6.4 d |
-| Gold | 140 | ≈ 10 days | 11.5 d | 6.6–17.2 d |
-| Mythril | 170 | ≈ 3.5 weeks | 26.5 d | 15.2 d–not reached in 35 d |
+| Iron | 35 | ≈ 3 h | 2.6 h | 1.4–13 h |
+| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–2 d |
+| Silver | 105 | ≈ 4 days | 3.3 d | 2.0–5.0 d |
+| Gold | 140 | ≈ 10 days | 9.7 d | 5.5–13.2 d |
+| Mythril | 170 | ≈ 3.5 weeks | 20.8 d | 12.6–27.2 d |
 
 The Copper target was revised from 30 min: the starter diamonds and quests carry every run to Stage 15 in about 4 minutes, and slowing that down would mean a grindy first session. The spread between seeds comes mostly from gacha luck (an early Legendary weapon roughly halves the time to the next promotion).
+
+Content levers checked by the gate (M2): zone mob pairs average the goblin's `×1.35` HP / `×1.2` ATK that the curve was tuned against; weapon drops step up one grade per zone (Legendary IV from Stormspire, Mythic IV only in the Abyssal Throne); milestone quest rewards are kept small (about 1,400 Diamonds over all 18 v0.3.0 quests) because the first draft (3,700 Diamonds) made Silver and Mythril about 30% too fast.
 
 Survivability gate: lost boss fights must mostly end on the timer, not by the hero dying (currently 0% deaths), and farming deaths stay under 3 per active hour (currently about 1).
 

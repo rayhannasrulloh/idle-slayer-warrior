@@ -27,7 +27,7 @@ function Invoke-Aseprite {
 
 if ($Regenerate) {
     Write-Host "=== Regenerating .aseprite sources from Lua scripts ==="
-    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua", "gen_biomes_v020.lua")) {
+    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua", "gen_biomes_v020.lua", "gen_zones_v030.lua")) {
         $scriptPath = Join-Path $PSScriptRoot "scripts\$gen"
         Invoke-Aseprite @("-b", "--script", $scriptPath)
     }
@@ -51,7 +51,11 @@ Invoke-Aseprite @(
 )
 
 # Enemies & Bosses
-foreach ($name in @("slime", "goblin", "stone_warden", "mire_colossus", "ember_titan", "dread_sentinel")) {
+foreach ($name in @(
+    "slime", "goblin", "stone_warden", "mire_colossus", "ember_titan", "dread_sentinel",
+    "gloom_imp", "dusk_bat", "frost_jelly", "rime_wolf", "tide_crab", "drowned_raider",
+    "volt_wisp", "spire_lancer", "void_ooze", "abyss_hound",
+    "rimeclaw_behemoth", "coral_juggernaut", "storm_herald", "abyssal_sovereign")) {
     Invoke-Aseprite @(
         "-b", (Join-Path $PSScriptRoot "characters\$name.aseprite"),
         "--sheet", (Join-Path $SpriteOut "enemies\$name.png"),
@@ -65,7 +69,7 @@ foreach ($name in @("slime", "goblin", "stone_warden", "mire_colossus", "ember_t
 Write-Host "=== Exporting weapons (handled with per-layer horizontal sheets in export_helpers.lua) ==="
 
 Write-Host "=== Exporting background parallax layers ==="
-foreach ($bg in @("bg_meadow", "bg_hollow", "bg_ridge", "bg_keep")) {
+foreach ($bg in @("bg_meadow", "bg_hollow", "bg_ridge", "bg_keep", "bg_frostfang", "bg_sunken", "bg_stormspire", "bg_abyssal")) {
     Invoke-Aseprite @(
         "-b", (Join-Path $PSScriptRoot "backgrounds\$bg.aseprite"),
         "--split-layers",

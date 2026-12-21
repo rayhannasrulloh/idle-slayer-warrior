@@ -16,10 +16,26 @@
       "attack_range": 42.0,
       "attack_interval": 1.4,
       "tags": {
-        "idle":   { "from": 0, "to": 1,  "fps": 5.0 },
-        "move":   { "from": 2, "to": 5,  "fps": 8.0 },
-        "attack": { "from": 6, "to": 8,  "fps": 10.0 },
-        "dead":   { "from": 9, "to": 11, "fps": 10.0 }
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 8.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
       }
     },
     "goblin": {
@@ -38,10 +54,26 @@
       "attack_range": 46.0,
       "attack_interval": 1.15,
       "tags": {
-        "idle":   { "from": 0, "to": 1,  "fps": 5.0 },
-        "move":   { "from": 2, "to": 5,  "fps": 9.0 },
-        "attack": { "from": 6, "to": 8,  "fps": 10.0 },
-        "dead":   { "from": 9, "to": 11, "fps": 10.0 }
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 9.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
       }
     },
     "stone_warden": {
@@ -61,10 +93,26 @@
       "attack_interval": 1.85,
       "is_boss": true,
       "tags": {
-        "idle":   { "from": 0,  "to": 3,  "fps": 5.0 },
-        "move":   { "from": 4,  "to": 7,  "fps": 6.0 },
-        "attack": { "from": 8,  "to": 12, "fps": 10.0 },
-        "dead":   { "from": 13, "to": 17, "fps": 8.0 }
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
       }
     },
     "mire_colossus": {
@@ -84,10 +132,26 @@
       "attack_interval": 1.85,
       "is_boss": true,
       "tags": {
-        "idle":   { "from": 0,  "to": 3,  "fps": 5.0 },
-        "move":   { "from": 4,  "to": 7,  "fps": 6.0 },
-        "attack": { "from": 8,  "to": 12, "fps": 10.0 },
-        "dead":   { "from": 13, "to": 17, "fps": 8.0 }
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
       }
     },
     "ember_titan": {
@@ -107,10 +171,26 @@
       "attack_interval": 1.75,
       "is_boss": true,
       "tags": {
-        "idle":   { "from": 0,  "to": 3,  "fps": 5.0 },
-        "move":   { "from": 4,  "to": 7,  "fps": 6.0 },
-        "attack": { "from": 8,  "to": 12, "fps": 10.0 },
-        "dead":   { "from": 13, "to": 17, "fps": 8.0 }
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
       }
     },
     "dread_sentinel": {
@@ -130,10 +210,562 @@
       "attack_interval": 1.65,
       "is_boss": true,
       "tags": {
-        "idle":   { "from": 0,  "to": 3,  "fps": 5.0 },
-        "move":   { "from": 4,  "to": 7,  "fps": 6.0 },
-        "attack": { "from": 8,  "to": 12, "fps": 10.0 },
-        "dead":   { "from": 13, "to": 17, "fps": 8.0 }
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
+      }
+    },
+    "gloom_imp": {
+      "id": "gloom_imp",
+      "name": "Gloom Imp",
+      "sprite": "res://assets/sprites/enemies/gloom_imp.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.55,
+      "atk_mult": 1.26,
+      "gold_mult": 1.49,
+      "exp_mult": 1.44,
+      "speed": 44.0,
+      "attack_range": 44.0,
+      "attack_interval": 1.2,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 9.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "dusk_bat": {
+      "id": "dusk_bat",
+      "name": "Dusk Bat",
+      "sprite": "res://assets/sprites/enemies/dusk_bat.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.15,
+      "atk_mult": 1.14,
+      "gold_mult": 1.11,
+      "exp_mult": 1.06,
+      "speed": 52.0,
+      "attack_range": 40.0,
+      "attack_interval": 1.0,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 10.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "frost_jelly": {
+      "id": "frost_jelly",
+      "name": "Frost Jelly",
+      "sprite": "res://assets/sprites/enemies/frost_jelly.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.5,
+      "atk_mult": 1.0,
+      "gold_mult": 1.44,
+      "exp_mult": 1.39,
+      "speed": 32.0,
+      "attack_range": 42.0,
+      "attack_interval": 1.45,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 7.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "rime_wolf": {
+      "id": "rime_wolf",
+      "name": "Rime Wolf",
+      "sprite": "res://assets/sprites/enemies/rime_wolf.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.2,
+      "atk_mult": 1.4,
+      "gold_mult": 1.16,
+      "exp_mult": 1.11,
+      "speed": 58.0,
+      "attack_range": 44.0,
+      "attack_interval": 1.05,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 11.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "tide_crab": {
+      "id": "tide_crab",
+      "name": "Tide Crab",
+      "sprite": "res://assets/sprites/enemies/tide_crab.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.48,
+      "atk_mult": 1.09,
+      "gold_mult": 1.43,
+      "exp_mult": 1.37,
+      "speed": 34.0,
+      "attack_range": 40.0,
+      "attack_interval": 1.4,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 8.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "drowned_raider": {
+      "id": "drowned_raider",
+      "name": "Drowned Raider",
+      "sprite": "res://assets/sprites/enemies/drowned_raider.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.22,
+      "atk_mult": 1.31,
+      "gold_mult": 1.17,
+      "exp_mult": 1.13,
+      "speed": 42.0,
+      "attack_range": 46.0,
+      "attack_interval": 1.2,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 8.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "volt_wisp": {
+      "id": "volt_wisp",
+      "name": "Volt Wisp",
+      "sprite": "res://assets/sprites/enemies/volt_wisp.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.16,
+      "atk_mult": 1.15,
+      "gold_mult": 1.12,
+      "exp_mult": 1.07,
+      "speed": 56.0,
+      "attack_range": 48.0,
+      "attack_interval": 1.0,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 10.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "spire_lancer": {
+      "id": "spire_lancer",
+      "name": "Spire Lancer",
+      "sprite": "res://assets/sprites/enemies/spire_lancer.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.54,
+      "atk_mult": 1.25,
+      "gold_mult": 1.48,
+      "exp_mult": 1.43,
+      "speed": 44.0,
+      "attack_range": 52.0,
+      "attack_interval": 1.25,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 9.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "void_ooze": {
+      "id": "void_ooze",
+      "name": "Void Ooze",
+      "sprite": "res://assets/sprites/enemies/void_ooze.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.52,
+      "atk_mult": 1.04,
+      "gold_mult": 1.46,
+      "exp_mult": 1.41,
+      "speed": 34.0,
+      "attack_range": 42.0,
+      "attack_interval": 1.4,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 7.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "abyss_hound": {
+      "id": "abyss_hound",
+      "name": "Abyss Hound",
+      "sprite": "res://assets/sprites/enemies/abyss_hound.png",
+      "frame_w": 32,
+      "frame_h": 32,
+      "hframes": 12,
+      "ground_offset_y": 28,
+      "hp_mult": 1.18,
+      "atk_mult": 1.36,
+      "gold_mult": 1.14,
+      "exp_mult": 1.09,
+      "speed": 60.0,
+      "attack_range": 44.0,
+      "attack_interval": 1.0,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 2,
+          "to": 5,
+          "fps": 11.0
+        },
+        "attack": {
+          "from": 6,
+          "to": 8,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 9,
+          "to": 11,
+          "fps": 10.0
+        }
+      }
+    },
+    "rimeclaw_behemoth": {
+      "id": "rimeclaw_behemoth",
+      "name": "Rimeclaw Behemoth",
+      "sprite": "res://assets/sprites/enemies/rimeclaw_behemoth.png",
+      "frame_w": 80,
+      "frame_h": 80,
+      "hframes": 18,
+      "ground_offset_y": 74,
+      "hp_mult": 1.0,
+      "atk_mult": 1.0,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 26.0,
+      "attack_range": 64.0,
+      "attack_interval": 1.8,
+      "is_boss": true,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
+      }
+    },
+    "coral_juggernaut": {
+      "id": "coral_juggernaut",
+      "name": "Coral Juggernaut",
+      "sprite": "res://assets/sprites/enemies/coral_juggernaut.png",
+      "frame_w": 80,
+      "frame_h": 80,
+      "hframes": 18,
+      "ground_offset_y": 74,
+      "hp_mult": 1.0,
+      "atk_mult": 1.0,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 24.0,
+      "attack_range": 64.0,
+      "attack_interval": 1.85,
+      "is_boss": true,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
+      }
+    },
+    "storm_herald": {
+      "id": "storm_herald",
+      "name": "Storm Herald",
+      "sprite": "res://assets/sprites/enemies/storm_herald.png",
+      "frame_w": 80,
+      "frame_h": 80,
+      "hframes": 18,
+      "ground_offset_y": 74,
+      "hp_mult": 1.0,
+      "atk_mult": 1.0,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 30.0,
+      "attack_range": 64.0,
+      "attack_interval": 1.6,
+      "is_boss": true,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
+      }
+    },
+    "abyssal_sovereign": {
+      "id": "abyssal_sovereign",
+      "name": "Abyssal Sovereign",
+      "sprite": "res://assets/sprites/enemies/abyssal_sovereign.png",
+      "frame_w": 80,
+      "frame_h": 80,
+      "hframes": 18,
+      "ground_offset_y": 74,
+      "hp_mult": 1.0,
+      "atk_mult": 1.0,
+      "gold_mult": 1.0,
+      "exp_mult": 1.0,
+      "speed": 28.0,
+      "attack_range": 64.0,
+      "attack_interval": 1.65,
+      "is_boss": true,
+      "tags": {
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "fps": 5.0
+        },
+        "move": {
+          "from": 4,
+          "to": 7,
+          "fps": 6.0
+        },
+        "attack": {
+          "from": 8,
+          "to": 12,
+          "fps": 10.0
+        },
+        "dead": {
+          "from": 13,
+          "to": 17,
+          "fps": 8.0
+        }
       }
     }
   }

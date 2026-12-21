@@ -371,7 +371,7 @@ func start_promotion_trial() -> bool:
 	_transition_timer = 0.0
 	var b_hp: BigNumber = StatCalc.promo_trial_hp(next_rank)
 	var b_atk: float = StatCalc.promo_trial_atk(next_rank)
-	var actor: EnemyActor = enemy_pool.spawn("stone_warden", b_hp, b_atk, BigNumber.zero(), BigNumber.zero(), Vector2(288.0, GROUND_Y))
+	var actor: EnemyActor = enemy_pool.spawn(GameData.get_trial_boss_id(next_rank), b_hp, b_atk, BigNumber.zero(), BigNumber.zero(), Vector2(288.0, GROUND_Y))
 	if actor == null:
 		mode = MODE_FARMING
 		_promo_target_rank = -1
@@ -608,9 +608,8 @@ func _handle_boss_victory() -> void:
 	_play_sfx("boss_clear")
 	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
 
-	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	EventBus.toast_message.emit("BOSS CLEARED! Stage %d (+20 Dia)" % state.stage)
-	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
 	EventBus.wave_progress_changed.emit(0, StatCalc.stage_wave_quota(state.stage))
@@ -699,9 +698,8 @@ func _scroll_parallax(delta: float, base_speed: float) -> void:
 
 
 func _emit_full_ui_sync() -> void:
-	var zone: Dictionary = GameData.get_zone_for_stage(state.stage)
 	EventBus.currency_changed.emit()
-	EventBus.stage_changed.emit(state.stage, str(zone.get("name", "SUNLIT MEADOW")))
+	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.wave_progress_changed.emit(state.wave_kills, StatCalc.stage_wave_quota(state.stage))
 	EventBus.mode_changed.emit(mode)
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))

@@ -39,6 +39,7 @@ func _run_all() -> void:
 	_test_phase3_progression()
 	_test_phase6_promotions_and_offline()
 	_test_v020_features()
+	_test_v030_zones()
 	_test_save_manager()
 	await _test_phase5_cloud_offline()
 	await _test_combat_loop_and_pools()
@@ -398,6 +399,85 @@ func _test_v020_features() -> void:
 	_assert_eq(active_ys.size(), 2, "two AoE labels spawned")
 	_assert(absf(active_ys[0] - active_ys[1]) >= 10.0, "AoE damage labels stagger vertically")
 	dtp.free()
+
+
+func _test_v030_zones() -> void:
+	print("[3d] Testing v0.3.0 zones, mobs, drops, trial bosses, BGM & milestone quests...")
+	var expected := [
+		[21, "OBSIDIAN KEEP", "dread_sentinel"],
+		[41, "FROSTFANG PASS", "rimeclaw_behemoth"],
+		[71, "SUNKEN BASTION", "coral_juggernaut"],
+		[111, "STORMSPIRE HEIGHTS", "storm_herald"],
+		[151, "ABYSSAL THRONE", "abyssal_sovereign"],
+	]
+	for e in expected:
+		var z: Dictionary = GameData.get_zone_for_stage(int(e[0]))
+		_assert_eq(str(z.get("name", "")) + ":" + str(z.get("boss", "")), "%s:%s" % [e[1], e[2]], "zone at stage %d" % int(e[0]))
+
+	# Every stage 1-200 maps to a real zone with >= 2 mob types, a boss, a background and BGM.
+	var prev_name: String = ""
+	var zone_count: int = 0
+	var weapon_ids: Dictionary = {}
+	for w in GameData.get_weapons():
+		weapon_ids[str(w.get("id", ""))] = true
+	var prev_best_drop: int = -1
+	for stage in range(1, 201):
+		var z: Dictionary = GameData.get_zone_for_stage(stage)
+		var zname: String = str(z.get("name", ""))
+		_assert(int(z.get("from_stage", 0)) <= stage and stage <= int(z.get("to_stage", 0)), "stage %d inside its zone range" % stage)
+		if zname == prev_name:
+			continue
+		prev_name = zname
+		zone_count += 1
+		var mobs: Array = z.get("enemies", [])
+		_assert(mobs.size() >= 2, "%s has >= 2 mob types" % zname)
+		for eid in mobs + [z.get("boss", "")]:
+			var edef: Dictionary = GameData.get_enemy(str(eid))
+			_assert(not edef.is_empty(), "%s enemy defined: %s" % [zname, str(eid)])
+			_assert(ResourceLoader.exists(str(edef.get("sprite", ""))), "%s sprite exists: %s" % [zname, str(eid)])
+		for layer in ["sky", "far_mountains", "mid_trees", "ground"]:
+			var bg_path: String = "res://assets/sprites/backgrounds/%s_%s.png" % [str(z.get("bg", "")), layer]
+			_assert(ResourceLoader.exists(bg_path), "%s background layer: %s" % [zname, layer])
+		_assert(ResourceLoader.exists("res://assets/audio/%s.wav" % str(z.get("bgm", ""))), "%s BGM exists" % zname)
+		var best_drop: int = -1
+		for wid in z.get("drop_weapons", []):
+			_assert(weapon_ids.has(str(wid)), "%s drop is a real weapon: %s" % [zname, str(wid)])
+			best_drop = maxi(best_drop, GameData.get_weapon_index(str(wid)))
+		_assert(best_drop >= prev_best_drop, "%s best drop does not regress" % zname)
+		prev_best_drop = best_drop
+	_assert_eq(zone_count, 8, "8 zones cover stages 1-200")
+	_assert(str(GameData.get_zone_for_stage(151).get("drop_weapons", [])).contains("mythic"), "Abyssal Throne drops Mythic")
+	_assert(str(GameData.get_zone_for_stage(111).get("drop_weapons", [])).contains("legendary"), "Stormspire drops Legendary")
+
+	# Stage 200+ loops the last zone with a +N suffix.
+	_assert_eq(GameData.get_zone_name(150), "STORMSPIRE HEIGHTS", "no suffix before loop")
+	_assert_eq(GameData.get_zone_name(200), "ABYSSAL THRONE", "stage 200 has no suffix")
+	_assert_eq(GameData.get_zone_name(201), "ABYSSAL THRONE +1", "stage 201 is +1")
+	_assert_eq(GameData.get_zone_name(250), "ABYSSAL THRONE +1", "stage 250 is +1")
+	_assert_eq(GameData.get_zone_name(251), "ABYSSAL THRONE +2", "stage 251 is +2")
+	_assert_eq(str(GameData.get_zone_for_stage(5000).get("boss", "")), "abyssal_sovereign", "deep loop keeps last boss")
+
+	# Promotion trials fight the boss of the rank's recommended zone.
+	for rank in range(1, GameData.get_promotions().size()):
+		var rec: int = int(GameData.get_promotion(rank).get("rec_stage", 1))
+		var want: String = str(GameData.get_zone_for_stage(rec).get("boss", ""))
+		_assert_eq(GameData.get_trial_boss_id(rank), want, "trial boss for rank %d matches rec zone" % rank)
+	_assert_eq(GameData.get_trial_boss_id(GameData.get_promotions().size() - 1), "abyssal_sovereign", "Mythril trial is the Abyssal Sovereign")
+
+	# Milestone quests: >= 25, last one requires Mythril, promotion_rank metric works.
+	var quests: Array = GameData.get_quests()
+	_assert(quests.size() >= 25, ">= 25 milestone quests (got %d)" % quests.size())
+	var last_q: Dictionary = quests[quests.size() - 1]
+	_assert_eq(str(last_q.get("metric", "")), "promotion_rank", "last quest uses promotion_rank")
+	_assert_eq(int(last_q.get("target", 0)), GameData.get_promotions().size() - 1, "last quest requires Mythril")
+	var qst := GameState.create_default()
+	qst.promotion_rank = 3
+	_assert_eq(QuestSystem.get_metric_value(qst, "promotion_rank"), 3, "promotion_rank metric reads state")
+	var qids: Dictionary = {}
+	for q in quests:
+		var qid: String = str(q.get("id", ""))
+		_assert(not qids.has(qid), "quest id unique: %s" % qid)
+		qids[qid] = true
 
 
 func _test_save_manager() -> void:

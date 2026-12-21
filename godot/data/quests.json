@@ -89,6 +89,168 @@
       "target": 10,
       "reward_type": "diamonds",
       "reward_amount": 150
+    },
+    {
+      "id": "q_promo_copper",
+      "title": "Copper Oath",
+      "desc": "Earn the Copper promotion.",
+      "metric": "promotion_rank",
+      "target": 1,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_stage_20",
+      "title": "Ridge Breaker",
+      "desc": "Reach Stage 20.",
+      "metric": "max_stage_reached",
+      "target": 20,
+      "reward_type": "diamonds",
+      "reward_amount": 100
+    },
+    {
+      "id": "q_level_25",
+      "title": "Tempered",
+      "desc": "Reach Character Lv.25.",
+      "metric": "level",
+      "target": 25,
+      "reward_type": "shards",
+      "reward_amount": 30
+    },
+    {
+      "id": "q_promo_iron",
+      "title": "Iron Oath",
+      "desc": "Earn the Iron promotion.",
+      "metric": "promotion_rank",
+      "target": 2,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_stage_40",
+      "title": "Keep Stormer",
+      "desc": "Clear Obsidian Keep (reach Stage 41).",
+      "metric": "max_stage_reached",
+      "target": 41,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_kills_1000",
+      "title": "Thousand Cuts",
+      "desc": "Defeat 1,000 monsters.",
+      "metric": "total_kills",
+      "target": 1000,
+      "reward_type": "shards",
+      "reward_amount": 40
+    },
+    {
+      "id": "q_level_50",
+      "title": "Veteran",
+      "desc": "Reach Character Lv.50.",
+      "metric": "level",
+      "target": 50,
+      "reward_type": "shards",
+      "reward_amount": 50
+    },
+    {
+      "id": "q_promo_bronze",
+      "title": "Bronze Oath",
+      "desc": "Earn the Bronze promotion.",
+      "metric": "promotion_rank",
+      "target": 3,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_stage_70",
+      "title": "Pass Walker",
+      "desc": "Cross Frostfang Pass (reach Stage 71).",
+      "metric": "max_stage_reached",
+      "target": 71,
+      "reward_type": "diamonds",
+      "reward_amount": 100
+    },
+    {
+      "id": "q_bosses_100",
+      "title": "Warden Bane",
+      "desc": "Defeat 100 Stage Bosses.",
+      "metric": "bosses_defeated",
+      "target": 100,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_promo_silver",
+      "title": "Silver Oath",
+      "desc": "Earn the Silver promotion.",
+      "metric": "promotion_rank",
+      "target": 4,
+      "reward_type": "diamonds",
+      "reward_amount": 100
+    },
+    {
+      "id": "q_stage_110",
+      "title": "Tide Breaker",
+      "desc": "Raise Sunken Bastion (reach Stage 111).",
+      "metric": "max_stage_reached",
+      "target": 111,
+      "reward_type": "diamonds",
+      "reward_amount": 120
+    },
+    {
+      "id": "q_level_100",
+      "title": "Champion",
+      "desc": "Reach Character Lv.100.",
+      "metric": "level",
+      "target": 100,
+      "reward_type": "shards",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_promo_gold",
+      "title": "Gold Oath",
+      "desc": "Earn the Gold promotion.",
+      "metric": "promotion_rank",
+      "target": 5,
+      "reward_type": "diamonds",
+      "reward_amount": 120
+    },
+    {
+      "id": "q_stage_150",
+      "title": "Storm Rider",
+      "desc": "Scale Stormspire Heights (reach Stage 151).",
+      "metric": "max_stage_reached",
+      "target": 151,
+      "reward_type": "diamonds",
+      "reward_amount": 150
+    },
+    {
+      "id": "q_level_150",
+      "title": "Living Legend",
+      "desc": "Reach Character Lv.150.",
+      "metric": "level",
+      "target": 150,
+      "reward_type": "shards",
+      "reward_amount": 100
+    },
+    {
+      "id": "q_stage_200",
+      "title": "Throne Breaker",
+      "desc": "Reach Stage 200.",
+      "metric": "max_stage_reached",
+      "target": 200,
+      "reward_type": "diamonds",
+      "reward_amount": 200
+    },
+    {
+      "id": "q_promo_mythril",
+      "title": "Mythril Oath",
+      "desc": "Earn the Mythril promotion.",
+      "metric": "promotion_rank",
+      "target": 6,
+      "reward_type": "diamonds",
+      "reward_amount": 200
     }
   ]
 }
