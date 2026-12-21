@@ -5,7 +5,7 @@ extends Control
 ## with smooth eased progress, animated hero idle sprite, and fade transition.
 
 const TARGET_SCENE: String = "res://src/ui/SafeAreaRoot.tscn"
-const VERSION_LABEL: String = "v0.2.0"
+const VERSION_LABEL: String = "v0.2.1"
 const MIN_DISPLAY_SEC: float = 1.05
 const FADE_OUT_SEC: float = 0.24
 const TIPS: PackedStringArray = [

@@ -30,7 +30,7 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — v0.2.0 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — v0.2.1 Headless Tests ===")
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript

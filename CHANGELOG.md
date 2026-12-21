@@ -2,7 +2,7 @@
 
 All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-21
 
 ### Fixed
 - **Cloud sync never chose the newer cloud save:** the local save was compared using a timestamp stamped "now", so it always won. It now uses the time of the last real local write, and the combat scene rebuilds (weapon, skills, biome) when a cloud save is loaded.
