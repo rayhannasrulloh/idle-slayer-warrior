@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #f5f7ff;
+	background-color: #14101f;
+	font-family: "Courier New", monospace;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: fixed;
+	inset: 0;
+	background: radial-gradient(circle at 50% 30%, #2f2647 0%, #14101f 68%);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	padding: 24px;
+	visibility: hidden;
+	z-index: 10;
+	transition: opacity 0.25s ease;
+}
+
+#status.fading {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.boot-card {
+	width: min(304px, 90vw);
+	background: #1f1a33;
+	border: 2px solid #433963;
+	box-shadow: 0 0 0 2px #14101f, 0 12px 32px rgba(0, 0, 0, 0.55);
+	padding: 22px 18px;
+	text-align: center;
+	box-sizing: border-box;
+}
+
+#status-splash {
+	width: 56px;
+	height: 56px;
+	image-rendering: pixelated;
+	margin: 0 auto 12px auto;
+	display: block;
+	animation: bob 1.4s steps(4, end) infinite;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+@keyframes bob {
+	0%, 100% { transform: translateY(0px); }
+	50% { transform: translateY(-4px); }
+}
+
+.boot-title {
+	color: #fce47e;
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: 1px;
+	text-shadow: 2px 2px 0 #14101f;
+	line-height: 1.15;
+}
+
+.boot-sub {
+	color: #f27c3d;
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: 2px;
+	text-shadow: 2px 2px 0 #14101f;
+	margin-bottom: 6px;
+}
+
+.boot-ver {
+	color: #b5b1c9;
+	font-size: 10px;
+	margin-bottom: 18px;
+}
+
+.boot-meta {
+	display: flex;
+	justify-content: space-between;
+	font-size: 10px;
+	color: #f5f7ff;
+	margin-bottom: 6px;
+}
+
+#boot-pct {
+	color: #fce47e;
+	font-weight: 700;
+}
+
+.boot-bar-bg {
+	width: 100%;
+	height: 14px;
+	background: #14101f;
+	border: 1px solid #433963;
+	padding: 2px;
+	box-sizing: border-box;
+}
+
+#boot-bar-fill {
+	height: 100%;
+	width: 4%;
+	background: linear-gradient(180deg, #fce47e 0%, #e6a835 45%, #b86c25 100%);
+	transition: width 0.12s linear;
+}
+
+.boot-tip {
+	margin-top: 14px;
+	font-size: 9px;
+	color: #87809e;
+	line-height: 1.4;
+}
+
+#status-notice {
+	display: none;
+	margin-top: 14px;
+	background-color: #4f1b2b;
+	border: 1px solid #d14045;
+	color: #f5f7ff;
+	font-size: 11px;
+	line-height: 1.35;
+	padding: 10px;
+	text-align: center;
+	word-break: break-word;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<div class="boot-card">
+				<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="IDLE SLAYER WARRIOR">
+				<div class="boot-title">IDLE SLAYER</div>
+				<div class="boot-sub">WARRIOR</div>
+				<div class="boot-ver">IDLE ACTION RPG | v0.2.0</div>
+				<div class="boot-meta">
+					<span id="boot-label">LOADING ENGINE...</span>
+					<span id="boot-pct">0%</span>
+				</div>
+				<div class="boot-bar-bg">
+					<div id="boot-bar-fill"></div>
+				</div>
+				<div class="boot-tip" id="boot-tip">Downloading game assets...</div>
+				<div id="status-notice"></div>
+			</div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const barFill = document.getElementById('boot-bar-fill');
+	const bootLabel = document.getElementById('boot-label');
+	const bootPct = document.getElementById('boot-pct');
+	const bootTip = document.getElementById('boot-tip');
+	const statusNotice = document.getElementById('status-notice');
+
+	const tips = [
+		'TIP: Combine 5 matching weapons to forge the next grade!',
+		'TIP: Challenge Promotion Trials to multiply ATK & HP!',
+		'TIP: Passive skills use 0 MP and boost DPS nonstop.',
+		'TIP: Toggle SFX & BGM anytime inside the RANK menu.',
+	];
+	bootTip.textContent = tips[Math.floor(Math.random() * tips.length)];
+
+	let initializing = true;
+
+	function setStatusMode(mode) {
+		if (!initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			initializing = false;
+			statusOverlay.classList.add('fading');
+			setTimeout(() => statusOverlay.remove(), 260);
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		const msg = err instanceof Error ? err.message : String(err || 'An unknown error occurred.');
+		statusNotice.textContent = msg;
+		bootLabel.textContent = 'LOAD FAILED';
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		displayFailureNotice('Missing required Web features: ' + missing.join(', '));
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.min(100, Math.round((current / total) * 100));
+					barFill.style.width = pct + '%';
+					bootPct.textContent = pct + '%';
+					const curMb = (current / (1024 * 1024)).toFixed(1);
+					const totMb = (total / (1024 * 1024)).toFixed(1);
+					bootLabel.textContent = curMb + ' / ' + totMb + ' MB';
+				} else {
+					bootLabel.textContent = 'STARTING...';
+				}
+			},
+		}).then(() => {
+			barFill.style.width = '100%';
+			bootPct.textContent = '100%';
+			bootLabel.textContent = 'READY!';
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

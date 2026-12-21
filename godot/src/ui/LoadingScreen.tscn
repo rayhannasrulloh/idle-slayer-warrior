@@ -1,0 +1,222 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/ui/LoadingScreen.gd" id="1_load"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_sky.png" id="2_sky"]
+[ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_far_mountains.png" id="3_mtn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hero/hero.png" id="4_hero"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/panel_9slice.png" id="5_panel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons/weapon_legendary.png" id="6_blade"]
+
+[sub_resource type="Gradient" id="Grad_fade"]
+offsets = PackedFloat32Array(0, 0.52, 0.72, 1)
+colors = PackedColorArray(0.0784314, 0.0627451, 0.121569, 0.18, 0.0784314, 0.0627451, 0.121569, 0.65, 0.0784314, 0.0627451, 0.121569, 1, 0.0784314, 0.0627451, 0.121569, 1)
+
+[sub_resource type="GradientTexture2D" id="GradTex_fade"]
+gradient = SubResource("Grad_fade")
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBox_panel"]
+texture = ExtResource("5_panel")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+
+[node name="LoadingScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_load")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0784314, 0.0627451, 0.121569, 1)
+
+[node name="SkyArt" type="TextureRect" parent="."]
+modulate = Color(1, 1, 1, 0.68)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 360.0
+grow_horizontal = 2
+texture = ExtResource("2_sky")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MountainArt" type="TextureRect" parent="."]
+modulate = Color(1, 1, 1, 0.58)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 48.0
+offset_bottom = 380.0
+grow_horizontal = 2
+texture = ExtResource("3_mtn")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Vignette" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradTex_fade")
+expand_mode = 1
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterWrap" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Column" type="VBoxContainer" parent="SafeMargin/CenterWrap"]
+custom_minimum_size = Vector2(304, 420)
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 14
+
+[node name="HeroFrame" type="Control" parent="SafeMargin/CenterWrap/Column"]
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Glow" type="ColorRect" parent="SafeMargin/CenterWrap/Column/HeroFrame"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 80.0
+offset_right = 70.0
+offset_bottom = 86.0
+color = Color(0.0784314, 0.0627451, 0.121569, 0.55)
+
+[node name="HeroSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/Column/HeroFrame"]
+position = Vector2(48, 46)
+scale = Vector2(2, 2)
+texture = ExtResource("4_hero")
+hframes = 21
+
+[node name="SwordSprite" type="Sprite2D" parent="SafeMargin/CenterWrap/Column/HeroFrame/HeroSprite"]
+position = Vector2(6, 5)
+rotation = -0.314159
+texture = ExtResource("6_blade")
+centered = false
+offset = Vector2(-5, -8)
+
+[node name="TitleBlock" type="VBoxContainer" parent="SafeMargin/CenterWrap/Column"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleTop" type="Label" parent="SafeMargin/CenterWrap/Column/TitleBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.988235, 0.894118, 0.494118, 1)
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 24
+text = "IDLE SLAYER"
+horizontal_alignment = 1
+
+[node name="TitleSub" type="Label" parent="SafeMargin/CenterWrap/Column/TitleBlock"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94902, 0.486275, 0.239216, 1)
+theme_override_colors/font_outline_color = Color(0.0784314, 0.0627451, 0.121569, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "WARRIOR"
+horizontal_alignment = 1
+
+[node name="VersionLabel" type="Label" parent="SafeMargin/CenterWrap/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.709804, 0.694118, 0.788235, 1)
+theme_override_font_sizes/font_size = 9
+text = "IDLE ACTION RPG  |  v0.2.0"
+horizontal_alignment = 1
+
+[node name="LoadCard" type="PanelContainer" parent="SafeMargin/CenterWrap/Column"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_styles/panel = SubResource("StyleBox_panel")
+
+[node name="Body" type="VBoxContainer" parent="SafeMargin/CenterWrap/Column/LoadCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Row" type="HBoxContainer" parent="SafeMargin/CenterWrap/Column/LoadCard/Body"]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="SafeMargin/CenterWrap/Column/LoadCard/Body/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.960784, 0.968627, 1, 1)
+theme_override_font_sizes/font_size = 9
+text = "INITIALIZING..."
+
+[node name="Pct" type="Label" parent="SafeMargin/CenterWrap/Column/LoadCard/Body/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.988235, 0.894118, 0.494118, 1)
+theme_override_font_sizes/font_size = 9
+text = "0%"
+horizontal_alignment = 2
+
+[node name="BarBg" type="ColorRect" parent="SafeMargin/CenterWrap/Column/LoadCard/Body"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+color = Color(0.0784314, 0.0627451, 0.121569, 1)
+
+[node name="Fill" type="ColorRect" parent="SafeMargin/CenterWrap/Column/LoadCard/Body/BarBg"]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
+color = Color(0.901961, 0.658824, 0.207843, 1)
+
+[node name="Shine" type="ColorRect" parent="SafeMargin/CenterWrap/Column/LoadCard/Body/BarBg/Fill"]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+anchor_bottom = 0.35
+color = Color(0.988235, 0.894118, 0.494118, 1)
+
+[node name="TipLabel" type="Label" parent="SafeMargin/CenterWrap/Column"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.529412, 0.501961, 0.619608, 1)
+theme_override_font_sizes/font_size = 8
+text = "TIP: Combine 5 matching weapons to forge the next grade!"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="FadeRect" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0784314, 0.0627451, 0.121569, 0)

@@ -65,7 +65,8 @@ $html = $html.Replace('<script src="index.js"></script>', "<script src=`"$prefix
 $html = $html.Replace('"executable":"index"', "`"executable`":`"$prefix`"")
 $html = $html.Replace('"index.pck"', "`"$prefix.pck`"")
 $html = $html.Replace('"index.wasm"', "`"$prefix.wasm`"")
-[IO.File]::WriteAllText($htmlPath, $html, [Text.Encoding]::UTF8)
+$utf8NoBom = New-Object Text.UTF8Encoding($false)
+[IO.File]::WriteAllText($htmlPath, $html, $utf8NoBom)
 
 $meta = @{
     version  = $Version
@@ -73,7 +74,7 @@ $meta = @{
     prefix   = $prefix
     built_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 } | ConvertTo-Json
-[IO.File]::WriteAllText((Join-Path $OutDir "version.json"), $meta, [Text.Encoding]::UTF8)
+[IO.File]::WriteAllText((Join-Path $OutDir "version.json"), $meta, $utf8NoBom)
 
 Copy-Item $VercelConfig (Join-Path $OutDir "vercel.json") -Force
 
