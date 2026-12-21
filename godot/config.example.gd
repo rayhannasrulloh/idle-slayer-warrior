@@ -1,4 +1,3 @@
-class_name AppConfig
 extends RefCounted
 ## Copy this file to `res://config.gd` to enable optional Supabase cloud sync.
 ## `res://config.gd` is gitignored so credentials are never committed.
@@ -9,7 +8,3 @@ extends RefCounted
 
 const SUPABASE_URL: String = ""
 const SUPABASE_ANON_KEY: String = ""
-
-
-static func is_cloud_enabled() -> bool:
-	return not SUPABASE_URL.strip_edges().is_empty() and not SUPABASE_ANON_KEY.strip_edges().is_empty()

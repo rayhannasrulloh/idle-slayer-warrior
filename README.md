@@ -25,7 +25,11 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 2. Leave `godot/config.gd` absent (or blank `SUPABASE_URL`) to run automatically in `LOCAL_ONLY` mode (`user://save.json`).
 3. Press **Play**.
 
-To enable cloud saves later, copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase project URL and `anon` (publishable) key. Never commit `service_role` keys.
+To enable cloud saves and the public leaderboard:
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql) in the **SQL Editor** (creates `player_saves` and `leaderboard_entries` with RLS enabled).
+2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
+3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.
+4. Optional: add repository Secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` so `.github/workflows/supabase-keepalive.yml` pings the project every 3 days (prevents free-tier 7-day auto-pause; safe no-op if secrets are unset).
 
 ### Regenerating / Exporting Pixel Art (Optional)
 

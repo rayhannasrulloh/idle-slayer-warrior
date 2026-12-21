@@ -5,34 +5,90 @@ extends Node
 
 const DEFAULT_SAVE_PATH: String = "user://save.json"
 const AUTOSAVE_INTERVAL: float = 10.0
+const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "summon", "combine", "pause", "close", "manual"]
 
 var state: GameState = GameState.create_default()
 var mode_label: String = "LOCAL_ONLY"
+var had_local_save: bool = false
 var _autosave_accum: float = 0.0
 
 
 func _ready() -> void:
 	mode_label = "CLOUD" if AppConfig.is_cloud_enabled() else "LOCAL_ONLY"
-	load_game()
+	had_local_save = load_game()
+	if AppConfig.is_cloud_enabled():
+		call_deferred("_bind_cloud")
+
+
+func _bind_cloud() -> void:
+	var cloud: Node = get_node_or_null("/root/SupabaseClient")
+	if cloud == null or not bool(cloud.call("is_enabled")):
+		return
+	cloud.call("set_remote_save_callback", _on_remote_save_loaded)
+	cloud.call("pull_save")
+
+
+func _on_remote_save_loaded(remote_dict: Dictionary) -> void:
+	var cloud: Node = get_node_or_null("/root/SupabaseClient")
+	var winner: String = "local"
+	if cloud != null:
+		winner = str(cloud.call("choose_newer_save", state.to_dict(), remote_dict, had_local_save))
+	if winner == "remote":
+		state.apply_dict(remote_dict)
+		save_to_path(state, DEFAULT_SAVE_PATH)
+		had_local_save = true
+		EventBus.currency_changed.emit()
+		EventBus.stats_changed.emit()
+		EventBus.equipment_changed.emit()
+		EventBus.skills_changed.emit()
+		EventBus.quests_changed.emit()
+		EventBus.toast_message.emit("Cloud save synced!")
 
 
 func _process(delta: float) -> void:
 	_autosave_accum += delta
 	if _autosave_accum >= AUTOSAVE_INTERVAL:
 		_autosave_accum = 0.0
-		save_game()
+		save_game(DEFAULT_SAVE_PATH, "auto")
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		save_game()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game(DEFAULT_SAVE_PATH, "close")
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		save_game(DEFAULT_SAVE_PATH, "pause")
 
 
-func save_game(path: String = DEFAULT_SAVE_PATH) -> bool:
+func save_game(path: String = DEFAULT_SAVE_PATH, reason: String = "auto") -> bool:
 	var ok: bool = save_to_path(state, path)
 	if ok:
+		if path == DEFAULT_SAVE_PATH:
+			had_local_save = true
+			_notify_cloud_dirty(reason)
 		EventBus.save_completed.emit()
 	return ok
+
+
+func sync_cloud_now() -> bool:
+	var cloud: Node = get_node_or_null("/root/SupabaseClient")
+	if cloud == null or not bool(cloud.call("is_enabled")):
+		return false
+	save_to_path(state, DEFAULT_SAVE_PATH)
+	had_local_save = true
+	cloud.call("sync_now", state.to_dict(), {
+		"max_stage_reached": maxi(1, state.max_stage_reached),
+		"level": maxi(1, state.level),
+		"bosses_defeated": maxi(0, state.bosses_defeated),
+	})
+	return true
+
+
+func _notify_cloud_dirty(reason: String) -> void:
+	var cloud: Node = get_node_or_null("/root/SupabaseClient")
+	if cloud == null or not bool(cloud.call("is_enabled")):
+		return
+	var immediate: bool = IMMEDIATE_SYNC_REASONS.has(reason)
+	cloud.call("mark_dirty", reason, immediate)
 
 
 func load_game(path: String = DEFAULT_SAVE_PATH) -> bool:

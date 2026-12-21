@@ -547,9 +547,22 @@ visible = false
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Footer" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
+[node name="Footer" type="HBoxContainer" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body"]
 layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.529412, 0.501961, 0.619608, 1)
 theme_override_font_sizes/font_size = 8
 text = "LOCAL_ONLY | DPS 24.2 | Stage 1"
-horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RankBtn" type="Button" parent="SafeMargin/CenterWrap/ContentColumn/BottomPanel/Body/Footer"]
+custom_minimum_size = Vector2(44, 18)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+theme_override_styles/normal = SubResource("StyleBox_btn")
+theme_override_styles/hover = SubResource("StyleBox_btn")
+text = "RANK"

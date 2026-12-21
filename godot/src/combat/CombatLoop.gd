@@ -287,7 +287,7 @@ func start_boss_fight() -> bool:
 func set_auto_boss(enabled: bool) -> void:
 	state.auto_boss = enabled
 	if auto_save_on_events:
-		SaveManager.save_game()
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "auto")
 	if enabled and mode == MODE_FARMING and state.wave_kills >= StatCalc.stage_wave_quota(state.stage):
 		start_boss_fight()
 
@@ -505,7 +505,7 @@ func _handle_boss_victory() -> void:
 	if StatCalc.unlocked_skill_slots(state) != prev_unlocked:
 		refresh_skills()
 	if auto_save_on_events:
-		SaveManager.save_game()
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "boss_clear")
 
 
 func _handle_boss_timeout() -> void:

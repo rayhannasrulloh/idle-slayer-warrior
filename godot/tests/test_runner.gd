@@ -6,6 +6,7 @@ var _passed: int = 0
 var _failed: int = 0
 var _save_mgr_script: GDScript
 var _combat_loop_script: GDScript
+var _supabase_script: GDScript
 
 
 func _init() -> void:
@@ -29,13 +30,15 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== IDLE SLAYER WARRIOR — Phase 2 & 3 Headless Tests ===")
+	print("=== IDLE SLAYER WARRIOR — Phase 2, 3 & 5 Headless Tests ===")
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
+	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript
 	_test_bignumber()
 	_test_stat_calc()
 	_test_phase3_progression()
 	_test_save_manager()
+	await _test_phase5_cloud_offline()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -295,8 +298,32 @@ func _test_save_manager() -> void:
 		DirAccess.remove_absolute(abs_path)
 
 
+func _test_phase5_cloud_offline() -> void:
+	print("[5/6] Testing SupabaseClient LOCAL_ONLY & Sync Conflict Rules...")
+	_assert(not AppConfig.is_cloud_enabled(), "AppConfig defaults to LOCAL_ONLY when config.gd is absent")
+
+	var client: Node = _supabase_script.new()
+	root.add_child(client)
+	await process_frame
+	client.call("configure", "", "", "user://test_sb_sess.json")
+	_assert(not bool(client.call("is_enabled")), "empty config disables cloud client")
+	_assert_eq(str(client.get("status_text")), "LOCAL_ONLY", "status is LOCAL_ONLY")
+	client.call("mark_dirty", "boss_clear", true)
+	_assert(not bool(client.call("is_busy")), "LOCAL_ONLY mark_dirty makes zero network calls")
+
+	# Conflict resolution rules
+	_assert_eq(str(_supabase_script.call("choose_newer_save", {}, { "last_save_unix": 100 }, false)), "remote", "missing local save pulls remote")
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 100 }, { "last_save_unix": 200 }, true)), "remote", "newer remote wins")
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 300 }, { "last_save_unix": 200 }, true)), "local", "newer local wins")
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 200, "max_stage_reached": 2 }, { "last_save_unix": 200, "max_stage_reached": 5 }, true)), "remote", "tie timestamp breaks by higher stage")
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 200, "max_stage_reached": 5 }, {}, true)), "local", "empty remote keeps local")
+
+	client.queue_free()
+	await process_frame
+
+
 func _test_combat_loop_and_pools() -> void:
-	print("[5/5] Testing CombatLoop, Object Pools, All Skill Types, Boss Progression...")
+	print("[6/6] Testing CombatLoop, Object Pools, All Skill Types, Boss Progression...")
 	var loop: Node2D = _combat_loop_script.new()
 	var mode_boss: String = str(_combat_loop_script.get_script_constant_map()["MODE_BOSS"])
 	var mode_farming: String = str(_combat_loop_script.get_script_constant_map()["MODE_FARMING"])

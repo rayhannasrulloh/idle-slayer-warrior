@@ -70,6 +70,16 @@ var _btn_s1: Button
 var _btn_s10: Button
 
 var _lbl_footer: Label
+var _btn_rank: Button
+
+# Cloud / Leaderboard popup refs
+var _cloud_overlay: Control
+var _lbl_cloud_status: Label
+var _edit_display_name: LineEdit
+var _btn_cloud_sync: Button
+var _btn_cloud_refresh: Button
+var _lb_list: VBoxContainer
+var _style_panel: StyleBoxTexture
 
 
 func _ready() -> void:
@@ -82,6 +92,7 @@ func _ready() -> void:
 	_rebuild_skill_tab()
 	_build_summon_tab()
 	_rebuild_quest_tab()
+	_build_cloud_popup()
 	_connect_signals()
 
 	if _combat != null:
@@ -111,6 +122,7 @@ func _process(delta: float) -> void:
 
 
 func _load_styles() -> void:
+	_style_panel = _make_style("res://assets/sprites/ui/panel_9slice.png", 6)
 	_style_tab_active = _make_style("res://assets/sprites/ui/tab_active.png", 5)
 	_style_tab_inactive = _make_style("res://assets/sprites/ui/tab_inactive.png", 5)
 	_style_btn = _make_style("res://assets/sprites/ui/btn_normal.png", 6)
@@ -167,7 +179,8 @@ func _cache_nodes() -> void:
 		btn.pressed.connect(_select_tab.bind(t))
 		_tab_pages[t] = bp.get_node("Body/TabScroll/TabStack/Page_" + t) as Control
 
-	_lbl_footer = bp.get_node("Body/Footer") as Label
+	_lbl_footer = bp.get_node("Body/Footer/Label") as Label
+	_btn_rank = bp.get_node("Body/Footer/RankBtn") as Button
 
 
 func _clear_container(node: Node) -> void:
@@ -586,6 +599,9 @@ func _connect_signals() -> void:
 	EventBus.quests_changed.connect(_on_quests_changed)
 	EventBus.toast_message.connect(_show_toast)
 	EventBus.save_completed.connect(_on_save_completed)
+	EventBus.cloud_status_changed.connect(_on_cloud_status_changed)
+	EventBus.leaderboard_updated.connect(_on_leaderboard_updated)
+	_btn_rank.pressed.connect(_open_cloud_popup)
 
 
 func _select_tab(tab_name: String) -> void:
@@ -666,7 +682,7 @@ func _on_combine_weapon(wid: String) -> void:
 		_rebuild_equip_tab()
 		_refresh_tab_badges()
 		_update_footer()
-		SaveManager.save_game()
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
 
 
 func _on_batch_combine() -> void:
@@ -679,7 +695,7 @@ func _on_batch_combine() -> void:
 		_rebuild_equip_tab()
 		_refresh_tab_badges()
 		_update_footer()
-		SaveManager.save_game()
+		SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "combine")
 
 
 func _on_switch_preset(preset_idx: int) -> void:
@@ -726,7 +742,7 @@ func _on_summon_weapons(count: int) -> void:
 	_refresh_tab_badges()
 	_update_footer()
 	EventBus.quests_changed.emit()
-	SaveManager.save_game()
+	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
 func _on_summon_skills(count: int) -> void:
@@ -745,7 +761,7 @@ func _on_summon_skills(count: int) -> void:
 	_refresh_summon_buttons()
 	_refresh_tab_badges()
 	EventBus.quests_changed.emit()
-	SaveManager.save_game()
+	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "summon")
 
 
 func _on_claim_quest(qid: String) -> void:
@@ -1016,6 +1032,190 @@ func _update_footer() -> void:
 	var buff_bonus: float = _combat.get_active_buff_atk_bonus() if _combat != null else 0.0
 	var dps: String = StatCalc.estimated_dps(_state, buff_bonus).format(1)
 	var saved_tag: String = " | Saved" if _save_flash_timer > 0.0 else ""
-	_lbl_footer.text = "%s | DPS %s | Stage %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
+	_lbl_footer.text = "%s | DPS %s | STG %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
 	if _combat != null and _combat.mode != CombatLoop.MODE_BOSS:
 		_btn_boss.text = "BOSS"
+
+
+func _build_cloud_popup() -> void:
+	var root_ctrl := get_parent() as Control
+	if root_ctrl == null:
+		return
+	_cloud_overlay = ColorRect.new()
+	_cloud_overlay.color = Color(0.05, 0.04, 0.09, 0.80)
+	_cloud_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cloud_overlay.visible = false
+	_cloud_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	root_ctrl.add_child.call_deferred(_cloud_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cloud_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(316, 400)
+	panel.add_theme_stylebox_override("panel", _style_panel)
+	center.add_child(panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+
+	var hdr := HBoxContainer.new()
+	var title := Label.new()
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
+	title.text = "CLOUD & LEADERBOARD"
+	var close_btn := _make_btn("X", Vector2(28, 22), 8)
+	close_btn.pressed.connect(_close_cloud_popup)
+	hdr.add_child(title)
+	hdr.add_child(close_btn)
+	vb.add_child(hdr)
+
+	_lbl_cloud_status = Label.new()
+	_lbl_cloud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_cloud_status.add_theme_font_size_override("font_size", 8)
+	_lbl_cloud_status.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
+	vb.add_child(_lbl_cloud_status)
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 4)
+	_edit_display_name = LineEdit.new()
+	_edit_display_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_display_name.max_length = 20
+	_edit_display_name.placeholder_text = "Display name"
+	_edit_display_name.text = str(SupabaseClient.display_name)
+	_edit_display_name.add_theme_font_size_override("font_size", 8)
+	name_row.add_child(_edit_display_name)
+	_btn_cloud_sync = _make_btn("SYNC NOW", Vector2(82, 24), 8)
+	_btn_cloud_sync.pressed.connect(_on_cloud_sync_pressed)
+	name_row.add_child(_btn_cloud_sync)
+	vb.add_child(name_row)
+
+	var lb_hdr := HBoxContainer.new()
+	var lb_title := Label.new()
+	lb_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lb_title.add_theme_font_size_override("font_size", 9)
+	lb_title.add_theme_color_override("font_color", Color(0.44, 0.78, 0.91))
+	lb_title.text = "TOP SLAYERS"
+	_btn_cloud_refresh = _make_btn("REFRESH", Vector2(72, 22), 8)
+	_btn_cloud_refresh.pressed.connect(_on_cloud_refresh_pressed)
+	lb_hdr.add_child(lb_title)
+	lb_hdr.add_child(_btn_cloud_refresh)
+	vb.add_child(lb_hdr)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+
+	_lb_list = VBoxContainer.new()
+	_lb_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lb_list.add_theme_constant_override("separation", 3)
+	scroll.add_child(_lb_list)
+
+	if root_ctrl.has_method("register_back_handler"):
+		root_ctrl.call("register_back_handler", _handle_popup_back)
+	_refresh_cloud_popup()
+
+
+func _handle_popup_back() -> bool:
+	if _cloud_overlay != null and _cloud_overlay.visible:
+		_close_cloud_popup()
+		return true
+	return false
+
+
+func _open_cloud_popup() -> void:
+	if _cloud_overlay == null:
+		return
+	_cloud_overlay.visible = true
+	_edit_display_name.text = str(SupabaseClient.display_name)
+	_refresh_cloud_popup()
+	if SupabaseClient.is_enabled():
+		SupabaseClient.fetch_leaderboard(10)
+
+
+func _close_cloud_popup() -> void:
+	if _cloud_overlay != null:
+		_cloud_overlay.visible = false
+
+
+func _on_cloud_sync_pressed() -> void:
+	var raw_name: String = _edit_display_name.text.strip_edges()
+	if raw_name.length() >= 2:
+		SupabaseClient.display_name = raw_name.left(20)
+	if not SaveManager.sync_cloud_now():
+		_show_toast("LOCAL_ONLY: configure godot/config.gd")
+		return
+	_refresh_cloud_popup()
+
+
+func _on_cloud_refresh_pressed() -> void:
+	if not SupabaseClient.is_enabled():
+		_show_toast("LOCAL_ONLY: configure godot/config.gd")
+		return
+	SupabaseClient.fetch_leaderboard(10)
+
+
+func _on_cloud_status_changed(_status: String) -> void:
+	_refresh_cloud_popup()
+
+
+func _on_leaderboard_updated(_entries: Array) -> void:
+	_refresh_cloud_popup()
+
+
+func _refresh_cloud_popup() -> void:
+	if _cloud_overlay == null:
+		return
+	var enabled: bool = SupabaseClient.is_enabled()
+	_btn_cloud_sync.disabled = not enabled
+	_btn_cloud_refresh.disabled = not enabled
+	_edit_display_name.editable = enabled
+	if enabled:
+		var uid_short: String = SupabaseClient.user_id.left(8) if not SupabaseClient.user_id.is_empty() else "guest"
+		_lbl_cloud_status.text = "Status: %s | ID: %s" % [SupabaseClient.status_text, uid_short]
+	else:
+		_lbl_cloud_status.text = "Mode: LOCAL_ONLY (user://save.json)\nSet godot/config.gd to enable Supabase sync."
+
+	_clear_container(_lb_list)
+	var entries: Array = SupabaseClient.leaderboard
+	if entries.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.add_theme_font_size_override("font_size", 8)
+		empty_lbl.add_theme_color_override("font_color", Color(0.65, 0.63, 0.74))
+		empty_lbl.text = "No leaderboard entries yet." if enabled else "Leaderboard requires cloud mode."
+		_lb_list.add_child(empty_lbl)
+		return
+	for i in range(entries.size()):
+		var entry: Variant = entries[i]
+		if not (entry is Dictionary):
+			continue
+		var d: Dictionary = entry as Dictionary
+		var row := _make_card()
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		row.add_child(hb)
+
+		var rank_lbl := Label.new()
+		rank_lbl.custom_minimum_size = Vector2(24, 0)
+		rank_lbl.add_theme_font_size_override("font_size", 8)
+		rank_lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if i < 3 else Color(0.85, 0.84, 0.92))
+		rank_lbl.text = "#%d" % (i + 1)
+
+		var nm_lbl := Label.new()
+		nm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm_lbl.add_theme_font_size_override("font_size", 8)
+		nm_lbl.text = str(d.get("display_name", "Slayer"))
+
+		var st_lbl := Label.new()
+		st_lbl.add_theme_font_size_override("font_size", 8)
+		st_lbl.add_theme_color_override("font_color", Color(0.44, 0.78, 0.91))
+		st_lbl.text = "STG %d | Lv.%d" % [int(d.get("max_stage_reached", 1)), int(d.get("level", 1))]
+
+		hb.add_child(rank_lbl)
+		hb.add_child(nm_lbl)
+		hb.add_child(st_lbl)
+		_lb_list.add_child(row)
