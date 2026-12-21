@@ -7,6 +7,10 @@ const SUFFIXES: PackedStringArray = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx"]
 const MAX_SIG_DIFF: int = 15
 const LN10: float = 2.302585092994046
 
+## Display preference set by GameSettings: values from 1,000 up show as 1.23e4
+## instead of 12.3K. Display only; never affects math.
+static var scientific_notation: bool = false
+
 var m: float = 0.0
 var e: int = 0
 
@@ -240,6 +244,9 @@ func format(decimals: int = 2) -> String:
 			return "%s%d" % [sign_str, int(round(val))]
 		return ("%s%." + str(decimals) + "f") % [sign_str, val]
 
+	if scientific_notation:
+		return _format_scientific(sign_str, abs_m, e, decimals)
+
 	var group: int = int(e / 3)
 	var rem: int = e % 3
 	var scaled: float = abs_m * pow(10.0, float(rem))
@@ -259,6 +266,17 @@ func format(decimals: int = 2) -> String:
 	elif scaled >= 10.0 and decimals > 1:
 		shown_dec = 1
 	return ("%s%." + str(shown_dec) + "f%s") % [sign_str, scaled, suffix]
+
+
+static func _format_scientific(sign_str: String, abs_m: float, exp10: int, decimals: int) -> String:
+	var dec: int = maxi(decimals, 1)
+	var round_mult: float = pow(10.0, float(dec))
+	var mant: float = round(abs_m * round_mult) / round_mult
+	var ex: int = exp10
+	if mant >= 10.0:
+		mant *= 0.1
+		ex += 1
+	return ("%s%." + str(dec) + "fe%d") % [sign_str, mant, ex]
 
 
 func _to_string() -> String:

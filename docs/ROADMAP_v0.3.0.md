@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.3.0 "Beyond the Keep"
 
-> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2 and M3 (3.1–3.3) done; M4 next. Migration `0008` applied and live-tested (14/14, 2026-12-21). Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
+> **Status:** approved (2026-12-21), decisions in §5. M0, M1, M2, M3 (3.1–3.3) and M4 (4.1–4.3) done; 4.4 deferred; next is the v0.3.0 release. Migration `0008` applied and live-tested (14/14, 2026-12-21). Baseline: `v0.2.2` (Supabase migrations `0001`–`0007`, 242 headless tests).
 > **Theme:** turn Stage 21+ into a real journey up to the Mythril promotion (Stage 170), keep player progress safe across devices, and give players a reason to come back every day.
 
 ## 1. Where v0.2.2 Stands
@@ -52,12 +52,12 @@ Sizes: **S** ≈ ≤1 day, **M** ≈ 2–4 days, **L** ≈ 1–2 weeks of focuse
 | 3.4 | *(Moved to v0.4.0, §5)* **Ascension (prestige):** unlocks at Stage 100; resets stage and Gold enhancements, keeps weapons/skills/promotion; grants *Soul Embers* from best stage, spent on a permanent bonus tree. Server-side `rpc_ascend` computes Embers; `0006` limits extended to Embers | L | Simulator shows ascending beats pushing at the target point; tests for reset/keep rules | v0.4.0 |
 
 ### M4 — Polish & Performance
-| # | Item | Size | Done when |
-|---|---|---|---|
-| 4.1 | First-session onboarding: 5 contextual hints (enhance ATK, boss button, equip, summon, skills) shown once | S | Hints stored in save; skippable |
-| 4.2 | Settings: damage numbers on/off, screen shake on/off, number notation (suffix / scientific) | S | Saved in `user://settings.cfg` |
-| 4.3 | Equip tab refreshes rows in place (like the quest tab) instead of rebuilding 24 rows on shard/equipment changes | S | No node churn per drop; taps never lost |
-| 4.4 | *(Optional)* Custom Godot Web export template with 3D disabled to shrink the 36 MB `.wasm` | M | Measured size reduction; CI still builds the official template as fallback |
+| # | Item | Size | Done when | Status |
+|---|---|---|---|---|
+| 4.1 | First-session onboarding: 5 contextual hints (enhance ATK, boss button, equip, summon, skills) shown once | S | Hints stored in save; skippable | ✅ `HintSystem` + TIP banner; `hints_seen` in the save; GOT IT, SKIP TIPS, or doing the action dismisses it |
+| 4.2 | Settings: damage numbers on/off, screen shake on/off, number notation (suffix / scientific) | S | Saved in `user://settings.cfg` | ✅ `GameSettings`; three buttons in the *Settings, Cloud & Rank* popup; seeded combat unchanged by them |
+| 4.3 | Equip tab refreshes rows in place (like the quest tab) instead of rebuilding 24 rows on shard/equipment changes | S | No node churn per drop; taps never lost | ✅ rows built once, `_refresh_equip_rows()` updates text and buttons |
+| 4.4 | *(Optional)* Custom Godot Web export template with 3D disabled to shrink the 36 MB `.wasm` | M | Measured size reduction; CI still builds the official template as fallback | ⏸ Deferred: needs a from-source Emscripten build of Godot and a CI job to maintain it |
 
 ## 3. Data & Backend Changes
 

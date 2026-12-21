@@ -220,7 +220,10 @@ func step(delta: float) -> void:
 	# Subtle hit/boss impact shake
 	if _shake_timer > 0.0:
 		_shake_timer -= delta
-		position = _base_pos + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.5, 1.5))
+		# Always draw the offsets so the RNG stream (and so every seeded run) is the
+		# same whether or not the player turned screen shake off.
+		var shake := Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.5, 1.5))
+		position = _base_pos + (shake if GameSettings.screen_shake else Vector2.ZERO)
 	else:
 		position = _base_pos
 
@@ -285,7 +288,8 @@ func step(delta: float) -> void:
 	if incoming_dmg > 0.0:
 		state.hero_hp = maxf(0.0, state.hero_hp - incoming_dmg)
 		hero.play_hit()
-		dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 38.0), "-%s" % BigNumber.from_float(roundf(incoming_dmg)).format(1), Color(0.88, 0.32, 0.36), 9)
+		if GameSettings.damage_numbers:
+			dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 38.0), "-%s" % BigNumber.from_float(roundf(incoming_dmg)).format(1), Color(0.88, 0.32, 0.36), 9)
 		if state.hero_hp <= 0.0:
 			_handle_hero_defeat()
 			return
@@ -553,7 +557,8 @@ func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, i
 		col = Color(0.95, 0.49, 0.24)
 		sz = 12
 		prefix = "CRIT "
-	dmg_pool.spawn_text(target.get_hit_center(), prefix + dmg.format(1), col, sz)
+	if GameSettings.damage_numbers:
+		dmg_pool.spawn_text(target.get_hit_center(), prefix + dmg.format(1), col, sz)
 
 	if killed and not target.is_boss:
 		_on_mob_killed(target)

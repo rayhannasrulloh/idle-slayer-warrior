@@ -32,10 +32,10 @@ godot/
   assets/                          exported PNG/JSON sprites, WAV audio, font, theme
   data/*.json                      game content (enemies, stages, weapons, skills, quests, promotions)
   src/core/                        autoloads + core types (EventBus, SaveManager, AudioManager,
-                                   GameState, GameData, BigNumber, AppConfig)
+                                   GameState, GameData, GameSettings, BigNumber, AppConfig)
   src/combat/                      CombatLoop, HeroController, EnemyActor/Pool, BossController, pools
   src/systems/                     pure static rules: StatCalc, EquipSystem, SummonSystem,
-                                   QuestSystem, DailySystem, OfflineProgress
+                                   QuestSystem, DailySystem, HintSystem, OfflineProgress
   src/net/SupabaseClient.gd        REST/Auth/RPC client (autoload)
   src/ui/                          LoadingScreen, SafeAreaRoot.tscn (main UI), GameHUD.gd
   tests/test_runner.gd             headless unit/integration tests
@@ -98,6 +98,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 - **`EventBus`** signals decouple combat, state and UI. UI listens; systems never reference UI nodes.
 - **`CombatLoop.step(delta)`** must stay deterministic for a given `rng.seed`; the tests and the balance sim rely on it.
 - Get autoloads with `get_node_or_null("/root/AudioManager")` from code that may run without them (tests, sim). In a `SceneTree` script use `root.get_node("EventBus")`.
+- `GameSettings` (display prefs) is loaded only by `GameHUD`; tests and the sim must run on its defaults. Never let a display setting change combat outcomes or RNG draws.
 - `AudioManager` does nothing in headless mode (`DisplayServer.get_name() == "headless"`). Keep it that way.
 - Comments explain *why*, not *what*. Match the surrounding style. Write files with LF line endings, except `art_source/export_assets.ps1`, which uses CRLF.
 

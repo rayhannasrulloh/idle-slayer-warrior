@@ -71,6 +71,10 @@ var daily_claimed: Array[String] = []
 var login_streak: int = 0
 var login_last_day: String = ""
 
+# First-session tips already shown or skipped (HintSystem ids). Read by
+# presence, so older v5 saves simply start with none seen.
+var hints_seen: Array[String] = []
+
 
 func _init() -> void:
 	_init_defaults()
@@ -116,6 +120,7 @@ func _init_defaults() -> void:
 	daily_claimed = []
 	login_streak = 0
 	login_last_day = ""
+	hints_seen = []
 
 
 func reset() -> void:
@@ -351,6 +356,7 @@ func to_dict() -> Dictionary:
 		"daily_claimed": daily_claimed.duplicate(),
 		"login_streak": login_streak,
 		"login_last_day": login_last_day,
+		"hints_seen": hints_seen.duplicate(),
 	}
 
 
@@ -491,3 +497,8 @@ func apply_dict(data: Dictionary) -> void:
 				daily_claimed.append(str(id))
 	login_streak = maxi(0, int(data.get("login_streak", 0)))
 	login_last_day = str(data.get("login_last_day", ""))
+	var saved_hints: Variant = data.get("hints_seen", [])
+	if saved_hints is Array:
+		for hid in saved_hints:
+			if not hints_seen.has(str(hid)):
+				hints_seen.append(str(hid))

@@ -28,6 +28,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - **28 milestone quests**, ending with Mythril, plus **5 daily missions and a 7-day login streak** (reset 00:00 WIB; server-dated in cloud mode).
 - **Account linking:** secure a guest save with email + 6-digit code and sign in on another device.
 - **Offline rewards:** `50%` efficiency, `8h` cap.
+- **First-session tips** that show up once, when each system becomes useful (skippable), and **display settings**: damage numbers, screen shake, `12.3K` or `1.23e4` notation.
 - **Pacing kept honest by a balance simulator:**
   - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
   - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.
