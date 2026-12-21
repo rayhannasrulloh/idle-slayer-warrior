@@ -75,6 +75,11 @@ jobs:
           assert re.search(r'^version/name=""$', presets, re.M), "Android version/name must stay empty (uses project version)"
           assert f"## [{version}]" in pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8"), f"CHANGELOG has no entry for {version}"
           print(f"VERSION OK: {version}")
+          # 2c. Android must request INTERNET, or every cloud call fails silently on device
+          android_opts = presets.split('platform="Android"', 1)[1]
+          for perm in ("internet", "access_network_state"):
+              assert re.search(rf'^permissions/{perm}=true$', android_opts, re.M), f"Android preset lacks permissions/{perm}=true"
+          print("ANDROID PERMISSIONS OK: INTERNET, ACCESS_NETWORK_STATE")
 
           # 3. Workflow YAML files
           wf_files = sorted(pathlib.Path(".github/workflows").glob("*.yml"))
