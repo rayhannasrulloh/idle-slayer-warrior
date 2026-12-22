@@ -4,7 +4,11 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Internal: Ascension rules (`AscensionSystem`, `data/ascension.json`) and an Ascension profile in the balance simulator, with its own 16-seed CI gate. Not reachable in the game yet: the save fields, server migration and screen come next.
+
 ### Changed
+- Boss Diamonds (+20) are now paid once per stage. This changes nothing until Ascension lets players clear a stage again.
 - Internal: `GameHUD.gd` (2,330 lines) is split into one script per tab, popup and banner, with shared widgets in `UiKit`. Nothing changes for players. The test suite now also builds the HUD.
 
 ## [0.3.2] - 2026-12-22

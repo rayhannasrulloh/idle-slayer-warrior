@@ -45,6 +45,7 @@ func _run_all() -> void:
 	await _test_v030_m3_systems()
 	await _test_v030_m4_polish()
 	_test_enemy_sheets_match_data()
+	_test_ascension_rules()
 	await _test_v032_tempo()
 	await _test_combat_loop_and_pools()
 	await _test_hud_builds()
@@ -1131,6 +1132,85 @@ func _test_combat_loop_and_pools() -> void:
 
 	loop.queue_free()
 	await process_frame
+
+
+func _test_ascension_rules() -> void:
+	print("[v0.4.0] Testing Ascension rules...")
+	var unlock: int = GameData.get_ascension_unlock_stage()
+	_assert_eq(AscensionSystem.embers_for_stage(unlock - 1), 0, "no Embers below the unlock stage")
+	_assert_eq(AscensionSystem.embers_for_stage(unlock), int(GameData.get_ember_base()), "unlock stage pays the base Embers")
+	_assert(AscensionSystem.embers_for_stage(unlock + 50) > AscensionSystem.embers_for_stage(unlock + 10), "a deeper run pays more")
+	_assert_eq(AscensionSystem.embers_for_stage(9999), AscensionSystem.embers_for_stage(AscensionSystem.EMBER_STAGE_CAP), "Embers stop growing at the cap")
+
+	var st := GameState.create_default()
+	st.reset()
+	st.stage = unlock - 1
+	st.max_stage_reached = unlock - 1
+	_assert(not bool(AscensionSystem.ascend(st)["ok"]), "cannot ascend below the unlock stage")
+	_assert_eq(st.ascensions, 0, "a refused Ascension changes nothing")
+
+	st.stage = unlock + 10
+	st.max_stage_reached = unlock + 10
+	st.wave_kills = 4
+	st.gold = BigNumber.from_parts(3.0, 12)
+	st.diamonds = BigNumber.from_float(777.0)
+	st.shards = BigNumber.from_float(55.0)
+	st.level = 80
+	st.promotion_rank = 4
+	st.growth_alloc["str"] = 30
+	st.add_weapon_copies("rare_1", 2)
+	st.skill_levels["ember_arc"] = 9
+	for k in GameState.ENHANCE_KEYS:
+		st.enhance_levels[k] = 20
+	var res: Dictionary = AscensionSystem.ascend(st)
+	_assert(bool(res["ok"]), "ascends from the unlock stage on")
+	_assert_eq(st.embers, AscensionSystem.embers_for_stage(unlock + 10), "Embers match the run's stage")
+	_assert(st.stage == 1 and st.wave_kills == 0 and st.gold.is_zero() and st.get_total_enhance_levels() == 0, "stage, wave, Gold and enhancements reset")
+	_assert(st.max_stage_reached == unlock + 10 and st.level == 80 and st.promotion_rank == 4, "lifetime best, level and rank are kept")
+	_assert(st.get_growth_alloc("str") == 30 and st.get_weapon_count("rare_1") == 2 and st.get_skill_level("ember_arc") == 9, "growth, weapons and skills are kept")
+	_assert(st.diamonds.eq(BigNumber.from_float(777.0)) and st.shards.eq(BigNumber.from_float(55.0)), "Diamonds and Shards are kept")
+	_assert(not AscensionSystem.can_ascend(st), "one run cannot be claimed twice")
+
+	var plain := GameState.create_default()
+	_assert_eq(StatCalc.ascension_mult(plain, "power"), 1.0, "no nodes, no bonus")
+	_assert_eq(OfflineProgress.max_offline_sec(plain), OfflineProgress.MAX_OFFLINE_SEC, "offline cap unchanged without nodes")
+	for n in GameData.get_ember_nodes():
+		var def: Dictionary = n
+		var id: String = str(def["id"])
+		var buyer := GameState.create_default()
+		_assert(not AscensionSystem.buy_node(buyer, id), "%s cannot be bought without Embers" % id)
+		buyer.embers = 1000000
+		var bought: int = 0
+		while bought < 1000 and AscensionSystem.buy_node(buyer, id):
+			bought += 1
+		_assert_eq(bought, int(def["max_level"]), "%s stops at its max level" % id)
+		_assert(buyer.embers >= 0 and buyer.embers < 1000000, "%s costs Embers" % id)
+		_assert(AscensionSystem.effect_total(buyer, str(def["effect"])) > 0.0, "%s has an effect" % id)
+		_assert(AscensionSystem.start_stage(buyer) < unlock, "%s never starts a run at the unlock stage" % id)
+	_assert(not AscensionSystem.buy_node(st, "no_such_node"), "unknown nodes cannot be bought")
+
+	var strong := GameState.create_default()
+	strong.ember_nodes = { "kindled_edge": 4, "gilded_ash": 4, "banked_coals": 1 }
+	_assert(StatCalc.estimated_dps(strong).gt(StatCalc.estimated_dps(plain)), "Kindled Edge raises damage")
+	_assert(StatCalc.max_hp(strong) > StatCalc.max_hp(plain), "Kindled Edge raises Max HP")
+	_assert(StatCalc.gold_bonus_mult(strong) > StatCalc.gold_bonus_mult(plain), "Gilded Ash raises Gold")
+	_assert(OfflineProgress.max_offline_sec(strong) > OfflineProgress.MAX_OFFLINE_SEC, "Banked Coals raises the offline cap")
+
+	# Boss Diamonds are paid once per stage.
+	for case: Array in [[5, 5, true], [5, 60, false]]:
+		var loop: Node2D = _combat_loop_script.new()
+		root.add_child(loop)
+		var bs := GameState.create_default()
+		bs.stage = int(case[0])
+		bs.max_stage_reached = int(case[1])
+		loop.call("initialize", bs, false)
+		bs.wave_kills = StatCalc.stage_wave_quota(bs.stage)
+		_assert(bool(loop.call("start_boss_fight")), "boss fight starts")
+		var before: BigNumber = bs.diamonds.clone()
+		loop.call("_handle_boss_victory")
+		_assert(bs.stage == int(case[0]) + 1, "boss victory advances the stage")
+		_assert(before.lt(bs.diamonds) == bool(case[2]), "boss Diamonds only on the first clear")
+		loop.free()
 
 
 ## Builds the real HUD, because nothing else in this file loads the UI scripts.

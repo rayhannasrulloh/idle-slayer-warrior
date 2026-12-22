@@ -34,7 +34,7 @@ godot/
   src/core/                        autoloads + core types (EventBus, SaveManager, AudioManager,
                                    GameState, GameData, GameSettings, BigNumber, AppConfig)
   src/combat/                      CombatLoop, HeroController, EnemyActor/Pool, BossController, pools
-  src/systems/                     pure static rules: StatCalc, EquipSystem, SummonSystem,
+  src/systems/                     pure static rules: StatCalc, AscensionSystem, EquipSystem, SummonSystem,
                                    QuestSystem, DailySystem, HintSystem, OfflineProgress
   src/net/SupabaseClient.gd        REST/Auth/RPC client (autoload)
   src/ui/                          LoadingScreen, SafeAreaRoot.tscn (main UI), GameHUD (top bar, vitals,
@@ -70,6 +70,9 @@ GODOT="C:/Games/Godot_v4.6.2-stable_win64.exe/Godot_v4.6.2-stable_win64_console.
 "$GODOT" --headless --path godot -s res://tests/balance_sim.gd -- --seed=1 [--days=35] [--trace]
 # Balance gate exactly as CI runs it (16 seeds, median within ±25%; ~3-5 min with 8 jobs)
 python scripts/balance_check.py --godot "$GODOT" --seeds 16 --jobs 8 --check
+
+# Ascension gate as CI runs it (16 seeds, ~20 min with 8 jobs; CI splits the seeds)
+python scripts/balance_check.py --godot "$GODOT" --ascend 110 --days 30 --seeds 16 --jobs 8 --check
 
 # Regenerate audio (deterministic; existing files stay byte-identical)
 python scripts/gen_audio.py

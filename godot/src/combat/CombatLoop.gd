@@ -570,6 +570,10 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 
 
 func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool, is_exec: bool = false, el_mult: float = 1.0) -> void:
+	if target.is_boss:
+		var boss_mult: float = StatCalc.ascension_mult(state, "boss_dmg")
+		if boss_mult != 1.0:
+			dmg = dmg.mul_float(boss_mult)
 	var killed: bool = target.take_damage(dmg)
 	var col: Color = Color(0.96, 0.97, 1.0)
 	var sz: int = 10
@@ -640,6 +644,8 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 func _handle_boss_victory() -> void:
 	var prev_unlocked: int = StatCalc.unlocked_skill_slots(state)
 	var boss: EnemyActor = boss_ctrl.active_boss
+	# Diamonds are paid once per stage, or every Ascension would repeat ~2,000 of them.
+	var first_clear: bool = state.stage >= state.max_stage_reached
 	if boss != null:
 		var gold_gain: BigNumber = boss.gold_reward.mul_float(StatCalc.gold_bonus_mult(state)).floor_val()
 		var shard_gain: BigNumber = BigNumber.from_float(1.0 + floor(float(state.stage) / 5.0)).mul_float(StatCalc.shard_bonus_mult(state)).floor_val()
@@ -647,7 +653,8 @@ func _handle_boss_victory() -> void:
 			shard_gain = BigNumber.one()
 		state.add_gold(gold_gain)
 		state.add_shards(shard_gain)
-		state.add_diamonds(BigNumber.from_float(20.0))
+		if first_clear:
+			state.add_diamonds(BigNumber.from_float(20.0))
 		var exp_gain: BigNumber = boss.exp_reward.mul_float(StatCalc.exp_bonus_mult(state)).floor_val()
 		var lv_up: int = state.add_exp(exp_gain)
 		if lv_up > 0:
@@ -664,7 +671,7 @@ func _handle_boss_victory() -> void:
 	_play_sfx("boss_clear")
 	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
 
-	EventBus.toast_message.emit("BOSS CLEARED! Stage %d (+20 Dia)" % state.stage)
+	EventBus.toast_message.emit(("BOSS CLEARED! Stage %d (+20 Dia)" if first_clear else "BOSS CLEARED! Stage %d") % state.stage)
 	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))

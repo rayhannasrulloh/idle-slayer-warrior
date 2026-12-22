@@ -1,0 +1,14 @@
+{
+  "unlock_stage": 100,
+  "ember_base": 10,
+  "ember_growth": 1.02,
+  "nodes": [
+    { "id": "kindled_edge",  "branch": "wrath",   "name": "Kindled Edge",  "effect": "power",       "per_level": 0.20, "max_level": 40, "cost_base": 1, "cost_step": 2 },
+    { "id": "giantfall",     "branch": "wrath",   "name": "Giantfall",     "effect": "boss_dmg",    "per_level": 0.10, "max_level": 20, "cost_base": 1, "cost_step": 1 },
+    { "id": "gilded_ash",    "branch": "fortune", "name": "Gilded Ash",    "effect": "gold",        "per_level": 0.20, "max_level": 40, "cost_base": 1, "cost_step": 2 },
+    { "id": "ember_lore",    "branch": "fortune", "name": "Ember Lore",    "effect": "exp",         "per_level": 0.15, "max_level": 20, "cost_base": 1, "cost_step": 1 },
+    { "id": "shardglow",     "branch": "fortune", "name": "Shardglow",     "effect": "shards",      "per_level": 0.10, "max_level": 20, "cost_base": 1, "cost_step": 1 },
+    { "id": "long_stride",   "branch": "haste",   "name": "Long Stride",   "effect": "start_stage", "per_level": 5,    "max_level": 12, "cost_base": 1, "cost_step": 1 },
+    { "id": "banked_coals",  "branch": "haste",   "name": "Banked Coals",  "effect": "offline_hours", "per_level": 1,  "max_level": 4,  "cost_base": 3, "cost_step": 3 }
+  ]
+}

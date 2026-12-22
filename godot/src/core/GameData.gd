@@ -14,6 +14,10 @@ static var _loop_length: int = 50
 static var _daily_missions: Array = []
 static var _streak_rewards: Array = []
 static var _daily_utc_offset_hours: int = 7
+static var _ember_nodes: Array = []
+static var _ascension_unlock_stage: int = 100
+static var _ember_base: float = 10.0
+static var _ember_growth: float = 1.02
 static var _loaded: bool = false
 
 const ELEMENT_COLORS := { "Ember": "#f27c3d", "Frost": "#70c7e8", "Storm": "#fce47e", "Gale": "#8ec763" }
@@ -43,6 +47,12 @@ static func ensure_loaded() -> void:
 		_daily_missions = d_data.get("missions", [])
 		_streak_rewards = d_data.get("streak_rewards", [])
 		_daily_utc_offset_hours = int(d_data.get("reset_utc_offset_hours", 7))
+	var a_data: Variant = _load_json("res://data/ascension.json")
+	if a_data is Dictionary:
+		_ember_nodes = a_data.get("nodes", [])
+		_ascension_unlock_stage = int(a_data.get("unlock_stage", 100))
+		_ember_base = float(a_data.get("ember_base", 10.0))
+		_ember_growth = float(a_data.get("ember_growth", 1.02))
 	var st_data: Variant = _load_json("res://data/stages.json")
 	if st_data is Dictionary:
 		_zones = st_data.get("zones", [])
@@ -106,6 +116,34 @@ static func get_daily_mission(id: String) -> Dictionary:
 		if str(m.get("id", "")) == id:
 			return m
 	return {}
+
+
+static func get_ember_nodes() -> Array:
+	ensure_loaded()
+	return _ember_nodes
+
+
+static func get_ember_node(id: String) -> Dictionary:
+	ensure_loaded()
+	for n in _ember_nodes:
+		if str(n.get("id", "")) == id:
+			return n
+	return {}
+
+
+static func get_ascension_unlock_stage() -> int:
+	ensure_loaded()
+	return _ascension_unlock_stage
+
+
+static func get_ember_base() -> float:
+	ensure_loaded()
+	return _ember_base
+
+
+static func get_ember_growth() -> float:
+	ensure_loaded()
+	return _ember_growth
 
 
 static func get_streak_rewards() -> Array:

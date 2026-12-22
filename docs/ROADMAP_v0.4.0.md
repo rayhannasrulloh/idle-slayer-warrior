@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.4.0 "Embers of Ascension"
 
-> **Status:** approved (2026-12-22), decisions in §6. M0: v0.3.2 released, phone QA and two-device account test open. 5.1 done.
+> **Status:** approved (2026-12-22), decisions in §6. M0: v0.3.2 released, phone QA and two-device account test open. 5.1 done. M1 tuned in the simulator (`godot/data/ascension.json`).
 > **Baseline:** `main` after PR #9 (843 headless tests, Supabase migrations `0001`–`0008`). The latest published release is `v0.3.1`; the changes since then are not in any APK yet.
 > **Theme:** give players a reason to keep going after the wall. Add a prestige loop, more real build choices, and a goal beyond Stage 200.
 
@@ -68,30 +68,31 @@ Sizes describe scope, not calendar time: **S** = one system or file, **M** = sev
 **Build order:** M0 → 5.1 → M1 → M2 → M3 → M4 → 5.2 → 5.3.
 **If scope must shrink:** cut 4.2 first, then 3.4. M0, M1, M2 and 3.1–3.3 are the core of the release.
 
-## 3. Ascension: Proposed Rules
+## 3. Ascension Rules
 
-Numbers here are starting points for the simulator, not final values.
+Tuned in M1 with the simulator; the numbers live in `godot/data/ascension.json` and the results in [BALANCE_DESIGN.md](BALANCE_DESIGN.md) §5.
 
 - **Unlock:** Stage 100 reached in the current run (median player: a little before Silver, about day 3).
 - **Resets:** stage, wave, Gold and Gold enhancements.
 - **Keeps:** character level and growth points, promotion rank, weapons, skills, Shards, Diamonds, quests, dailies, Bestiary, lifetime best stage.
 - **Soul Embers gained:** `floor(10 × 1.02^(S − 100))`, where `S` is the best stage **of this run**. Stage 100 gives 10, Stage 150 gives 26, Stage 200 gives 72.
-- **Ember tree** (permanent, about 8 nodes in 3 branches):
-  - *Wrath:* Total ATK, boss damage
+- **Ember tree** (permanent, 7 nodes in 3 branches):
+  - *Wrath:* power (ATK and Max HP), boss damage
   - *Fortune:* Gold, EXP, Shards
-  - *Haste:* start at a later stage, shorter waves, longer offline cap
+  - *Haste:* start at a later stage, longer offline cap
+- **Boss Diamonds** (+20) are paid once per stage. Otherwise every Ascension would repeat about 2,000 Diamonds.
 - **New damage bucket:** `AscensionMultiplier`, kept separate from the others so its effect can be tuned alone.
 
 Risks found in the current code that the design must handle:
 
-1. **Embers need their own stage counter.** `max_stage_reached` is a lifetime value: it unlocks skill slots, drives quests and the leaderboard, and the save trigger limits its growth. It must not reset. Add `run_best_stage` instead.
+1. **Embers need their own stage counter.** `max_stage_reached` is a lifetime value: it unlocks skill slots, drives quests and the leaderboard, and the save trigger limits its growth. It must not reset. Use the current stage: it never goes down inside a run, so it is already the run's best and needs no extra counter.
 2. **Offline reward uses the current stage.** Ascending just before logging off would pay Stage 1 rewards. Either warn the player or use the start stage from *Haste*.
 3. **Gold and EXP bonuses are mirrored on the server.** Any Ember bonus to them must ship with the SQL change, or client and server totals will drift apart.
 4. **Mythril will come earlier.** Promotion multipliers survive the reset, so the 24.5-day target is replaced (§6.2).
 
 ## 4. Data & Backend Changes
 
-- **Save:** `SAVE_VERSION = 6` with `run_best_stage`, `ascensions`, `embers`, `ember_nodes`, `bestiary` and `rift`. A v5 save starts with `run_best_stage = stage` and no Embers.
+- **Save:** `SAVE_VERSION = 6` with `ascensions`, `embers`, `ember_nodes`, `bestiary` and `rift`. A v5 save starts with no Embers.
 - **Supabase:** `0009_ascension.sql`, `0010_skills_v040.sql`, and `0011_rift.sql` if 4.2 ships. All append-only, following the existing `SECURITY DEFINER` + revoke pattern.
 - **Deploy order:** migrations must be live before the client merges, because a push to `main` deploys the web build at once. They must also keep working for older clients (v0.3.x APKs).
 
