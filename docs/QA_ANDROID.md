@@ -25,8 +25,12 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 9 | Cloud sync | RANK → SYNC NOW, then reinstall or open on Web with the same account | Status SYNCED; progress restored | |
 | 10 | Performance | Farm 5 min on the Quest tab | No visible stutter; tapping CLAIM always works | |
 | 11 | Rotation | Rotate the phone | Stays portrait | |
+| 12 | Touch scrolling | In HERO, EQUIP, SKILL and QUEST drag the list, starting on card text and then on a button | The list scrolls; the button under the finger is not pressed | |
+| 13 | Summon reveal | SUMMON → PULL x10; then press Back | Cards flip one by one; Back closes the popup only | |
+| 14 | Frame rate | Full mob packs for 5 min in a zone with particles | Record the measured FPS in the notes | |
 
 ## Last run
 | Date | Device / Android | Build | Tester | Notes |
 |---|---|---|---|---|
-| — | — | — | — | Not run yet (no device connected during v0.3.0 M0) |
+| 2026-12-22 | **Emulator**, Android 14 (x86_64), 1080×2340 | v0.3.2 code, offline debug build with a touch logger | Claude (adb input) | Items 2, 12 and 13 pass by log only: Back closed the summon popup, then exited on the second press. The emulator's GL driver cannot link Godot's shaders, so nothing was visible: visuals, FPS and cloud were **not** tested. |
+| — | POCO M6 | v0.3.2 release APK | — | Not run yet (phone not connected) |
