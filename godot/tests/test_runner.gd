@@ -439,10 +439,11 @@ func _test_v030_zones() -> void:
 			var edef: Dictionary = GameData.get_enemy(str(eid))
 			_assert(not edef.is_empty(), "%s enemy defined: %s" % [zname, str(eid)])
 			_assert(ResourceLoader.exists(str(edef.get("sprite", ""))), "%s sprite exists: %s" % [zname, str(eid)])
-		for layer in ["sky", "far_mountains", "mid_trees", "ground"]:
+		for layer in ["sky", "clouds", "far_mountains", "mid_trees", "ground"]:
 			var bg_path: String = "res://assets/sprites/backgrounds/%s_%s.png" % [str(z.get("bg", "")), layer]
 			_assert(ResourceLoader.exists(bg_path), "%s background layer: %s" % [zname, layer])
 		_assert(ResourceLoader.exists("res://assets/audio/%s.wav" % str(z.get("bgm", ""))), "%s BGM exists" % zname)
+		_assert(BackdropAmbience.ZONES.has(str(z.get("bg", ""))), "%s has ambient motion" % zname)
 		var best_drop: int = -1
 		for wid in z.get("drop_weapons", []):
 			_assert(weapon_ids.has(str(wid)), "%s drop is a real weapon: %s" % [zname, str(wid)])

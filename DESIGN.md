@@ -145,11 +145,16 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - Silhouettes must read at 1× scale: a crab must look like a crab, not a fish. A creature must read as its name: a lancer carries a lance, a wolf has a ruff and a brush tail.
   - Each limb and weapon gets its own outline, so arms, legs and blades never merge into the body. Weapons stay inside the frame and clear of the face.
   - Enemies face left, toward the hero, who stands on the left.
-- **Backgrounds:** four horizontally seamless parallax layers (sky, far mountains, mid layer, ground) that scroll at different speeds while farming. Each zone has a distinct silhouette and color key:
-  - Frostfang: aurora and snow peaks
-  - Sunken: light shafts and ruins
-  - Stormspire: spires and lightning
-  - Abyssal: black sun, crimson sky
+- **Backgrounds:** five horizontally seamless layers (sky, clouds, far, mid, ground). Each zone is built around one landmark that explains its name:
+  - Sunlit Meadow: morning farmland with a windmill
+  - Mossy Hollow: sunbeams between mossy giant trees
+  - Ashen Ridge: an erupting volcano over burnt trees
+  - Obsidian Keep: one castle on its rock, seen from the outer wall
+  - Frostfang: snow peaks, aurora and ice fangs
+  - Sunken: a drowned gatehouse, kelp, coral and a sandy sea bed
+  - Stormspire: rock pillars above the clouds and a lightning tower
+  - Abyssal: a colossal throne under a black sun
+- **Not stiff:** props are spaced unevenly and shaped by noise, never on a grid. Clouds and per-zone particles (pollen, fireflies, embers, snow, bubbles, rain) keep moving while the hero stands and fights. Lightning is a thin bolt, never a full-screen flash.
 - **Bosses:** Stone Warden, Mire Colossus and Ember Titan are golems and share a heavy template (`boss_kit.lua`). The others have their own bodies: Dread Sentinel is a knight with a halberd and tower shield, Rimeclaw Behemoth a four-legged ice beast, Coral Juggernaut a giant crab carrying a reef, Storm Herald a winged hooded prophet, and Abyssal Sovereign a crowned skeleton king with a scythe.
 - **VFX:** four grayscale sheets (slash, burst, bolt, aura), tinted at runtime with the skill's element color. One sheet serves every element.
 - **Damage text:**

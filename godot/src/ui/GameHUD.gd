@@ -166,7 +166,8 @@ func _ready() -> void:
 			cv.get_node("ParallaxMountains") as TextureRect,
 			cv.get_node("ParallaxTrees") as TextureRect,
 			cv.get_node("ParallaxGround") as TextureRect,
-			cv.get_node("Sky") as TextureRect
+			cv.get_node("Sky") as TextureRect,
+			cv.get_node("Ambience") as BackdropAmbience
 		)
 		_combat.initialize(_state, true)
 

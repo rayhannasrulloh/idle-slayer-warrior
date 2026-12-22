@@ -45,6 +45,7 @@ var _parallax_sky: TextureRect = null
 var _parallax_mtn: TextureRect = null
 var _parallax_trees: TextureRect = null
 var _parallax_ground: TextureRect = null
+var _ambience: BackdropAmbience = null
 var _current_bg_id: String = ""
 var _bg_tex_cache: Dictionary = {}
 var _scroll_dist: float = 0.0
@@ -121,7 +122,8 @@ func _on_state_reloaded() -> void:
 	initialize(state, auto_save_on_events)
 
 
-func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect, sky: TextureRect = null) -> void:
+func bind_parallax(mtn: TextureRect, trees: TextureRect, ground: TextureRect, sky: TextureRect = null, ambience: BackdropAmbience = null) -> void:
+	_ambience = ambience
 	_parallax_sky = sky
 	_parallax_mtn = mtn
 	_parallax_trees = trees
@@ -144,6 +146,8 @@ func _apply_zone_biome(stage_num: int) -> void:
 	_set_tex_if_exists(_parallax_mtn, prefix + "far_mountains.png")
 	_set_tex_if_exists(_parallax_trees, prefix + "mid_trees.png")
 	_set_tex_if_exists(_parallax_ground, prefix + "ground.png")
+	if _ambience != null:
+		_ambience.set_zone(bg_id)
 
 
 func _set_tex_if_exists(rect: TextureRect, path: String) -> void:
@@ -741,6 +745,8 @@ func _handle_hero_defeat() -> void:
 
 func _scroll_parallax(delta: float, base_speed: float) -> void:
 	_scroll_dist += delta * base_speed
+	if _ambience != null:
+		_ambience.scroll(delta * base_speed)
 	if _parallax_mtn != null:
 		_parallax_mtn.position.x = -floorf(fmod(_scroll_dist * 0.16, 360.0))
 	if _parallax_trees != null:

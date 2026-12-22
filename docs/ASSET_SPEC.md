@@ -22,7 +22,7 @@
 | **Mob 1: Slime** | `art_source/characters/slime.aseprite` | `48 × 40` | `body` | `idle` (2f @ 5fps), `move` (4f @ 8fps), `attack` (3f @ 10fps), `dead` (3f @ 10fps) | `godot/assets/sprites/enemies/` |
 | **Mob 2: Goblin** | `art_source/characters/goblin.aseprite` | `48 × 40` | `body` | `idle` (2f @ 5fps), `move` (4f @ 8fps), `attack` (3f @ 10fps), `dead` (3f @ 10fps) | `godot/assets/sprites/enemies/` |
 | **Boss: Stone Warden** | `art_source/characters/stone_warden.aseprite` | `80 × 80` | `body`, `core_glow` | `idle` (4f @ 5fps), `walk` (4f @ 6fps), `slam` (5f @ 10fps), `dead` (5f @ 8fps) | `godot/assets/sprites/enemies/` |
-| **Background 1** | `art_source/backgrounds/bg_meadow.aseprite` | `360 × 290` | `sky`, `far_mountains`, `mid_trees`, `ground` (all seamless horizontal!) | static separated layer PNGs | `godot/assets/sprites/backgrounds/` |
+| **Background 1** | `art_source/backgrounds/bg_meadow.aseprite` | `360 × 290` | `sky`, `clouds`, `far_mountains`, `mid_trees`, `ground` (all seamless horizontal!) | static separated layer PNGs | `godot/assets/sprites/backgrounds/` |
 | **VFX: Slash Arc** | `art_source/vfx/vfx_slash.aseprite` | `64 × 48` | grayscale/white only | `play` (4f @ 16fps) | `godot/assets/sprites/vfx/` |
 | **VFX: Burst / Fire** | `art_source/vfx/vfx_burst.aseprite` | `48 × 48` | grayscale/white only | `play` (5f @ 14fps) | `godot/assets/sprites/vfx/` |
 | **VFX: Bolt / Storm** | `art_source/vfx/vfx_bolt.aseprite` | `32 × 96` | grayscale/white only | `play` (5f @ 16fps) | `godot/assets/sprites/vfx/` |
@@ -35,7 +35,7 @@
 |---|---|---|---|
 | **10 farm mobs** (`gloom_imp`, `dusk_bat`, `frost_jelly`, `rime_wolf`, `tide_crab`, `drowned_raider`, `volt_wisp`, `spire_lancer`, `void_ooze`, `abyss_hound`) | `art_source/scripts/gen_creatures_v032.lua` | `48 × 40` | 12 frames: `idle` 0–1, `move` 2–5, `attack` 6–8, `dead` 9–11; layer `body`; facing left |
 | **4 zone bosses** (`rimeclaw_behemoth`, `coral_juggernaut`, `storm_herald`, `abyssal_sovereign`) | `art_source/scripts/gen_creatures_v032.lua` | `80 × 80` | 18 frames, same tags as `dread_sentinel` |
-| **4 backgrounds** (`bg_frostfang`, `bg_sunken`, `bg_stormspire`, `bg_abyssal`) | `art_source/scripts/gen_zones_v030.lua` | `360 × 290` | Layers `sky`, `far_mountains`, `mid_trees`, `ground` + `_composite` |
+| **4 backgrounds** (`bg_frostfang`, `bg_sunken`, `bg_stormspire`, `bg_abyssal`) | `art_source/scripts/gen_backgrounds_v032.lua` | `360 × 290` | Layers `sky`, `clouds`, `far_mountains`, `mid_trees`, `ground` + `_composite` |
 | **7 BGM loops** (`bgm_hollow` … `bgm_abyssal`) | `scripts/gen_audio.py` (`BGM_ZONES`) | 16 kHz mono WAV | Seamless 32-step loop; key, tempo and melody pattern per zone |
 
 > **Why grayscale VFX?** Painting VFX in white + cool grays lets Godot tint them dynamically via `modulate` or shaders — one crisp slash sheet powers Fire, Frost, Gale, Storm, and Execute hits without multiplying file size!
