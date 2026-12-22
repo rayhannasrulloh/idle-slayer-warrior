@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
 ### Fixed
 - **Characters that did not look like what they are.** All 12 farm mobs are redrawn on a larger `48×40` canvas with their own body shapes: the wolf and hound no longer look like pigs, the wisp like a fish, the imp like a rabbit or the lancer's lance like an orb. Slime, Frost Jelly and Void Ooze are now three different creatures instead of recolors. Weapons and claws are no longer cut off at the frame edge when attacking, and mobs topple over when they die.
 - **Five bosses shared one golem body.** Dread Sentinel, Rimeclaw Behemoth, Coral Juggernaut, Storm Herald and Abyssal Sovereign each have a body that fits their name.

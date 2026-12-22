@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.4.0 "Embers of Ascension"
 
-> **Status:** draft, waiting for the owner's decisions in §6. Nothing here is built yet.
+> **Status:** approved (2026-12-22), decisions in §6. M0 in progress.
 > **Baseline:** `main` after PR #9 (843 headless tests, Supabase migrations `0001`–`0008`). The latest published release is `v0.3.1`; the changes since then are not in any APK yet.
 > **Theme:** give players a reason to keep going after the wall. Add a prestige loop, more real build choices, and a goal beyond Stage 200.
 
@@ -87,7 +87,7 @@ Risks found in the current code that the design must handle:
 1. **Embers need their own stage counter.** `max_stage_reached` is a lifetime value: it unlocks skill slots, drives quests and the leaderboard, and the save trigger limits its growth. It must not reset. Add `run_best_stage` instead.
 2. **Offline reward uses the current stage.** Ascending just before logging off would pay Stage 1 rewards. Either warn the player or use the start stage from *Haste*.
 3. **Gold and EXP bonuses are mirrored on the server.** Any Ember bonus to them must ship with the SQL change, or client and server totals will drift apart.
-4. **Mythril will come earlier.** Promotion multipliers survive the reset, so the 24.5-day target needs a new decision (§6.2).
+4. **Mythril will come earlier.** Promotion multipliers survive the reset, so the 24.5-day target is replaced (§6.2).
 
 ## 4. Data & Backend Changes
 
@@ -102,13 +102,13 @@ Risks found in the current code that the design must handle:
 4. `docs/QA_ANDROID.md` filled in for the release APK.
 5. README, SPEC, DESIGN, BALANCE_DESIGN and CHANGELOG updated; new icons contact-sheet reviewed.
 
-## 6. Decisions Needed
+## 6. Decisions (approved 2026-12-22)
 
-1. **What does Ascension reset?** Recommended: stage and Gold progress only (§3). Resetting levels too makes each run longer and feels harsher.
-2. **Pacing targets.** Recommended: first Ascension around day 4, regain the old best stage in about a quarter of the original time, and Mythril around 18 days instead of 24.5.
-3. **Release scope.** Recommended: everything except the Weekly Rift (4.2), which moves to v0.5.0 if M2 and M3 run long.
-4. **Languages.** Recommended: Indonesian and English in v0.4.0. It touches all text, so it goes after the new screens exist.
-5. **Rewards for existing players.** Recommended: no free Embers. Players past Stage 100 can ascend on day one and get credit for their current stage.
+1. **Ascension resets** stage and Gold progress only (§3). Levels, rank, weapons and skills stay.
+2. **Pacing targets:** first Ascension around day 4, regain the old best stage in about a quarter of the original time, and Mythril around 18 days instead of 24.5.
+3. **Release scope:** everything here. The Weekly Rift (4.2) is the first to move to v0.5.0 if M2 and M3 run long.
+4. **Languages:** Indonesian and English in v0.4.0, done after the new screens exist because it touches all text.
+5. **Existing players:** no free Embers. Players past Stage 100 can ascend on day one and get credit for their current stage.
 
 ## 7. Out of Scope for v0.4.0
 - Real-money purchases and ads.
