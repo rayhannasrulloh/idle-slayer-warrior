@@ -37,7 +37,10 @@ godot/
   src/systems/                     pure static rules: StatCalc, EquipSystem, SummonSystem,
                                    QuestSystem, DailySystem, HintSystem, OfflineProgress
   src/net/SupabaseClient.gd        REST/Auth/RPC client (autoload)
-  src/ui/                          LoadingScreen, SafeAreaRoot.tscn (main UI), GameHUD.gd
+  src/ui/                          LoadingScreen, SafeAreaRoot.tscn (main UI), GameHUD (top bar, vitals,
+                                   skill bar, tab switching, signals), HudPart/HudPopup (base classes),
+                                   UiKit (styles, cards, buttons), HintBanner, KillStreak,
+                                   tabs/ (one script per tab), popups/ (one script per popup)
   tests/test_runner.gd             headless unit/integration tests
   tests/balance_sim.gd             headless pacing simulator
 supabase/migrations/0001..0008     schema, RLS, triggers, RPCs; append only, never edit old ones
@@ -98,6 +101,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 - **`EventBus`** signals decouple combat, state and UI. UI listens; systems never reference UI nodes.
 - **`CombatLoop.step(delta)`** must stay deterministic for a given `rng.seed`; the tests and the balance sim rely on it.
 - Get autoloads with `get_node_or_null("/root/AudioManager")` from code that may run without them (tests, sim). In a `SceneTree` script use `root.get_node("EventBus")`.
+- **New HUD screens** go in their own script under `src/ui/tabs/` or `src/ui/popups/`, extending `HudPart` or `HudPopup`, and are created in `GameHUD`. A popup must also be listed in `GameHUD._popups()`, so that Back closes it and tips wait for it. Build widgets with `UiKit`: its cards and buttons let touch drags scroll the tab.
 - `GameSettings` (display prefs) is loaded only by `GameHUD`; tests and the sim must run on its defaults. Never let a display setting change combat outcomes or RNG draws.
 - `AudioManager` does nothing in headless mode (`DisplayServer.get_name() == "headless"`). Keep it that way.
 - Comments explain *why*, not *what*. Match the surrounding style. Write files with LF line endings, except `art_source/export_assets.ps1`, which uses CRLF.

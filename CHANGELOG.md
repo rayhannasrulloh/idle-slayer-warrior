@@ -4,6 +4,9 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Internal: `GameHUD.gd` (2,330 lines) is split into one script per tab, popup and banner, with shared widgets in `UiKit`. Nothing changes for players. The test suite now also builds the HUD.
+
 ## [0.3.2] - 2026-12-22
 
 ### Fixed
