@@ -32,7 +32,7 @@
 - `src/ui/SafeAreaRoot.tscn` holds the whole game UI. `SafeAreaRoot.gd` applies the display safe area (notches, gesture bars). It contains:
   - `CombatViewport`: parallax layers (`Sky`, `ParallaxClouds`, `ParallaxMountains`, `ParallaxTrees`, `ParallaxGround`), `Ambience` (cloud drift and zone particles), `CombatLoop` (Node2D), `TopHUD` (currency chips, AUTO, BOSS), `StageBanner`, `WaveBar` and `ToastLabel`.
   - `BottomPanel`: HP, MP and EXP bars, a 6-slot `SkillBar` and the tab area.
-  - `GameHUD` (Node), which builds the tabs and popups in code and wires the UI to `EventBus`.
+  - `GameHUD` (Node), which wires the UI to `EventBus` and creates one `HudPart` child per tab, popup and banner; each part builds its own widgets in code.
 - `src/combat/`:
   - `CombatLoop`: the state machine, spawning, damage, rewards and drops.
   - `HeroController`: the hero sprite and weapon in hand.

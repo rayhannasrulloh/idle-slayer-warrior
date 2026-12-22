@@ -47,6 +47,7 @@ func _run_all() -> void:
 	_test_enemy_sheets_match_data()
 	await _test_v032_tempo()
 	await _test_combat_loop_and_pools()
+	await _test_hud_builds()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -1129,4 +1130,44 @@ func _test_combat_loop_and_pools() -> void:
 		DirAccess.remove_absolute(abs_test)
 
 	loop.queue_free()
+	await process_frame
+
+
+## Builds the real HUD, because nothing else in this file loads the UI scripts.
+## Runs last (GameHUD loads the player's display settings) and never presses a
+## button that saves, so it cannot touch the local save.
+func _test_hud_builds() -> void:
+	print("[HUD] Testing that tabs and popups build and close...")
+	var scene: Node = (load("res://src/ui/SafeAreaRoot.tscn") as PackedScene).instantiate()
+	root.add_child(scene)
+	var loop: Node = scene.find_child("CombatLoop", true, false)
+	loop.set_process(false)
+	loop.set_physics_process(false)
+	await process_frame
+	await process_frame
+	var hud: Node = scene.get_node("GameHUD")
+	for t: String in ["hero", "equip", "skill", "summon", "quest"]:
+		hud.call("_select_tab", t)
+		await process_frame
+		var page: Control = scene.find_child("Page_" + t, true, false) as Control
+		_assert(page.visible and page.get_child_count() > 0, "HUD tab '%s' shows its content" % t)
+		for c: Node in page.find_children("*", "PanelContainer", true, false):
+			if (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+				_assert(false, "HUD tab '%s' has a card that blocks touch scrolling" % t)
+				break
+
+	# The startup offline reward may be open on a machine with a real save.
+	var offline: Node = hud.get("offline_popup") as Node
+	(offline.get("_offline_overlay") as Control).visible = false
+	_assert(not bool(hud.call("is_popup_open")), "no popup is open after startup")
+
+	var popup: Node = hud.get("summon_popup") as Node
+	var items: Array = popup.call("weapon_items", {"common_4": 2}) as Array
+	_assert_eq(items.size(), 2, "one reveal card per pulled weapon")
+	popup.call("play", "weapon", 2, items, "")
+	_assert(bool(hud.call("is_popup_open")), "summon reveal opens")
+	_assert(bool(hud.call("_handle_popup_back")), "Back is used by the open popup")
+	_assert(not bool(hud.call("is_popup_open")), "Back closes the summon reveal")
+	_assert(not bool(hud.call("_handle_popup_back")), "Back passes through with no popup open")
+	scene.queue_free()
 	await process_frame

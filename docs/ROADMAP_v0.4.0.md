@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.4.0 "Embers of Ascension"
 
-> **Status:** approved (2026-12-22), decisions in §6. M0 in progress.
+> **Status:** approved (2026-12-22), decisions in §6. M0: v0.3.2 released, phone QA and two-device account test open. 5.1 done.
 > **Baseline:** `main` after PR #9 (843 headless tests, Supabase migrations `0001`–`0008`). The latest published release is `v0.3.1`; the changes since then are not in any APK yet.
 > **Theme:** give players a reason to keep going after the wall. Add a prestige loop, more real build choices, and a goal beyond Stage 200.
 
