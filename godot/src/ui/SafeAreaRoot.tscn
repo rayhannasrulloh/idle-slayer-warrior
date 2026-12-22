@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://src/ui/SafeAreaRoot.gd" id="1_safe"]
 [ext_resource type="Script" path="res://src/ui/GameHUD.gd" id="2_hud"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_far_mountains.png" id="5_mtn"]
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_mid_trees.png" id="6_trees"]
 [ext_resource type="Texture2D" path="res://assets/sprites/backgrounds/bg_meadow_ground.png" id="7_ground"]
+[ext_resource type="Script" path="res://src/combat/BackdropAmbience.gd" id="20_amb"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/panel_9slice.png" id="8_panel"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/btn_normal.png" id="9_btn"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/slot_frame.png" id="10_slot"]
@@ -106,6 +107,12 @@ offset_bottom = 290.0
 texture = ExtResource("4_sky")
 stretch_mode = 2
 
+[node name="ParallaxClouds" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
+layout_mode = 0
+offset_right = 720.0
+offset_bottom = 290.0
+stretch_mode = 1
+
 [node name="ParallaxMountains" type="TextureRect" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 layout_mode = 0
 offset_right = 720.0
@@ -126,6 +133,9 @@ offset_right = 720.0
 offset_bottom = 290.0
 texture = ExtResource("7_ground")
 stretch_mode = 1
+
+[node name="Ambience" type="Node2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
+script = ExtResource("20_amb")
 
 [node name="CombatLoop" type="Node2D" parent="SafeMargin/CenterWrap/ContentColumn/CombatViewport"]
 script = ExtResource("3_combat")

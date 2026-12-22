@@ -5,6 +5,11 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **Characters that did not look like what they are.** All 12 farm mobs are redrawn on a larger `48×40` canvas with their own body shapes: the wolf and hound no longer look like pigs, the wisp like a fish, the imp like a rabbit or the lancer's lance like an orb. Slime, Frost Jelly and Void Ooze are now three different creatures instead of recolors. Weapons and claws are no longer cut off at the frame edge when attacking, and mobs topple over when they die.
+- **Five bosses shared one golem body.** Dread Sentinel, Rimeclaw Behemoth, Coral Juggernaut, Storm Herald and Abyssal Sovereign each have a body that fits their name.
+- **Backgrounds that did not match their zone.** All eight are redrawn around a landmark that fits the name: Sunlit Meadow is now actually sunlit, Obsidian Keep is one castle instead of a row of towers, Sunken Bastion is a drowned fortress on sand, and the Abyssal Throne has a throne. Shapes and spacing are organic instead of zigzags and grids.
+- **Backgrounds froze during fights.** Clouds now drift, and each zone has its own particles: pollen, fireflies, embers, motes, snow, bubbles, or rain with lightning.
+- **Hero:** the cape hangs in folds instead of looking like a sack, the helm has a clear visor, and both arms stay visible during swings.
 - **Tabs could not be scrolled on a phone:** every card and button in the HERO, EQUIP, SKILL and QUEST lists swallowed the touch, so a drag never reached the scroll area. Cards and buttons now pass the drag through. A drag that starts on a button scrolls the list and does not press the button.
 
 ### Changed

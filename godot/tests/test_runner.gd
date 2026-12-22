@@ -44,6 +44,7 @@ func _run_all() -> void:
 	await _test_phase5_cloud_offline()
 	await _test_v030_m3_systems()
 	await _test_v030_m4_polish()
+	_test_enemy_sheets_match_data()
 	await _test_v032_tempo()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
@@ -438,10 +439,11 @@ func _test_v030_zones() -> void:
 			var edef: Dictionary = GameData.get_enemy(str(eid))
 			_assert(not edef.is_empty(), "%s enemy defined: %s" % [zname, str(eid)])
 			_assert(ResourceLoader.exists(str(edef.get("sprite", ""))), "%s sprite exists: %s" % [zname, str(eid)])
-		for layer in ["sky", "far_mountains", "mid_trees", "ground"]:
+		for layer in ["sky", "clouds", "far_mountains", "mid_trees", "ground"]:
 			var bg_path: String = "res://assets/sprites/backgrounds/%s_%s.png" % [str(z.get("bg", "")), layer]
 			_assert(ResourceLoader.exists(bg_path), "%s background layer: %s" % [zname, layer])
 		_assert(ResourceLoader.exists("res://assets/audio/%s.wav" % str(z.get("bgm", ""))), "%s BGM exists" % zname)
+		_assert(BackdropAmbience.ZONES.has(str(z.get("bg", ""))), "%s has ambient motion" % zname)
 		var best_drop: int = -1
 		for wid in z.get("drop_weapons", []):
 			_assert(weapon_ids.has(str(wid)), "%s drop is a real weapon: %s" % [zname, str(wid)])
@@ -900,6 +902,16 @@ func _test_phase5_cloud_offline() -> void:
 
 	client.queue_free()
 	await process_frame
+
+
+func _test_enemy_sheets_match_data() -> void:
+	# A wrong frame size slices sprites mid-body without any engine error.
+	for eid in GameData._enemies:
+		var d: Dictionary = GameData._enemies[eid]
+		var tex: Texture2D = load(str(d["sprite"])) as Texture2D
+		var want := Vector2i(int(d["frame_w"]) * int(d["hframes"]), int(d["frame_h"]))
+		_assert(tex != null and Vector2i(tex.get_size()) == want, "%s sheet is %s" % [eid, want])
+		_assert(int(d["ground_offset_y"]) < int(d["frame_h"]), "%s stands inside its frame" % eid)
 
 
 func _test_v032_tempo() -> void:

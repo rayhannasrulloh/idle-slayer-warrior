@@ -176,8 +176,7 @@
    { "name": "dead", "from": 13, "to": 17, "direction": "forward", "color": "#000000ff" }
   ],
   "layers": [
-   { "name": "body", "opacity": 255, "blendMode": "normal" },
-   { "name": "core_glow", "opacity": 255, "blendMode": "normal" }
+   { "name": "body", "opacity": 255, "blendMode": "normal" }
   ]
  }
 }
