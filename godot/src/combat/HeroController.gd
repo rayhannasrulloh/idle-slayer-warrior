@@ -23,6 +23,9 @@ var _tag: String = "idle"
 var _tag_time: float = 0.0
 var _attack_toggle: bool = false
 var _weapon_id: String = ""
+var _lunge: float = 0.0  # visual-only step into each swing; combat uses CombatLoop.HERO_X
+var _home_x: float = NAN
+var _hit_cooldown: float = 0.0
 
 
 func _init() -> void:
@@ -81,6 +84,7 @@ func play_tag(tag_name: String, force_restart: bool = false) -> void:
 
 func play_attack() -> void:
 	_attack_toggle = not _attack_toggle
+	_lunge = 5.0
 	play_tag("attack_1" if _attack_toggle else "attack_2", true)
 
 
@@ -89,11 +93,22 @@ func play_cast() -> void:
 
 
 func play_hit() -> void:
+	# With a full pack several mobs land hits each second; flinching on every one
+	# kept the hero white and cut off the swing. Swings and casts win, and the
+	# flinch plays at most once per second.
+	if _hit_cooldown > 0.0 or _tag.begins_with("attack") or _tag == "cast":
+		return
+	_hit_cooldown = 1.0
 	play_tag("hit", true)
 
 
 func step(delta: float, is_running: bool) -> void:
 	_tag_time += delta
+	if is_nan(_home_x):
+		_home_x = position.x
+	_lunge = maxf(0.0, _lunge - delta * 30.0)
+	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
+	position.x = _home_x + _lunge
 	var spec: Array = TAG_RANGES[_tag]
 	var f0: int = int(spec[0])
 	var f1: int = int(spec[1])

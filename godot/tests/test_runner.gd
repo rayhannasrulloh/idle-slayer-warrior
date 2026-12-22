@@ -44,6 +44,7 @@ func _run_all() -> void:
 	await _test_phase5_cloud_offline()
 	await _test_v030_m3_systems()
 	await _test_v030_m4_polish()
+	await _test_v032_tempo()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -898,6 +899,86 @@ func _test_phase5_cloud_offline() -> void:
 	_assert_eq(int(offline_resp.get("levels_gained", -1)), 0, "levels_gained computed locally")
 
 	client.queue_free()
+	await process_frame
+
+
+func _test_v032_tempo() -> void:
+	print("[v0.3.2] Testing packs, cleave, kill streak, pack rewards, flinch throttle...")
+	var consts: Dictionary = _combat_loop_script.get_script_constant_map()
+	var max_alive: int = int(consts["MAX_ALIVE"])
+	var reward_scale: float = float(consts["PACK_REWARD_SCALE"])
+	var cleave_mult: float = float(consts["CLEAVE_MULT"])
+	var bus: Node = root.get_node("EventBus")
+	var kills_seen: Array[int] = [0]
+	var on_kill := func(_streak: int) -> void: kills_seen[0] += 1
+	bus.connect("mob_killed", on_kill)
+
+	var loop: Node2D = _combat_loop_script.new()
+	root.add_child(loop)
+	await process_frame
+	var st := GameState.create_default()
+	st.reset()
+	st.auto_boss = false
+	st.stage = 10
+	st.max_stage_reached = 10
+	st.wave_kills = StatCalc.stage_wave_quota(st.stage)  # cleared wave = farming at a boss wall
+	loop.call("initialize", st, false)
+	(loop.get("rng") as RandomNumberGenerator).seed = 42
+	var pool: Object = loop.get("enemy_pool")
+	var most_alive: int = 0
+	for _i in range(120):
+		loop.call("step", 0.05)
+		most_alive = maxi(most_alive, (pool.call("get_active_living") as Array).size())
+	_assert_eq(most_alive, max_alive, "a cleared wave keeps spawning full packs (was 1 mob at a time)")
+
+	var first: EnemyActor = (pool.call("get_active_living") as Array)[0] as EnemyActor
+	var zone: Dictionary = GameData.get_zone_for_stage(st.stage)
+	var def: Dictionary = GameData.get_enemy(first.enemy_id)
+	_assert(zone.get("enemies", []).has(first.enemy_id), "pack mobs come from the zone list")
+	_assert(first.gold_reward.eq(StatCalc.mob_gold(st.stage, float(def.get("gold_mult", 1.0)) * reward_scale)), "pack mob gold = mob_gold(stage, gold_mult * PACK_REWARD_SCALE)")
+	_assert(first.exp_reward.eq(StatCalc.mob_exp(st.stage, float(def.get("exp_mult", 1.0)) * reward_scale)), "pack mob EXP = mob_exp(stage, exp_mult * PACK_REWARD_SCALE)")
+
+	# Cleave: a basic attack also hits mobs within CLEAVE_REACH behind the target.
+	pool.call("release_all")
+	var big := BigNumber.from_float(1e7)
+	var a: EnemyActor = pool.call("spawn", "slime", big, 1.0, BigNumber.one(), BigNumber.one(), Vector2(124.0, 240.0)) as EnemyActor
+	var b: EnemyActor = pool.call("spawn", "slime", big, 1.0, BigNumber.one(), BigNumber.one(), Vector2(140.0, 240.0)) as EnemyActor
+	var c: EnemyActor = pool.call("spawn", "slime", big, 1.0, BigNumber.one(), BigNumber.one(), Vector2(220.0, 240.0)) as EnemyActor
+	loop.call("_perform_basic_attack", a)
+	var dmg_a: BigNumber = big.sub_clamped(a.hp)
+	var dmg_b: BigNumber = big.sub_clamped(b.hp)
+	_assert(not dmg_a.is_zero(), "basic attack damages its target")
+	_assert(absf(dmg_b.to_float() - dmg_a.to_float() * cleave_mult) <= 1.5, "cleave hits a mob 16px behind for CLEAVE_MULT of the swing (%s vs %s)" % [dmg_b.format(2), dmg_a.format(2)])
+	_assert(c.hp.eq(big), "cleave does not reach a mob 96px behind")
+
+	# Kill streak: counts kills, emits mob_killed, resets after the window.
+	pool.call("release_all")
+	var streak0: int = int(loop.get("kill_streak"))
+	var seen0: int = kills_seen[0]
+	var weak: EnemyActor = pool.call("spawn", "slime", BigNumber.one(), 1.0, BigNumber.one(), BigNumber.one(), Vector2(124.0, 240.0)) as EnemyActor
+	loop.call("_perform_basic_attack", weak)
+	_assert_eq(int(loop.get("kill_streak")), streak0 + 1, "a kill extends the streak")
+	_assert_eq(kills_seen[0], seen0 + 1, "a kill emits EventBus.mob_killed")
+	pool.call("release_all")
+	loop.set("_spawn_timer", 1e9)
+	loop.set("_streak_timer", 0.01)
+	loop.call("step", 0.05)
+	_assert_eq(int(loop.get("kill_streak")), 0, "the streak resets after KILL_STREAK_WINDOW without kills")
+
+	# Flinch throttle: swings are not cut off and flinches play at most once a second.
+	var hero: Node = loop.get("hero")
+	hero.call("play_attack")
+	hero.call("play_hit")
+	_assert(str(hero.get("_tag")).begins_with("attack"), "a hit does not interrupt the swing")
+	hero.set("_tag", "idle")
+	hero.call("play_hit")
+	_assert_eq(str(hero.get("_tag")), "hit", "a hit flinches an idle hero")
+	hero.set("_tag", "idle")
+	hero.call("play_hit")
+	_assert_eq(str(hero.get("_tag")), "idle", "a second hit within 1 s does not flinch again")
+
+	bus.disconnect("mob_killed", on_kill)
+	loop.queue_free()
 	await process_frame
 
 

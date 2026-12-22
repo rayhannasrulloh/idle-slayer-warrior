@@ -27,7 +27,7 @@ A lone warrior fights through a twilight world on a phone screen held in one han
    combine / enhance weapons (Shards) · equip skills · promotion trial
 ```
 
-- **Seconds:** watching the hero hit, damage numbers and skills fire.
+- **Seconds:** watching the hero cut through packs of mobs, damage numbers, kill streaks and skills fire.
 - **Minutes:** clearing the wave, beating the boss, buying enhancements.
 - **Hours and days:** zones, promotions, the weapon collection, milestone quests.
 
@@ -190,7 +190,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - **HERO:** enhancements, growth points and the promotion card (with the TRIAL button).
   - **EQUIP:** the weapon list with equip, enhance and combine actions, Batch Combine, and the total equip bonus.
   - **SKILL:** slots, presets and the skill list.
-  - **SUMMON:** weapon and skill pulls (1× and 10×).
+  - **SUMMON:** weapon and skill pulls (1× and 10×). Each pull opens a reveal: cards flip one by one, lowest rarity first so the best lands last. Epic and better cards flash brighter, hold longer and play a bigger sound. Tap skips to the end; AGAIN repeats the pull.
   - **QUEST:** milestone list with CLAIM buttons.
 - **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, leaderboard, display name, manual sync).
 - **Badges:** `HERO*` when growth points are unspent, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.

@@ -15,6 +15,10 @@ var atk: float = 0.0
 var gold_reward: BigNumber = BigNumber.zero()
 var exp_reward: BigNumber = BigNumber.zero()
 
+## Mobs rush in this much faster than their data speed until they reach melee.
+const APPROACH_SPEED_MULT: float = 1.8
+const DEATH_SEC: float = 0.34
+
 var speed: float = 36.0
 var attack_range: float = 42.0
 var attack_interval: float = 1.4
@@ -29,6 +33,8 @@ var _flash_timer: float = 0.0
 var _death_timer: float = 0.0
 var _attack_anim_timer: float = 0.0
 var _ready_for_release: bool = false
+var _sprite_base: Vector2 = Vector2.ZERO
+var _kick: float = 0.0  # visual-only knockback, never moves `position`
 
 
 func _init() -> void:
@@ -78,8 +84,10 @@ func activate(
 	if tex != null:
 		_sprite.texture = tex
 	_sprite.hframes = int(enemy_def.get("hframes", 1))
-	_sprite.position = Vector2(-fw * 0.5, -gy)
+	_sprite_base = Vector2(-fw * 0.5, -gy)
+	_sprite.position = _sprite_base
 	_sprite.modulate = Color.WHITE
+	_kick = 0.0
 
 	_hp_bg.visible = not is_boss
 	_hp_bg.size = Vector2(26, 4)
@@ -112,10 +120,11 @@ func take_damage(amount: BigNumber) -> bool:
 		return false
 	hp = hp.sub_clamped(amount)
 	_flash_timer = 0.08
+	_kick = 2.0 if is_boss else 5.0
 	_update_hp_bar()
 	if hp.is_zero():
 		alive = false
-		_death_timer = 0.42
+		_death_timer = DEATH_SEC
 		_hp_bg.visible = false
 		_play_tag("dead")
 		return true
@@ -136,6 +145,13 @@ func step(delta: float, hero_x: float) -> float:
 		_sprite.modulate = Color(2.2, 2.2, 2.2, 1.0) if _flash_timer > 0.0 else Color.WHITE
 
 	_advance_anim(delta)
+	_kick = maxf(0.0, _kick - delta * 40.0)
+	var hop: float = 0.0
+	if not alive and not is_boss:
+		# Small knock-up arc on death: reads as a hit, not a fade.
+		var t: float = 1.0 - clampf(_death_timer / DEATH_SEC, 0.0, 1.0)
+		hop = -sin(t * PI) * 10.0
+	_sprite.position = _sprite_base + Vector2(_kick + (0.0 if alive else 14.0 * (1.0 - clampf(_death_timer / DEATH_SEC, 0.0, 1.0))), hop)
 
 	if not alive:
 		_death_timer -= delta
@@ -153,7 +169,7 @@ func step(delta: float, hero_x: float) -> float:
 
 	var dist: float = position.x - hero_x
 	if dist > attack_range:
-		position.x = maxf(hero_x + attack_range, position.x - speed * delta)
+		position.x = maxf(hero_x + attack_range, position.x - speed * APPROACH_SPEED_MULT * delta)
 		if _anim_tag != "move":
 			_play_tag("move")
 		return 0.0

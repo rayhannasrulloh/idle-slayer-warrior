@@ -7,8 +7,23 @@ extends Node2D
 const GROUND_Y: float = 240.0
 const HERO_X: float = 82.0
 const HERO_ATTACK_RANGE: float = 90.0
-const SPAWN_X_MIN: float = 260.0
-const SPAWN_X_MAX: float = 342.0
+const SPAWN_X_MIN: float = 300.0
+const SPAWN_X_MAX: float = 352.0
+## v0.3.2 tempo: bigger packs that arrive sooner. The hero used to spend most of
+## farming walking toward a lone mob (measured 52-78% of the time).
+const MAX_ALIVE: int = 7
+const SPAWN_INTERVAL: float = 0.28
+## Basic attacks cleave: every living mob within this distance behind the target
+## takes CLEAVE_MULT of the hit, so packs fall together.
+const CLEAVE_REACH: float = 30.0
+const CLEAVE_MULT: float = 0.6
+const KILL_STREAK_WINDOW: float = 2.5
+## Packs kill several times faster than the old single file, so each farm mob is
+## worth less and hits softer. These scale the inputs of the frozen mob_gold /
+## mob_exp formulas (like an enemy's gold_mult); bosses and offline are untouched.
+## Tuned on the 16-seed balance gate.
+const PACK_REWARD_SCALE: float = 0.25
+const PACK_ATK_SCALE: float = 0.40
 const MODE_FARMING: String = "FARMING"
 const MODE_BOSS: String = "BOSS_FIGHT"
 const MODE_PROMO_TRIAL: String = "PROMO_TRIAL"
@@ -46,6 +61,8 @@ var _initialized: bool = false
 var _kills_this_session: int = 0
 var _skills_cast_count: Dictionary = {}
 var _promo_target_rank: int = -1
+var kill_streak: int = 0
+var _streak_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -227,6 +244,11 @@ func step(delta: float) -> void:
 	else:
 		position = _base_pos
 
+	if _streak_timer > 0.0:
+		_streak_timer -= delta
+		if _streak_timer <= 0.0:
+			kill_streak = 0
+
 	# Passive HP / MP regen
 	var max_hp_val: float = StatCalc.max_hp(state)
 	var max_mp_val: float = StatCalc.max_mp(state)
@@ -256,7 +278,7 @@ func step(delta: float) -> void:
 		vfx_pool.step(delta)
 		dmg_pool.step(delta)
 		hero.step(delta, true)
-		_scroll_parallax(delta, 52.0)
+		_scroll_parallax(delta, 72.0)
 		if _transition_timer <= 0.0:
 			_enter_farming(true)
 		return
@@ -265,18 +287,18 @@ func step(delta: float) -> void:
 	var living: Array[EnemyActor] = enemy_pool.get_active_living()
 	if mode == MODE_FARMING:
 		_spawn_timer -= delta
-		var quota: int = StatCalc.stage_wave_quota(state.stage)
-		var desired_alive: int = mini(4, maxi(1, quota - state.wave_kills))
-		if living.size() < desired_alive and _spawn_timer <= 0.0:
+		# Always a full pack: capping at the kills left in the wave dropped farming
+		# after a cleared wave (the usual state at a boss wall) to one mob at a time.
+		if living.size() < MAX_ALIVE and _spawn_timer <= 0.0:
 			_spawn_farm_enemy()
-			_spawn_timer = 0.55
+			_spawn_timer = SPAWN_INTERVAL
 			living = enemy_pool.get_active_living()
 
 	# Check whether enemies are in hero strike range
 	var front_enemy: EnemyActor = living[0] if not living.is_empty() else null
 	var engaged: bool = front_enemy != null and (front_enemy.position.x - HERO_X) <= HERO_ATTACK_RANGE
 	if not engaged:
-		_scroll_parallax(delta, 44.0)
+		_scroll_parallax(delta, 64.0)
 
 	# Update enemies & accumulate melee damage against hero
 	var incoming_dmg: float = 0.0
@@ -428,9 +450,9 @@ func _spawn_farm_enemy() -> void:
 	var eid: String = str(pool_ids[rng.randi_range(0, pool_ids.size() - 1)])
 	var def: Dictionary = GameData.get_enemy(eid)
 	var hp_val: BigNumber = StatCalc.mob_hp(state.stage, float(def.get("hp_mult", 1.0)))
-	var atk_val: float = StatCalc.mob_atk(state.stage, float(def.get("atk_mult", 1.0)))
-	var gold_val: BigNumber = StatCalc.mob_gold(state.stage, float(def.get("gold_mult", 1.0)))
-	var exp_val: BigNumber = StatCalc.mob_exp(state.stage, float(def.get("exp_mult", 1.0)))
+	var atk_val: float = StatCalc.mob_atk(state.stage, float(def.get("atk_mult", 1.0)) * PACK_ATK_SCALE)
+	var gold_val: BigNumber = StatCalc.mob_gold(state.stage, float(def.get("gold_mult", 1.0)) * PACK_REWARD_SCALE)
+	var exp_val: BigNumber = StatCalc.mob_exp(state.stage, float(def.get("exp_mult", 1.0)) * PACK_REWARD_SCALE)
 	var sx: float = rng.randf_range(SPAWN_X_MIN, SPAWN_X_MAX)
 	enemy_pool.spawn(eid, hp_val, atk_val, gold_val, exp_val, Vector2(sx, GROUND_Y))
 
@@ -443,8 +465,17 @@ func _perform_basic_attack(target: EnemyActor) -> void:
 	var dmg: BigNumber = res["damage"] as BigNumber
 	var is_crit: bool = bool(res["is_crit"])
 	var is_exec: bool = bool(res["is_execute"])
+	var target_x: float = target.position.x
 	_apply_damage_to_enemy(target, dmg, is_crit, false, is_exec)
-	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9)
+	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9 if not is_crit else 1.2)
+	# Cleave reuses this swing's roll: no extra RNG draws per neighbour.
+	var cleave_dmg: BigNumber = dmg.mul_float(CLEAVE_MULT).floor_val()
+	if not cleave_dmg.is_zero():
+		for other in enemy_pool.get_active_living():
+			if other == target or other.is_boss or not other.alive:
+				continue
+			if other.position.x - target_x <= CLEAVE_REACH:
+				_apply_damage_to_enemy(other, cleave_dmg, false, false, false)
 	_play_sfx("crit" if (is_crit or is_exec) else "hit")
 	if is_crit or is_exec:
 		_shake_timer = 0.08
@@ -580,6 +611,9 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 
 	dmg_pool.spawn_text(actor.position + Vector2(0, -28), "+%s G" % gold_gain.format(1), Color(0.90, 0.66, 0.21), 9)
 	_play_sfx("die")
+	kill_streak += 1
+	_streak_timer = KILL_STREAK_WINDOW
+	EventBus.mob_killed.emit(kill_streak)
 	_roll_stage_drop(actor.position, false)
 	if lv_up > 0:
 		state.hero_hp = StatCalc.max_hp(state)
@@ -621,7 +655,7 @@ func _handle_boss_victory() -> void:
 	state.wave_kills = 0
 	state.hero_hp = StatCalc.max_hp(state)
 	boss_ctrl.clear()
-	_transition_timer = 0.85
+	_transition_timer = 0.6
 	_apply_zone_biome(state.stage)
 	_play_sfx("boss_clear")
 	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
@@ -649,7 +683,7 @@ func _handle_promo_victory() -> void:
 	if dia_reward > 0.0:
 		state.add_diamonds(BigNumber.from_float(dia_reward))
 	state.hero_hp = StatCalc.max_hp(state)
-	_transition_timer = 0.85
+	_transition_timer = 0.6
 	vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color.from_string(str(pdef.get("color", "#fce47e")), Color.WHITE), 1.3)
 	EventBus.toast_message.emit("PROMOTED: %s! (%dx +%d Dia)" % [str(pdef.get("name", "")).to_upper(), int(round(float(pdef.get("stat_mult", 1.0)))), int(round(dia_reward))])
 	EventBus.currency_changed.emit()
