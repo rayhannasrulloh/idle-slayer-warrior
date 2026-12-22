@@ -1,6 +1,6 @@
 -- Generates CC0 1.0 character .aseprite sources:
---   hero.aseprite (48x48), slime.aseprite (32x32),
---   goblin.aseprite (32x32), stone_warden.aseprite (80x80)
+--   hero.aseprite (48x48), stone_warden.aseprite (80x80).
+-- Mobs and the other creature bosses: gen_creatures_v032.lua
 
 local script_dir = app.fs.filePath(debug.getinfo(1, "S").source:sub(2))
 local root_dir = app.fs.filePath(app.fs.filePath(script_dir))
@@ -33,35 +33,31 @@ local function draw_hero_frame(opts)
   local offhand = opts.offhand or {bx - 6, 30 + by}
   local hit_flash = opts.hit or false
 
-  -- CAPE (flowing behind hero to the left, layered crimson folds)
+  -- CAPE: hangs from the shoulders in vertical folds with a torn hem
   local neck_x, neck_y = bx - 3 + lean, 22 + by
-  local cape_pts = {
-    {neck_x + 1, neck_y},
-    {neck_x - 8, neck_y + 4 - cape_lift * 0.4},
-    {neck_x - 14 - cape_lift * 0.6, neck_y + 12 + cape_wave - cape_lift * 0.5},
-    {neck_x - 11 - cape_lift * 0.3, neck_y + 19 + cape_wave * 0.6},
-    {neck_x - 5, neck_y + 18 + cape_wave * 0.3},
-    {neck_x - 2, neck_y + 15},
-    {neck_x + 3, neck_y + 11},
-  }
-  G.poly(cape, cape_pts, C[N.red0])
-  -- Bright upper fold highlight
+  local out = 8 + cape_lift * 1.1        -- how far the hem streams back
+  local hem = 41 - cape_lift * 0.9 + cape_wave * 0.5
   G.poly(cape, {
-    {neck_x, neck_y + 1},
-    {neck_x - 7, neck_y + 4 - cape_lift * 0.3},
-    {neck_x - 11 - cape_lift * 0.4, neck_y + 10 + cape_wave * 0.7 - cape_lift * 0.4},
-    {neck_x - 3, neck_y + 9},
+    {neck_x + 5, neck_y}, {neck_x - 3, neck_y},
+    {neck_x - out * 0.7 - 1, neck_y + 9}, {neck_x - out - 3, hem - 2}, {neck_x - out, hem - 3},
+    {neck_x - out + 2, hem}, {neck_x - out * 0.5 + 1, hem - 2}, {neck_x - 1, hem},
+    {neck_x + 3, hem - 5},
+  }, C[N.red0])
+  -- Lit outer fold, then one shadowed fold line
+  G.poly(cape, {
+    {neck_x, neck_y}, {neck_x - 3, neck_y},
+    {neck_x - out * 0.7 - 1, neck_y + 9}, {neck_x - out - 3, hem - 2}, {neck_x - out, hem - 4},
+    {neck_x - out * 0.4, neck_y + 9},
   }, C[N.red1])
-  -- Deep underside fold shadow
-  G.poly(cape, {
-    {neck_x - 10 - cape_lift * 0.3, neck_y + 15 + cape_wave * 0.6},
-    {neck_x - 6, neck_y + 18 + cape_wave * 0.3},
-    {neck_x - 2, neck_y + 14},
-    {neck_x - 6, neck_y + 12 + cape_wave * 0.4},
-  }, C[N.wine])
-  -- Gold hem accent notch at bottom tip
-  G.px(cape, neck_x - 12 - cape_lift * 0.4, neck_y + 15 + cape_wave * 0.6, C[N.gold])
-  G.px(cape, neck_x - 10 - cape_lift * 0.3, neck_y + 17 + cape_wave * 0.5, C[N.bronze])
+  G.line(cape, neck_x + 1, neck_y + 4, neck_x - out * 0.4, hem - 3, C[N.wine], 1)
+
+  -- BACK ARM: under the torso, outlined so it never blends into the cape
+  do
+    local arm = G.new_img(W, H)
+    G.line(arm, bx + lean - 3, 25 + by, offhand[1] + 1, offhand[2], C[N.steel0], 3)
+    G.circle(arm, offhand[1] + 1, offhand[2], 1.8, C[N.steel1])
+    G.blit(body, G.outline(arm), 0, 0)
+  end
 
   -- LEGS (back leg first, front leg second)
   local hip_y = 33 + by
@@ -110,10 +106,6 @@ local function draw_hero_frame(opts)
   G.px(body, tx + 1, 22 + by, C[N.sun])
   G.px(body, tx - 2, 23 + by, C[N.cyan]) -- small chest rune jewel
 
-  -- BACK ARM (offhand, slightly darker)
-  G.line(body, tx - 4, 24 + by, offhand[1], offhand[2], C[N.steel0], 3)
-  G.circle(body, offhand[1], offhand[2], 1.6, C[N.steel1])
-
   -- PAULDRON (heroic sculpted shoulder armor)
   G.ellipse(body, tx - 4, 23 + by, 4, 3, C[N.steel0])
   G.ellipse(body, tx - 3, 22 + by, 3.2, 2.2, C[N.steel2])
@@ -121,13 +113,14 @@ local function draw_hero_frame(opts)
   G.px(body, tx - 6, 23 + by, C[N.gold])
   G.px(body, tx - 1, 23 + by, C[N.gold])
 
-  -- FRONT ARM (weapon arm)
-  G.line(body, tx + 3, 24 + by, hand[1], hand[2], C[N.steel1], 3)
-  G.line(body, tx + 3, 23 + by, hand[1], hand[2] - 1, C[N.steel2], 1)
-  -- Gauntlet hand
-  G.circle(body, hand[1], hand[2], 2.0, C[N.steel1])
-  G.px(body, hand[1] + 1, hand[2] - 1, C[N.silver])
-  G.px(body, hand[1], hand[2] + 1, C[N.gold])
+  -- FRONT ARM (weapon arm), outlined on its own so it stays visible over the armor.
+  -- Goes on the top layer: in high swings the hand passes in front of the helm.
+  local front = G.new_img(W, H)
+  G.line(front, tx + 3, 25 + by, hand[1], hand[2], C[N.steel1], 3)
+  G.line(front, tx + 3, 24 + by, hand[1], hand[2] - 1, C[N.steel2], 1)
+  G.circle(front, hand[1], hand[2], 2.0, C[N.steel2])
+  G.px(front, hand[1] + 1, hand[2] - 1, C[N.silver])
+  G.px(front, hand[1], hand[2] + 1, C[N.gold])
 
   -- Crimson scarf collar wrapping neck (connects cape to head cleanly)
   G.rect(body, tx - 5, 20 + by, 10, 3, C[N.red0])
@@ -135,41 +128,35 @@ local function draw_hero_frame(opts)
   G.px(body, tx - 5, 21 + by, C[N.red1])
   G.px(body, tx + 3, 20 + by, C[N.orange])
 
-  -- HEAD (Stylized dark-fantasy sallet knight helm + plume + glowing cyan visor!)
+  -- HEAD: closed knight's helm in profile, plume on the crest, one clear visor
   local hx, hy = tx, 15 + by
-  -- Plume trailing from crest
+  local pw = cape_wave * 0.5
   G.poly(head, {
-    {hx - 1, hy - 6},
-    {hx - 7 - cape_lift * 0.3, hy - 5 + cape_wave * 0.4},
-    {hx - 11 - cape_lift * 0.5, hy - 2 + cape_wave * 0.8},
-    {hx - 7, hy + 1 + cape_wave * 0.4},
-    {hx - 3, hy - 3},
+    {hx + 2, hy - 6}, {hx - 1, hy - 10}, {hx - 7 - cape_lift * 0.3, hy - 10 + pw},
+    {hx - 12 - cape_lift * 0.4, hy - 5 + pw}, {hx - 12 - cape_lift * 0.3, hy + pw},
+    {hx - 8, hy - 4 + pw}, {hx - 4, hy - 4},
   }, C[N.red0])
-  G.line(head, hx - 2, hy - 5, hx - 9 - cape_lift * 0.4, hy - 2 + cape_wave * 0.6, C[N.red1], 2)
-  G.px(head, hx - 4, hy - 5, C[N.orange])
+  G.line(head, hx, hy - 8, hx - 7 - cape_lift * 0.3, hy - 8 + pw, C[N.red1], 2)
+  G.line(head, hx - 7 - cape_lift * 0.3, hy - 8 + pw, hx - 11 - cape_lift * 0.3, hy - 4 + pw, C[N.red1], 1)
 
-  -- Helm dome
-  G.ellipse(head, hx, hy, 6.2, 6.0, C[N.steel0])
-  G.ellipse(head, hx + 0.5, hy - 0.8, 5.2, 4.8, C[N.steel1])
-  G.ellipse(head, hx + 1.5, hy - 2.2, 3.6, 2.8, C[N.steel2])
-  G.line(head, hx - 1, hy - 4, hx + 3, hy - 4, C[N.silver], 1)
-  G.px(head, hx + 1, hy - 5, C[N.white])
-
-  -- Cheek/jaw guard & angled brow ridge
-  G.rect(head, hx - 3, hy + 2, 8, 3, C[N.steel1])
-  G.rect(head, hx + 2, hy + 2, 4, 3, C[N.steel2])
-  G.px(head, hx + 5, hy + 1, C[N.silver])
-  -- Gold crown-horn crest on brow
-  G.line(head, hx - 1, hy - 2, hx + 5, hy - 2, C[N.gold], 1)
-  G.px(head, hx + 2, hy - 6, C[N.gold])
-  G.px(head, hx + 3, hy - 7, C[N.sun])
-  G.px(head, hx + 4, hy - 6, C[N.gold])
-  G.px(head, hx + 5, hy - 3, C[N.sun])
-
-  -- Deep visor slit + glowing glacial cyan eye!
-  G.rect(head, hx + 1, hy - 1, 5, 3, C[N.ink])
-  G.rect(head, hx + 2, hy, 3, 1, C[N.cyan])
-  G.px(head, hx + 4, hy, C[N.white])
+  local helm = G.new_img(W, H)
+  G.ellipse(helm, hx, hy - 0.5, 6.4, 6.4, C[N.steel0])
+  G.rect(helm, hx - 5, hy, 9, 5, C[N.steel0])
+  G.ellipse(helm, hx + 0.5, hy - 1.5, 5.4, 5.0, C[N.steel1])
+  G.ellipse(helm, hx + 1.5, hy - 3.2, 3.4, 2.4, C[N.steel2])
+  -- Pointed face plate
+  G.poly(helm, {{hx, hy + 1}, {hx + 6, hy + 1}, {hx + 8, hy + 3}, {hx + 5, hy + 6}, {hx, hy + 6}}, C[N.steel2])
+  G.line(helm, hx + 5, hy + 2, hx + 7, hy + 3, C[N.silver], 1)
+  G.px(helm, hx + 2, hy + 4, C[N.steel0]); G.px(helm, hx + 4, hy + 4, C[N.steel0])
+  -- Gold brow band and pivot
+  G.rect(helm, hx - 5, hy - 3, 12, 1, C[N.gold])
+  G.px(helm, hx + 5, hy - 3, C[N.sun])
+  G.px(helm, hx - 2, hy + 1, C[N.gold])
+  -- Visor slit with the glowing eye
+  G.rect(helm, hx, hy - 2, 7, 3, C[N.ink])
+  G.rect(helm, hx + 2, hy - 1, 4, 1, C[N.cyan]); G.rect(helm, hx + 4, hy - 1, 2, 1, C[N.white])
+  G.blit(head, G.outline(helm), 0, 0)
+  G.blit(head, G.outline(front), 0, 0)
 
   -- Hit reaction white flash tint on bright areas
   if hit_flash then
@@ -245,261 +232,7 @@ local function build_hero()
 end
 
 -- =========================================================================
--- 2. SLIME (32x32) — Translucent jade-meadow slime facing left
--- Layers: body, highlight
--- Tags: idle(2@5), move(4@8), attack(3@10), dead(3@10)
--- =========================================================================
-local function draw_slime_frame(opts)
-  local W, H = 32, 32
-  local body = G.new_img(W, H)
-  local hl = G.new_img(W, H)
-
-  local cx = 16 + (opts.dx or 0)
-  local base_y = 28
-  local rx = opts.rx or 9.5
-  local ry = opts.ry or 7.5
-  local hop = opts.hop or 0
-  local melt = opts.melt or 0
-  local dead = opts.dead or false
-
-  local cy = base_y - ry + hop + melt * 2
-
-  -- Main gelatinous dome (flat bottom for grounded weight)
-  G.ellipse(body, cx, cy, rx, ry, C[N.moss])
-  -- Trim below base_y so it squishes flat on ground when hop==0
-  if hop >= 0 then
-    for y = base_y + 1, H - 1 do
-      for x = 0, W - 1 do
-        body:drawPixel(x, y, G.TRANSPARENT)
-      end
-    end
-  end
-  -- Bottom contact bulge shadow
-  if not dead then
-    G.ellipse(body, cx, base_y - 1.5 + math.min(hop, 0), rx * 0.96, math.max(1.5, ry * 0.35), C[N.pine])
-    -- Bright emerald upper dome
-    G.ellipse(body, cx + 0.5, cy - ry * 0.2, rx * 0.80, ry * 0.68, C[N.leaf])
-    -- Fresh spring-sprout crown
-    G.ellipse(body, cx + 1, cy - ry * 0.35, rx * 0.58, ry * 0.42, C[N.sprout])
-    -- Internal dark core blob
-    G.ellipse(body, cx + 1, cy + ry * 0.2, rx * 0.32, ry * 0.24, C[N.moss])
-    -- Cute bouncy leaf sprout on top!
-    local tx, ty = math.floor(cx + 1), math.floor(cy - ry)
-    G.px(body, tx, ty, C[N.pine])
-    G.px(body, tx + 1, ty - 1, C[N.leaf])
-    G.px(body, tx + 2, ty - 2, C[N.sprout])
-    G.px(body, tx - 1, ty - 1, C[N.sprout])
-
-    -- Fierce angled eyes facing left
-    local ex = cx - 3
-    local ey = cy + 0.5
-    -- Left eye
-    G.rect(body, ex - 2, ey - 1, 2, 3, C[N.ink])
-    G.px(body, ex - 2, ey - 1, C[N.sun])
-    -- Right eye (slightly further back/right)
-    G.rect(body, ex + 2, ey - 1, 3, 3, C[N.ink])
-    G.px(body, ex + 2, ey - 1, C[N.sun])
-    -- Little fangs / mouth
-    G.px(body, ex, ey + 2, C[N.ink])
-    G.px(body, ex + 1, ey + 2, C[N.ink])
-  else
-    -- Puddle melt state
-    G.ellipse(body, cx, base_y - 2.0, rx, math.max(2.6, ry * 0.58), C[N.pine])
-    G.ellipse(body, cx, base_y - 2.5, rx * 0.82, math.max(1.8, ry * 0.44), C[N.leaf])
-    G.ellipse(body, cx - 2, base_y - 3.0, rx * 0.35, 1.2, C[N.sprout])
-    -- Droplets popping out
-    G.circle(body, cx - rx - 1, base_y - 2, 1.4, C[N.leaf])
-    G.circle(body, cx + rx + 1, base_y - 1.5, 1.1, C[N.moss])
-    if melt < 2 then
-      G.px(body, cx - 3, base_y - 2, C[N.ink])
-      G.px(body, cx + 1, base_y - 2, C[N.ink])
-    end
-  end
-
-  -- Glossy specular crescent on highlight layer
-  if not dead or melt < 2 then
-    G.line(hl, cx - rx * 0.52, cy - ry * 0.45, cx - rx * 0.25, cy - ry * 0.65, C[N.white], 1)
-    G.px(hl, cx - rx * 0.60, cy - ry * 0.15, C[N.white])
-    G.px(hl, cx + rx * 0.35, cy - ry * 0.55, C[N.sun])
-  end
-
-  G.apply_combined_outline({body, hl}, W, H, 1, C[N.ink])
-  return body, hl
-end
-
-local function build_slime()
-  local frames = {
-    -- idle (2f @ 5fps)
-    { rx=9.5, ry=7.5, hop=0 },
-    { rx=10.5, ry=6.5, hop=0 },
-    -- move (4f @ 8fps)
-    { rx=10.5, ry=6.0, hop=0,  dx=0 },
-    { rx=8.0,  ry=9.5, hop=-4, dx=-1 },
-    { rx=8.5,  ry=9.0, hop=-5, dx=-2 },
-    { rx=11.0, ry=6.0, hop=0,  dx=0 },
-    -- attack (3f @ 10fps)
-    { rx=11.0, ry=5.5, hop=0,  dx=2 },
-    { rx=9.5,  ry=8.0, hop=-2, dx=-5 },
-    { rx=9.0,  ry=7.5, hop=0,  dx=-2 },
-    -- dead (3f @ 10fps)
-    { rx=11.5, ry=4.8, dead=true, melt=0 },
-    { rx=13.0, ry=3.0, dead=true, melt=1 },
-    { rx=14.0, ry=2.0, dead=true, melt=2 },
-  }
-  local spr = G.new_sprite(32, 32, #frames, { "body", "highlight" })
-  for i, f in ipairs(frames) do
-    local b, h = draw_slime_frame(f)
-    G.set_cel(spr, 1, i, b)
-    G.set_cel(spr, 2, i, h)
-  end
-  G.add_tag(spr, "idle",   1,  2,  5)
-  G.add_tag(spr, "move",   3,  6,  8)
-  G.add_tag(spr, "attack", 7,  9, 10)
-  G.add_tag(spr, "dead",  10, 12, 10)
-  spr:saveAs(app.fs.joinPath(OUT_DIR, "slime.aseprite"))
-  spr:close()
-  print("Generated slime.aseprite")
-end
-
--- =========================================================================
--- 3. GOBLIN (32x32) — Wiry forest-moss raider with jagged dagger facing left
--- Layers: body, weapon
--- Tags: idle(2@5), move(4@9), attack(3@10), dead(3@10)
--- =========================================================================
-local function draw_goblin_frame(opts)
-  local W, H = 32, 32
-  local body = G.new_img(W, H)
-  local weap = G.new_img(W, H)
-
-  local cx = 17 + (opts.dx or 0)
-  local by = opts.dy or 0
-  local leg_l = opts.leg_l or 0
-  local leg_r = opts.leg_r or 0
-  local arm_x = opts.arm_x or (cx - 5)
-  local arm_y = opts.arm_y or (20 + by)
-  local slash = opts.slash or 0
-  local dead = opts.dead or 0
-
-  if dead > 0 then
-    -- Toppled goblin collapse
-    local dy = 24 + dead * 1.5
-    G.ellipse(body, 16, dy, 8 + dead, 3.2 - dead * 0.6, C[N.moss])
-    G.ellipse(body, 12, dy - 1, 3.5, 2.5 - dead * 0.4, C[N.leaf])
-    G.rect(body, 14, dy - 2, 5, 3, C[N.wood])
-    G.rect(body, 12, dy - 3, 4, 1, C[N.red1]) -- bandana
-    G.line(weap, 6, dy + 1, 11, dy - 1, C[N.steel1], 2)
-    G.px(weap, 6, dy + 1, C[N.steel2])
-    G.px(weap, 11, dy, C[N.bark])
-    G.apply_combined_outline({body, weap}, W, H, 1, C[N.ink])
-    return body, weap
-  end
-
-  -- Feet & wiry legs
-  G.line(body, cx - 2, 23 + by, cx - 3 + leg_l, 28, C[N.moss], 2.5)
-  G.line(body, cx + 2, 23 + by, cx + 3 + leg_r, 28, C[N.pine], 2.5)
-  G.rect(body, cx - 5 + leg_l, 27, 4, 2, C[N.bark])
-  G.rect(body, cx + 1 + leg_r, 27, 4, 2, C[N.bark])
-
-  -- Hunched torso + ragged loincloth
-  G.ellipse(body, cx, 20 + by, 4.5, 4.2, C[N.moss])
-  G.ellipse(body, cx - 0.5, 19 + by, 3.5, 3.0, C[N.leaf])
-  G.rect(body, cx - 4, 22 + by, 8, 3, C[N.wood])
-  G.rect(body, cx - 3, 23 + by, 2, 3, C[N.leather])
-  G.rect(body, cx + 1, 22 + by, 2, 2, C[N.leather])
-  -- Leather shoulder strap
-  G.line(body, cx - 3, 17 + by, cx + 3, 21 + by, C[N.bark], 1)
-
-  -- Arm holding dagger
-  G.line(body, cx - 3, 18 + by, arm_x, arm_y, C[N.moss], 2.5)
-  G.circle(body, arm_x, arm_y, 1.5, C[N.leaf])
-
-  -- Head with huge pointed ears & crimson bandana
-  local hx, hy = cx - 1, 13 + by
-  -- Back ear
-  G.poly(body, {{hx + 3, hy - 1}, {hx + 9, hy - 3}, {hx + 4, hy + 1}}, C[N.pine])
-  -- Main skull
-  G.ellipse(body, hx, hy, 5.0, 4.2, C[N.moss])
-  G.ellipse(body, hx - 0.5, hy - 0.5, 4.0, 3.2, C[N.leaf])
-  G.ellipse(body, hx - 1.5, hy - 1.2, 2.5, 2.0, C[N.sprout])
-  -- Front long pointed ear
-  G.poly(body, {{hx + 2, hy - 1}, {hx + 8, hy - 2}, {hx + 3, hy + 2}}, C[N.leaf])
-  G.line(body, hx + 3, hy, hx + 7, hy - 1, C[N.moss], 1)
-  -- Nose hook facing left
-  G.px(body, hx - 5, hy + 1, C[N.leaf])
-  G.px(body, hx - 6, hy + 1, C[N.moss])
-  -- Crimson bandana & trailing tails
-  G.rect(body, hx - 4, hy - 3, 9, 2, C[N.red0])
-  G.rect(body, hx - 3, hy - 3, 7, 1, C[N.red1])
-  G.line(body, hx + 4, hy - 3, hx + 8, hy - 5, C[N.red1], 1.5)
-  G.line(body, hx + 4, hy - 2, hx + 7, hy - 1, C[N.red0], 1.2)
-  -- Glowing menacing yellow-orange eye!
-  G.rect(body, hx - 4, hy - 1, 2, 2, C[N.ink])
-  G.px(body, hx - 4, hy - 1, C[N.orange])
-  G.px(body, hx - 3, hy, C[N.sun])
-  -- Grin fang
-  G.px(body, hx - 3, hy + 2, C[N.ink])
-  G.px(body, hx - 2, hy + 2, C[N.white])
-
-  -- Jagged dagger on `weapon` layer
-  local wx, wy = arm_x, arm_y
-  if slash == 0 then
-    G.line(weap, wx, wy, wx - 6, wy - 5, C[N.steel1], 2)
-    G.line(weap, wx - 1, wy - 1, wx - 7, wy - 6, C[N.steel2], 1)
-    G.px(weap, wx - 7, wy - 6, C[N.silver])
-  elseif slash == 1 then
-    -- Windup high back
-    G.line(weap, wx, wy, wx + 4, wy - 7, C[N.steel1], 2)
-    G.px(weap, wx + 4, wy - 7, C[N.silver])
-  else
-    -- Lunge thrust left!
-    G.line(weap, wx, wy, wx - 9, wy + 1, C[N.steel1], 2.5)
-    G.line(weap, wx - 2, wy, wx - 10, wy, C[N.silver], 1)
-    G.px(weap, wx - 10, wy + 1, C[N.white])
-  end
-  -- Rust guard & wood hilt
-  G.rect(weap, wx - 1, wy - 1, 3, 2, C[N.bronze])
-  G.px(weap, wx + 1, wy + 1, C[N.bark])
-
-  G.apply_combined_outline({body, weap}, W, H, 1, C[N.ink])
-  return body, weap
-end
-
-local function build_goblin()
-  local frames = {
-    -- idle (2f @ 5fps)
-    { dy=0, arm_x=11, arm_y=20 },
-    { dy=1, arm_x=11, arm_y=21 },
-    -- move (4f @ 9fps)
-    { dx=0, dy=-1, leg_l=-3, leg_r=3,  arm_x=10, arm_y=19 },
-    { dx=0, dy=0,  leg_l=-1, leg_r=1,  arm_x=11, arm_y=20 },
-    { dx=0, dy=-1, leg_l=3,  leg_r=-3, arm_x=12, arm_y=19 },
-    { dx=0, dy=0,  leg_l=1,  leg_r=-1, arm_x=11, arm_y=20 },
-    -- attack (3f @ 10fps)
-    { dx=2,  dy=0,  leg_l=-1, leg_r=2, arm_x=19, arm_y=14, slash=1 },
-    { dx=-4, dy=1,  leg_l=-3, leg_r=4, arm_x=9,  arm_y=20, slash=2 },
-    { dx=-2, dy=0,  leg_l=-2, leg_r=2, arm_x=11, arm_y=21, slash=0 },
-    -- dead (3f @ 10fps)
-    { dead=1 },
-    { dead=2 },
-    { dead=3 },
-  }
-  local spr = G.new_sprite(32, 32, #frames, { "body", "weapon" })
-  for i, f in ipairs(frames) do
-    local b, w = draw_goblin_frame(f)
-    G.set_cel(spr, 1, i, b)
-    G.set_cel(spr, 2, i, w)
-  end
-  G.add_tag(spr, "idle",   1,  2,  5)
-  G.add_tag(spr, "move",   3,  6,  9)
-  G.add_tag(spr, "attack", 7,  9, 10)
-  G.add_tag(spr, "dead",  10, 12, 10)
-  spr:saveAs(app.fs.joinPath(OUT_DIR, "goblin.aseprite"))
-  spr:close()
-  print("Generated goblin.aseprite")
-end
-
--- =========================================================================
--- 4. BOSS: STONE WARDEN (80x80) — Towering moss-draped ancient runic golem
+-- 2. BOSS: STONE WARDEN (80x80) — Towering moss-draped ancient runic golem
 -- Layers: body, core_glow
 -- Tags: idle(4@5), walk(4@6), slam(5@10), dead(5@8)
 -- Ground line: y = 74
@@ -746,6 +479,4 @@ local function build_warden()
 end
 
 build_hero()
-build_slime()
-build_goblin()
 build_warden()

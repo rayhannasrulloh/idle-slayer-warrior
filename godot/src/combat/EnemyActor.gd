@@ -79,8 +79,8 @@ func activate(
 	attack_interval = float(enemy_def.get("attack_interval", 1.4))
 	attack_timer = attack_interval * 0.65
 
-	var fw: float = float(enemy_def.get("frame_w", 32))
-	var gy: float = float(enemy_def.get("ground_offset_y", 28))
+	var fw: float = float(enemy_def.get("frame_w", 48))
+	var gy: float = float(enemy_def.get("ground_offset_y", 35))
 	if tex != null:
 		_sprite.texture = tex
 	_sprite.hframes = int(enemy_def.get("hframes", 1))

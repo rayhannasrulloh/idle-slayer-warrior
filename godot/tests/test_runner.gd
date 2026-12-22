@@ -44,6 +44,7 @@ func _run_all() -> void:
 	await _test_phase5_cloud_offline()
 	await _test_v030_m3_systems()
 	await _test_v030_m4_polish()
+	_test_enemy_sheets_match_data()
 	await _test_v032_tempo()
 	await _test_combat_loop_and_pools()
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
@@ -900,6 +901,16 @@ func _test_phase5_cloud_offline() -> void:
 
 	client.queue_free()
 	await process_frame
+
+
+func _test_enemy_sheets_match_data() -> void:
+	# A wrong frame size slices sprites mid-body without any engine error.
+	for eid in GameData._enemies:
+		var d: Dictionary = GameData._enemies[eid]
+		var tex: Texture2D = load(str(d["sprite"])) as Texture2D
+		var want := Vector2i(int(d["frame_w"]) * int(d["hframes"]), int(d["frame_h"]))
+		_assert(tex != null and Vector2i(tex.get_size()) == want, "%s sheet is %s" % [eid, want])
+		_assert(int(d["ground_offset_y"]) < int(d["frame_h"]), "%s stands inside its frame" % eid)
 
 
 func _test_v032_tempo() -> void:

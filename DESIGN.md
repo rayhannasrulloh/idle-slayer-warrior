@@ -135,21 +135,22 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   No off-palette colors.
 - **Sizes:**
   - hero `48×48`
-  - farm mobs `32×32`
+  - farm mobs `48×40`
   - bosses `80×80`
   - backgrounds `360×290`
   - weapons `32×16` in hand and `24×24` as icons
   - UI icons `16×16`
 - **Readability:**
   - A 1-px dark combined outline on characters.
-  - Silhouettes must read at 1× scale: a crab must look like a crab, not a fish.
+  - Silhouettes must read at 1× scale: a crab must look like a crab, not a fish. A creature must read as its name: a lancer carries a lance, a wolf has a ruff and a brush tail.
+  - Each limb and weapon gets its own outline, so arms, legs and blades never merge into the body. Weapons stay inside the frame and clear of the face.
   - Enemies face left, toward the hero, who stands on the left.
 - **Backgrounds:** four horizontally seamless parallax layers (sky, far mountains, mid layer, ground) that scroll at different speeds while farming. Each zone has a distinct silhouette and color key:
   - Frostfang: aurora and snow peaks
   - Sunken: light shafts and ruins
   - Stormspire: spires and lightning
   - Abyssal: black sun, crimson sky
-- **Bosses:** built from a shared heavy-knight template (`boss_kit.lua`) and themed per zone with style, palette, head and pauldron features. Every boss reads as "big armored threat" at a glance.
+- **Bosses:** Stone Warden, Mire Colossus and Ember Titan are golems and share a heavy template (`boss_kit.lua`). The others have their own bodies: Dread Sentinel is a knight with a halberd and tower shield, Rimeclaw Behemoth a four-legged ice beast, Coral Juggernaut a giant crab carrying a reef, Storm Herald a winged hooded prophet, and Abyssal Sovereign a crowned skeleton king with a scythe.
 - **VFX:** four grayscale sheets (slash, burst, bolt, aura), tinted at runtime with the skill's element color. One sheet serves every element.
 - **Damage text:**
   - moonwhite for normal hits; blaze orange with `CRIT` for crits;

@@ -27,7 +27,7 @@ function Invoke-Aseprite {
 
 if ($Regenerate) {
     Write-Host "=== Regenerating .aseprite sources from Lua scripts ==="
-    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua", "gen_biomes_v020.lua", "gen_zones_v030.lua")) {
+    foreach ($gen in @("gen_characters.lua", "gen_weapons_ui.lua", "gen_bg_vfx.lua", "gen_biomes_v020.lua", "gen_zones_v030.lua", "gen_creatures_v032.lua")) {
         $scriptPath = Join-Path $PSScriptRoot "scripts\$gen"
         Invoke-Aseprite @("-b", "--script", $scriptPath)
     }

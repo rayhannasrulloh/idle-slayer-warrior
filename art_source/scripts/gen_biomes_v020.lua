@@ -435,10 +435,3 @@ build_themed_boss("ember_titan.aseprite", {
   shade = C[N.wine], main = C[N.dusk], lit = C[N.red0], trim = C[N.bronze],
   glow_outer = C[N.red1], glow_mid = C[N.orange],
 })
-build_themed_boss("dread_sentinel.aseprite", {
-  style = "sentinel",
-  hover = true,
-  cape = C[N.wine],
-  shade = C[N.abyss], main = C[N.dusk], lit = C[N.violet0], trim = C[N.violet1],
-  glow_outer = C[N.violet1], glow_mid = C[N.orchid],
-})
