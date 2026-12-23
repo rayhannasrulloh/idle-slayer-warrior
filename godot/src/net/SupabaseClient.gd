@@ -6,6 +6,8 @@ extends Node
 const DEFAULT_SESSION_PATH: String = "user://supabase_session.json"
 const SYNC_INTERVAL_SEC: float = 180.0
 const MIN_IMMEDIATE_COOLDOWN_SEC: float = 2.0
+## Error the server gives for a save from before the last Ascension (0009).
+const STALE_RUN: String = "STALE_RUN"
 
 var base_url: String = ""
 var anon_key: String = ""
@@ -145,7 +147,7 @@ func fetch_leaderboard(limit: int = 10) -> void:
 		"apikey: %s" % anon_key,
 		"Authorization: Bearer %s" % (access_token if not access_token.is_empty() else anon_key),
 	])
-	var url := "%s/rest/v1/leaderboard_entries?select=display_name,max_stage_reached,level,bosses_defeated,updated_at&order=max_stage_reached.desc,level.desc,updated_at.asc&limit=%d" % [
+	var url := "%s/rest/v1/leaderboard_entries?select=display_name,max_stage_reached,level,bosses_defeated,ascensions,updated_at&order=max_stage_reached.desc,level.desc,updated_at.asc&limit=%d" % [
 		base_url,
 		clampi(limit, 1, 50),
 	]
@@ -210,6 +212,31 @@ func rpc_claim_daily(id: String, callback: Callable = Callable()) -> void:
 		"op": "rpc_call",
 		"rpc_name": "rpc_claim_daily",
 		"payload": { "p_id": id },
+		"flush_first": true,
+		"callback": callback,
+	})
+
+
+## Trades the current run for Embers. `p_ascensions` names the run, so a repeated
+## request can never be paid twice.
+func rpc_ascend(ascensions: int, callback: Callable = Callable()) -> void:
+	_call_flushed_rpc("rpc_ascend", { "p_ascensions": ascensions }, callback)
+
+
+## Buys the next level of an Ember node. `p_level` is the level the player saw.
+func rpc_buy_ember_node(node_id: String, level: int, callback: Callable = Callable()) -> void:
+	_call_flushed_rpc("rpc_buy_ember_node", { "p_node": node_id, "p_level": level }, callback)
+
+
+func _call_flushed_rpc(rpc_name: String, payload: Dictionary, callback: Callable) -> void:
+	if not is_enabled():
+		if callback.is_valid():
+			callback.call({ "ok": false, "error": "LOCAL_ONLY" })
+		return
+	_ensure_auth_then({
+		"op": "rpc_call",
+		"rpc_name": rpc_name,
+		"payload": payload,
 		"flush_first": true,
 		"callback": callback,
 	})
@@ -335,6 +362,10 @@ static func choose_newer_save(local_dict: Dictionary, remote_dict: Dictionary, h
 	if remote_dict.is_empty():
 		return "local"
 	if not has_local_file:
+		return "remote"
+	# A save with fewer Ascensions belongs to a run that is already finished; the
+	# server refuses it, however recent it is.
+	if int(remote_dict.get("ascensions", 0)) > int(local_dict.get("ascensions", 0)):
 		return "remote"
 	var local_ts: int = int(local_dict.get("last_save_unix", 0))
 	var remote_ts: int = int(remote_dict.get("last_save_unix", 0))
@@ -580,6 +611,8 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			_pump_queue()
 			return
 		_set_status("OFFLINE (%d)" % code if code > 0 else "OFFLINE")
+		if op == "upsert_save" and code == 400 and text.contains(STALE_RUN):
+			_reload_after_stale_run()
 		if op == "rpc":
 			_fail_request(req, "HTTP_%d" % code if code > 0 else "OFFLINE")
 		else:
@@ -623,8 +656,10 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 	elif op == "rpc":
 		var parsed: Variant = JSON.parse_string(text)
 		var resp: Dictionary = (parsed as Dictionary) if parsed is Dictionary else { "ok": false, "error": "BAD_JSON" }
-		if bool(resp.get("ok", false)):
+		if bool(resp.get("ok", false)) or resp.has("ember_nodes"):
 			apply_rpc_result(str(req.get("rpc_name", "")), resp)
+		elif str(resp.get("error", "")) == STALE_RUN:
+			_reload_after_stale_run()
 		last_sync_unix = int(Time.get_unix_time_from_system())
 		_set_status("SYNCED")
 		var cb: Callable = req.get("callback", Callable()) as Callable
@@ -632,6 +667,19 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			cb.call(resp)
 
 	_pump_queue()
+
+
+## This device still plays a run that was already traded for Embers: another device
+## ascended, or the answer to our own request got lost. The server save is the truth.
+func _reload_after_stale_run() -> void:
+	var sm: Node = get_node_or_null("/root/SaveManager")
+	if sm == null:
+		return
+	for req in _queue:
+		if str(req.get("op", "")) == "get_save":
+			return
+	EventBus.toast_message.emit("This run already ascended. Loading your cloud save...")
+	sm.call("load_account_save")
 
 
 ## Applies a successful RPC as a delta on the live local state instead of replacing it
@@ -682,6 +730,13 @@ func apply_rpc_result(rpc_name: String, resp: Dictionary, target: GameState = nu
 			else:
 				st.add_diamonds(BigNumber.from_float(float(reward)))
 				DailySystem.mark_claimed(st, id)
+		"rpc_ascend":
+			reason = "ascend"
+			AscensionSystem.apply_server_ascend(st, resp)
+		"rpc_buy_ember_node":
+			# Also sent on a refusal, so a wrong local level corrects itself.
+			reason = "ember"
+			AscensionSystem.adopt_ledger(st, resp)
 		"rpc_claim_offline_reward":
 			reason = "offline_claim"
 			st.add_gold(BigNumber.from_dict(resp.get("gold", null)))

@@ -555,7 +555,7 @@ func _test_v030_m4_polish() -> void:
 	hs.reset()
 	hs.gold = BigNumber.zero()
 	hs.wave_kills = 0
-	_assert_eq(HintSystem.ids().size(), 5, "five first-session tips")
+	_assert_eq(HintSystem.ids().size(), 6, "six tips")
 	_assert_eq(HintSystem.next_hint(hs), "summon", "a new player with Diamonds gets the summon tip first")
 	HintSystem.mark_seen(hs, "summon")
 	_assert_eq(HintSystem.next_hint(hs), "", "no tip while nothing else applies")
@@ -698,7 +698,7 @@ func _test_v030_m3_systems() -> void:
 	sv.login_last_day = "2026-01-01"
 	var sv2 := GameState.create_default()
 	sv2.apply_dict(sv.to_dict())
-	_assert_eq(int(sv.to_dict().get("version", 0)), 5, "save version is 5")
+	_assert_eq(int(sv.to_dict().get("version", 0)), 6, "save version is 6")
 	_assert_eq(sv2.daily_day, "2026-01-01", "daily_day persists")
 	_assert_eq(DailySystem.get_progress(sv2, "skills"), 7, "daily progress persists")
 	_assert(DailySystem.is_claimed(sv2, "d_enhance"), "daily claims persist")
@@ -1196,6 +1196,8 @@ func _test_ascension_rules() -> void:
 	_assert(StatCalc.gold_bonus_mult(strong) > StatCalc.gold_bonus_mult(plain), "Gilded Ash raises Gold")
 	_assert(OfflineProgress.max_offline_sec(strong) > OfflineProgress.MAX_OFFLINE_SEC, "Banked Coals raises the offline cap")
 
+	_test_ascension_save_and_cloud()
+
 	# Boss Diamonds are paid once per stage.
 	for case: Array in [[5, 5, true], [5, 60, false]]:
 		var loop: Node2D = _combat_loop_script.new()
@@ -1211,6 +1213,61 @@ func _test_ascension_rules() -> void:
 		_assert(bs.stage == int(case[0]) + 1, "boss victory advances the stage")
 		_assert(before.lt(bs.diamonds) == bool(case[2]), "boss Diamonds only on the first clear")
 		loop.free()
+
+
+func _test_ascension_save_and_cloud() -> void:
+	# Save v6 round trip, and a v5 save without the new fields.
+	var st := GameState.create_default()
+	st.stage = 40
+	st.max_stage_reached = 150
+	st.ascensions = 3
+	st.embers = 21
+	st.ember_nodes = { "kindled_edge": 5, "long_stride": 2 }
+	st.hero_hp = StatCalc.max_hp(st)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(st.to_dict()))
+	var back := GameState.create_default()
+	back.apply_dict(data)
+	_assert(back.ascensions == 3 and back.embers == 21 and back.ember_nodes == st.ember_nodes, "Ascension fields survive a save")
+	_assert(back.stage == 40 and back.max_stage_reached == 150, "a new run stays below the lifetime best")
+	_assert(is_equal_approx(back.hero_hp, StatCalc.max_hp(st)), "full HP with Ember bonuses is not clamped on load")
+	data["ember_nodes"] = { "kindled_edge": 9999, "bogus": 3, "giantfall": -2 }
+	back.apply_dict(data)
+	_assert_eq(back.ember_nodes, { "kindled_edge": 40 }, "bad node levels are clamped or dropped")
+	for k in ["ascensions", "embers", "ember_nodes"]:
+		data.erase(k)
+	data["version"] = 5
+	back.apply_dict(data)
+	_assert(back.ascensions == 0 and back.embers == 0 and back.ember_nodes.is_empty() and back.max_stage_reached == 150, "a v5 save loads with no Ascensions")
+
+	# The offline reward is computed twice, here and in 0009_ascension.sql. These
+	# are the server's numbers, printed by scripts/test_migrations.mjs.
+	var off := GameState.create_default()
+	off.stage = 60
+	off.promotion_rank = 4
+	off.growth_alloc["luk"] = 10
+	off.ember_nodes = { "gilded_ash": 5, "ember_lore": 2, "shardglow": 10 }
+	var rw: Dictionary = OfflineProgress.calculate_reward(off, 90000)
+	_assert(absf((rw["gold"] as BigNumber).div(BigNumber.from_parts(2.426668989, 9)).to_float() - 1.0) < 1e-6, "offline Gold with Embers matches the server")
+	_assert(absf((rw["exp"] as BigNumber).div(BigNumber.from_parts(6.24433957, 8)).to_float() - 1.0) < 1e-6, "offline EXP with Embers matches the server")
+	_assert((rw["shards"] as BigNumber).eq(BigNumber.from_float(33.0)), "offline Shards with Embers match the server")
+
+	# Server answers are adopted, not recomputed.
+	var client: Node = _supabase_script.new()
+	root.add_child(client)
+	var live := GameState.create_default()
+	live.stage = 121
+	live.max_stage_reached = 121
+	live.level = 90
+	live.gold = BigNumber.from_parts(1.0, 9)
+	live.enhance_levels["atk"] = 50
+	client.call("apply_rpc_result", "rpc_ascend", { "ok": true, "embers_gained": 14, "ascensions": 1, "embers": 14, "ember_nodes": {}, "start_stage": 1 }, live)
+	_assert(live.stage == 1 and live.gold.is_zero() and live.enhance_levels["atk"] == 0, "server Ascension resets the local run")
+	_assert(live.embers == 14 and live.ascensions == 1 and live.max_stage_reached == 121 and live.level == 90, "server Embers are adopted, the rest is kept")
+	client.call("apply_rpc_result", "rpc_buy_ember_node", { "ok": false, "error": "LEVEL_CHANGED", "ascensions": 1, "embers": 10, "ember_nodes": { "gilded_ash": 2 } }, live)
+	_assert(live.embers == 10 and AscensionSystem.node_level(live, "gilded_ash") == 2, "a refused purchase corrects the local tree")
+	client.free()
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 900, "ascensions": 0 }, { "last_save_unix": 100, "ascensions": 1 }, true)), "remote", "a save from before the last Ascension loses, even if newer")
+	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 900, "ascensions": 1 }, { "last_save_unix": 100, "ascensions": 1 }, true)), "local", "same run: the newer save wins")
 
 
 ## Builds the real HUD, because nothing else in this file loads the UI scripts.
@@ -1249,5 +1306,28 @@ func _test_hud_builds() -> void:
 	_assert(bool(hud.call("_handle_popup_back")), "Back is used by the open popup")
 	_assert(not bool(hud.call("is_popup_open")), "Back closes the summon reveal")
 	_assert(not bool(hud.call("_handle_popup_back")), "Back passes through with no popup open")
+
+	# Ascension: a mistap must never reset a run. Uses its own state, so the
+	# player's save is not involved.
+	var ascend: Node = hud.get("ascend_popup") as Node
+	var st := GameState.create_default()
+	st.stage = 120
+	st.max_stage_reached = 120
+	ascend.set("_state", st)
+	ascend.call("open")
+	_assert(bool(hud.call("is_popup_open")), "Ascension screen opens")
+	_assert_eq((ascend.get("_node_rows") as Dictionary).size(), GameData.get_ember_nodes().size(), "one row per Ember node")
+	ascend.call("confirm")
+	ascend.call("show_confirm")
+	_assert((ascend.get("_confirm_page") as Control).visible and not (ascend.get("_tree_page") as Control).visible, "ASCEND leads to the confirmation page")
+	_assert((ascend.get("_btn_confirm") as Button).disabled, "the confirm button starts locked")
+	ascend.call("confirm")
+	_assert(st.ascensions == 0 and st.stage == 120, "a double tap does not ascend")
+	ascend.call("_process", 2.0)
+	_assert(not (ascend.get("_btn_confirm") as Button).disabled, "the confirm button unlocks")
+	hud.call("_handle_popup_back")
+	_assert((ascend.get("_tree_page") as Control).visible, "Back leaves the confirmation first")
+	hud.call("_handle_popup_back")
+	_assert(not bool(hud.call("is_popup_open")), "Back closes the Ascension screen")
 	scene.queue_free()
 	await process_frame

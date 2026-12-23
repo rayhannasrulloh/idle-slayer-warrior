@@ -278,7 +278,8 @@ func refresh() -> void:
 		var st_lbl := Label.new()
 		st_lbl.add_theme_font_size_override("font_size", 8)
 		st_lbl.add_theme_color_override("font_color", Color(0.44, 0.78, 0.91))
-		st_lbl.text = "STG %d | Lv.%d" % [int(d.get("max_stage_reached", 1)), int(d.get("level", 1))]
+		var asc: int = int(d.get("ascensions", 0))
+		st_lbl.text = "%sSTG %d | Lv.%d" % ["ASC %d | " % asc if asc > 0 else "", int(d.get("max_stage_reached", 1)), int(d.get("level", 1))]
 
 		hb.add_child(rank_lbl)
 		hb.add_child(nm_lbl)

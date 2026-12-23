@@ -14,6 +14,8 @@ const HINTS: Array[Dictionary] = [
 		"text": "You own a stronger weapon. Equip it in the EQUIP tab; 5 copies forge the next grade." },
 	{ "id": "skills", "target": "tab:skill",
 		"text": "A skill slot is empty. Pick a skill in the SKILL tab; countering the zone element deals x1.5." },
+	{ "id": "ascend", "target": "tab:hero",
+		"text": "You can ascend now: open ASCENSION in the HERO tab to trade this run for permanent power." },
 ]
 
 
@@ -76,6 +78,8 @@ static func is_relevant(state: GameState, id: String) -> bool:
 			return _has_better_weapon(state)
 		"skills":
 			return _has_idle_skill(state)
+		"ascend":
+			return state.ascensions == 0 and AscensionSystem.can_ascend(state)
 	return false
 
 

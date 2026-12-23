@@ -361,7 +361,7 @@ func _wants_ascend() -> bool:
 func _ascend() -> void:
 	last_ascend_stage = st.stage
 	var res: Dictionary = AscensionSystem.ascend(st)
-	ascension_log.append({ "cal": cal_sec, "active": active_sec, "stage": last_ascend_stage, "embers": int(res["embers"]) })
+	ascension_log.append({ "cal": cal_sec, "active": active_sec, "stage": last_ascend_stage, "embers": int(res["embers_gained"]) })
 	_spend_embers()
 	# A start-stage node bought just now applies to this run too.
 	st.stage = maxi(st.stage, AscensionSystem.start_stage(st))
@@ -370,7 +370,7 @@ func _ascend() -> void:
 	stage_since_active = active_sec
 	loop.call("_enter_farming", true)
 	if trace_mode:
-		print("ASCEND #%d at stage %d, %s, +%d embers, nodes %s" % [st.ascensions, last_ascend_stage, _fmt_time(cal_sec), int(res["embers"]), str(st.ember_nodes)])
+		print("ASCEND #%d at stage %d, %s, +%d embers, nodes %s" % [st.ascensions, last_ascend_stage, _fmt_time(cal_sec), int(res["embers_gained"]), str(st.ember_nodes)])
 
 
 func _note_regain() -> void:

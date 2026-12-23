@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 ## Pure serializable player state container (BigNumber-safe for offline/cloud saves).
 
-const SAVE_VERSION: int = 5
+const SAVE_VERSION: int = 6
 const DEFAULT_WEAPON_ID: String = "common_4"
 const LEGACY_WEAPON_MAP := {
 	"common": "common_4",
@@ -75,8 +75,8 @@ var login_last_day: String = ""
 # presence, so older v5 saves simply start with none seen.
 var hints_seen: Array[String] = []
 
-# Ascension (AscensionSystem). Not saved yet: nothing in the game grants Embers
-# until the save fields ship together with their server migration (v0.4.0 M2).
+# Ascension (v6, AscensionSystem). In cloud mode the server's ledger owns these
+# three; the client only adopts what rpc_ascend and rpc_buy_ember_node return.
 var ascensions: int = 0
 var embers: int = 0
 var ember_nodes: Dictionary = {}
@@ -366,7 +366,23 @@ func to_dict() -> Dictionary:
 		"login_streak": login_streak,
 		"login_last_day": login_last_day,
 		"hints_seen": hints_seen.duplicate(),
+		"ascensions": ascensions,
+		"embers": embers,
+		"ember_nodes": ember_nodes.duplicate(),
 	}
+
+
+## Replaces the Ember tree; unknown nodes are dropped and levels are clamped.
+func set_ember_nodes(raw: Variant) -> void:
+	ember_nodes = {}
+	if not (raw is Dictionary):
+		return
+	for n in GameData.get_ember_nodes():
+		var def: Dictionary = n
+		var id: String = str(def.get("id", ""))
+		var lv: int = clampi(int((raw as Dictionary).get(id, 0)), 0, int(def.get("max_level", 0)))
+		if lv > 0:
+			ember_nodes[id] = lv
 
 
 static func migrate_weapon_id(wid: String) -> String:
@@ -483,6 +499,11 @@ func apply_dict(data: Dictionary) -> void:
 	if saved_claims is Array:
 		for qid in saved_claims:
 			claimed_quests.append(str(qid))
+
+	# v6 fields; read before Max HP, which they raise.
+	ascensions = maxi(0, int(data.get("ascensions", 0)))
+	embers = maxi(0, int(data.get("embers", 0)))
+	set_ember_nodes(data.get("ember_nodes", {}))
 
 	var max_hp_val: float = StatCalc.max_hp(self)
 	var max_mp_val: float = StatCalc.max_mp(self)

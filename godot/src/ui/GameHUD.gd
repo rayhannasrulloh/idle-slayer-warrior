@@ -70,6 +70,7 @@ var offline_popup := OfflinePopup.new()
 var settings_popup := SettingsPopup.new()
 var hint_banner := HintBanner.new()
 var summon_popup := SummonPopup.new()
+var ascend_popup := AscendPopup.new()
 var kill_streak := KillStreak.new()
 
 
@@ -88,6 +89,7 @@ func _ready() -> void:
 	settings_popup.build()
 	hint_banner.build()
 	summon_popup.build()
+	ascend_popup.build()
 	kill_streak.build()
 	var root_ctrl: Node = get_parent()
 	if root_ctrl != null and root_ctrl.has_method("register_back_handler"):
@@ -178,7 +180,7 @@ func _cache_nodes() -> void:
 
 
 func _create_parts() -> void:
-	for part: HudPart in [hero_tab, equip_tab, skill_tab, summon_tab, quest_tab, offline_popup, settings_popup, hint_banner, summon_popup, kill_streak]:
+	for part: HudPart in [hero_tab, equip_tab, skill_tab, summon_tab, quest_tab, offline_popup, settings_popup, hint_banner, summon_popup, ascend_popup, kill_streak]:
 		part.setup(self)
 		add_child(part)
 
@@ -320,7 +322,7 @@ func _refresh_auto_button() -> void:
 func refresh_tab_badges() -> void:
 	if tab_buttons.is_empty():
 		return
-	(tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 else TAB_LABELS["hero"]
+	(tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 or AscensionSystem.count_affordable(_state) > 0 else TAB_LABELS["hero"]
 	(tab_buttons["equip"] as Button).text = "EQUIP*" if EquipSystem.can_any_batch_combine(_state) else TAB_LABELS["equip"]
 	var q_ready: int = QuestSystem.count_claimable(_state) + DailySystem.count_claimable(_state, DailySystem.now_unix())
 	(tab_buttons["quest"] as Button).text = "QUEST*" if q_ready > 0 else TAB_LABELS["quest"]
@@ -473,7 +475,7 @@ func update_footer() -> void:
 
 ## Open popups in the order Back should close them.
 func _popups() -> Array[HudPopup]:
-	return [summon_popup, settings_popup, offline_popup]
+	return [summon_popup, ascend_popup, settings_popup, offline_popup]
 
 
 func is_popup_open() -> bool:

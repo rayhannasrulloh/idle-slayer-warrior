@@ -1,6 +1,6 @@
 # IDLE SLAYER WARRIOR — Roadmap v0.4.0 "Embers of Ascension"
 
-> **Status:** approved (2026-12-22), decisions in §6. M0: v0.3.2 released, phone QA and two-device account test open. 5.1 done. M1 tuned in the simulator (`godot/data/ascension.json`).
+> **Status:** approved (2026-12-22), decisions in §6. M0: v0.3.2 released, phone QA and two-device account test open. 5.1 and M1 done. M2 built; `0009_ascension.sql` must be applied before it is deployed.
 > **Baseline:** `main` after PR #9 (843 headless tests, Supabase migrations `0001`–`0008`). The latest published release is `v0.3.1`; the changes since then are not in any APK yet.
 > **Theme:** give players a reason to keep going after the wall. Add a prestige loop, more real build choices, and a goal beyond Stage 200.
 
@@ -39,7 +39,7 @@ Sizes describe scope, not calendar time: **S** = one system or file, **M** = sev
 | # | Item | Size | Done when |
 |---|---|---|---|
 | 2.1 | Rules in a static `AscensionSystem` + `data/ascension.json` (§3) | M | Tests cover what resets, what is kept, Ember gain and tree limits |
-| 2.2 | Migration `0009_ascension.sql`: `rpc_ascend` and `rpc_buy_ember_node`; `rpc_claim_offline_reward` applies Ember gold and EXP bonuses; save trigger limits Embers | L | Live-tested like `0005`–`0008`; editing Embers in a save is rejected; claiming twice for one run is impossible |
+| 2.2 | Migration `0009_ascension.sql`: `rpc_ascend` and `rpc_buy_ember_node`; `rpc_claim_offline_reward` applies Ember gold and EXP bonuses; save trigger limits Embers | L | Live-tested like `0005`–`0008`; editing Embers in a save has no effect; claiming twice for one run is impossible |
 | 2.3 | ASCEND panel: preview of Embers gained, clear "you lose / you keep" lists, confirmation, short sequence, Ember tree | M | No Ascension is possible by a single mistap; works offline in `LOCAL_ONLY` |
 | 2.4 | Ascension count on the leaderboard and beside the rank | S | Sorting still uses lifetime best stage |
 

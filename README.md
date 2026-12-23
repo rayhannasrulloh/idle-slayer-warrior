@@ -27,14 +27,15 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - **Elemental affinities:** Ember → Frost → Storm → Gale → Ember; counter hits ×1.5, same element ×0.75, zone element shown in the HUD and counter hints in the Skill tab.
 - **28 milestone quests**, ending with Mythril, plus **5 daily missions and a 7-day login streak** (reset 00:00 WIB; server-dated in cloud mode).
 - **Account linking:** secure a guest save with email + 6-digit code and sign in on another device.
-- **Offline rewards:** `50%` efficiency, `8h` cap.
+- **Ascension:** from Stage 100, reset stage and Gold for Soul Embers and grow a permanent 7-node tree. Levels, rank, weapons and skills stay.
+- **Offline rewards:** `50%` efficiency, `8h` cap (up to `12h` through the Ember tree).
 - **First-session tips** that show up once, when each system becomes useful (skippable), and **display settings**: damage numbers, screen shake, `12.3K` or `1.23e4` notation.
 - **Pacing kept honest by a balance simulator:**
   - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
   - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.
 - **Optional cloud and anti-cheat:**
   - `LOCAL_ONLY` by default; Supabase cloud saves with RLS, explicit grants and a leaderboard.
-  - Server-authoritative `rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward` and `rpc_claim_daily` (`SECURITY DEFINER`, row locking, server clock and RNG).
+  - Server-authoritative `rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward`, `rpc_claim_daily`, `rpc_ascend` and `rpc_buy_ember_node` (`SECURITY DEFINER`, row locking, server clock and RNG).
   - Plausibility limits on direct save writes.
 
 Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN.md) (game, art and UX design).
@@ -62,7 +63,7 @@ Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), and [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), and [0008_dailies.sql](supabase/migrations/0008_dailies.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), [0008_dailies.sql](supabase/migrations/0008_dailies.sql) and [0009_ascension.sql](supabase/migrations/0009_ascension.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
    For account linking (email + 6-digit code): under **Authentication → Emails → Templates**, put `{{ .Token }}` in the *Change Email Address* and *Magic Link* templates, and set up a custom SMTP (Supabase's built-in mailer only sends to your team's addresses and is heavily rate-limited).
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.

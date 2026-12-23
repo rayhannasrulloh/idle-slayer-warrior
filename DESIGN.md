@@ -97,11 +97,13 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 
 ### 3.6 Offline, quests and retention
 
-- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 8 hours. It is shown in a welcome-back popup with a single CLAIM button.
+- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 8 hours (up to 12 through the Ember tree). It is shown in a welcome-back popup with a single CLAIM button.
 - **Milestone quests (28):** they point the player at every system early (first summon, first combine, first enhance), then mark the long arc: stages 20–200, levels 25–150, kill and boss counts, and every promotion rank. The final quest requires Mythril. Rewards are deliberately modest so they celebrate progress without skipping it.
 - **Daily missions (5) and a login streak**, reset at 00:00 WIB (UTC+7). The dailies ask for things a normal session already does (kills, skills, boss challenges, enhancements, summons), so they reward showing up rather than grinding. The boss daily counts *challenges*, not wins, so it never blocks a stuck player. The streak pays 10 → 40 Diamonds over a 7-day cycle and forgives nothing: a missed day restarts at day 1. In total about 80 Diamonds a day.
-- **First-session tips:** five one-time tips explain enhancing, the BOSS button, summoning, equipping and skill slots exactly when each becomes useful, one at a time, and can be skipped for good.
+- **First-session tips:** six one-time tips explain enhancing, the BOSS button, summoning, equipping, skill slots and the first Ascension exactly when each becomes useful, one at a time, and can be skipped for good.
 - **Account linking:** a guest can secure their save with an email and a 6-digit code, then sign in on another device with the same email. No passwords, no links to tap.
+
+- **Ascension:** the reason to keep going after the wall. From Stage 100 a player can trade the run's stage and Gold for Soul Embers and spend them on a permanent tree with three branches: *Wrath* (damage), *Fortune* (rewards) and *Haste* (time). Everything collected stays, so a reset never feels like a loss of work. The old stage comes back in about a quarter of the time. Because the gain shows over days and not at once, the screen says so before the player confirms.
 
 ### 3.7 Pacing targets
 
@@ -193,13 +195,13 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 ```
 
 - **Tabs:**
-  - **HERO:** enhancements, growth points and the promotion card (with the TRIAL button).
+  - **HERO:** enhancements, growth points, the promotion card (with the TRIAL button) and the ASCENSION card, which opens the Ember tree.
   - **EQUIP:** the weapon list with equip, enhance and combine actions, Batch Combine, and the total equip bonus.
   - **SKILL:** slots, presets and the skill list.
   - **SUMMON:** weapon and skill pulls (1× and 10×). Each pull opens a reveal: cards flip one by one, lowest rarity first so the best lands last. Epic and better cards flash brighter, hold longer and play a bigger sound. Tap skips to the end; AGAIN repeats the pull.
   - **QUEST:** milestone list with CLAIM buttons.
 - **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, leaderboard, display name, manual sync).
-- **Badges:** `HERO*` when growth points are unspent, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.
+- **Badges:** `HERO*` when growth points are unspent or an Ember node is affordable, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.
 - **QUEST tab:** a DAILY section (login streak + 5 dailies) above the MILESTONES list.
 - **Cloud popup:** an ACCOUNT section (email, *Secure account*, *Sign in (other device)*, code + *Verify*). Signing in warns that it replaces this device's progress.
 - **Feedback:**

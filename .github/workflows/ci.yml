@@ -43,6 +43,16 @@ jobs:
           assert f"v_streak_rewardsinteger[]:=array[{streak}]" in sql_flat, "streak rewards differ from SQL"
           print(f"DAILIES OK: {len(dailies['missions'])} missions + {len(dailies['streak_rewards'])}-day streak match SQL")
 
+          # 1c. Ember nodes and formula are paid by the server: data and SQL must match
+          asc = json.loads(pathlib.Path("godot/data/ascension.json").read_text(encoding="utf-8"))
+          defs = re.findall(r"\('(\w+)','(\w+)',([\d.]+)(?:::doubleprecision)?,(\d+),(\d+),(\d+)\)", sql_flat)
+          sql_nodes = {d[0]: (d[1], float(d[2]), int(d[3]), int(d[4]), int(d[5])) for d in defs}
+          data_nodes = {n["id"]: (n["effect"], float(n["per_level"]), n["max_level"], n["cost_base"], n["cost_step"]) for n in asc["nodes"]}
+          assert sql_nodes == data_nodes, f"ember nodes differ: {sql_nodes} vs {data_nodes}"
+          for var, key in (("v_unlock_stageinteger", "unlock_stage"), ("v_ember_basedoubleprecision", "ember_base"), ("v_ember_growthdoubleprecision", "ember_growth")):
+              assert f"{var}:={asc[key]};" in sql_flat, f"{key} differs from SQL"
+          print(f"ASCENSION OK: {len(data_nodes)} nodes and the Ember formula match SQL")
+
           # 2. SQL migrations (RLS, no service_role, RPC hardening)
           sql_files = sorted(pathlib.Path("supabase/migrations").glob("*.sql"))
           assert sql_files, "No SQL migrations found"
@@ -60,7 +70,7 @@ jobs:
                   rls_tables.add(m.group(1).lower())
           assert tables and tables.issubset(rls_tables), f"Missing RLS on tables: {tables - rls_tables}"
           all_sql = "\n".join(combined_code).lower()
-          for rpc in ("rpc_summon", "rpc_batch_combine", "rpc_claim_offline_reward"):
+          for rpc in ("rpc_summon", "rpc_batch_combine", "rpc_claim_offline_reward", "rpc_claim_daily", "rpc_ascend", "rpc_buy_ember_node"):
               assert f"create or replace function public.{rpc}(" in all_sql, f"Missing RPC {rpc}"
               assert f"revoke all on function public.{rpc}(" in all_sql and "from public, anon" in all_sql, f"Missing revoke on {rpc}"
           assert "security definer" in all_sql and "set search_path = public, pg_temp" in all_sql
@@ -93,6 +103,18 @@ jobs:
           assert not bad, f"Forbidden files tracked in git: {bad}"
           print("Hygiene OK: no keystores or config.gd tracked")
           PY
+
+  sql-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run every migration and the server rules on an in-memory Postgres
+        run: |
+          npm install --ignore-scripts --no-save --prefix /tmp/pglite @electric-sql/pglite@0.6.4
+          node scripts/test_migrations.mjs /tmp/pglite
 
   godot-tests:
     runs-on: ubuntu-latest

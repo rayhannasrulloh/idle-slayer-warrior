@@ -5,6 +5,9 @@ extends HudPart
 var _lbl_promo_title: Label
 var _lbl_promo_desc: Label
 var _btn_promo_trial: Button
+var _lbl_ascend_title: Label
+var _lbl_ascend_desc: Label
+var _btn_ascend: Button
 var _enhance_rows: Dictionary = {}
 var _growth_rows: Dictionary = {}
 var _lbl_growth_header: Label
@@ -36,6 +39,7 @@ func build() -> void:
 	_btn_promo_trial.pressed.connect(_on_promo_trial_pressed)
 	promo_hb.add_child(_btn_promo_trial)
 	hero_page.add_child(promo_card)
+	_build_ascension_card(hero_page)
 
 	# Gold Enhancements (7 stats; Execute unlocks at Stage 20)
 	var specs := [
@@ -127,6 +131,49 @@ func build() -> void:
 		_growth_rows[gkey] = { "name": str(gs["name"]), "lbl": lbl, "btn": btn }
 
 
+func _build_ascension_card(page: Control) -> void:
+	var card := _kit.make_card()
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	card.add_child(hb)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(18, 18)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = load("res://assets/sprites/ui/icon_ember.png") as Texture2D
+	hb.add_child(icon)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 0)
+	_lbl_ascend_title = Label.new()
+	_lbl_ascend_title.add_theme_font_size_override("font_size", 9)
+	_lbl_ascend_desc = Label.new()
+	_lbl_ascend_desc.add_theme_font_size_override("font_size", 8)
+	_lbl_ascend_desc.add_theme_color_override("font_color", Color(0.75, 0.73, 0.84))
+	info.add_child(_lbl_ascend_title)
+	info.add_child(_lbl_ascend_desc)
+	hb.add_child(info)
+	_btn_ascend = _kit.make_btn("OPEN", Vector2(64, 28), 8)
+	_btn_ascend.pressed.connect(hud.ascend_popup.open)
+	hb.add_child(_btn_ascend)
+	page.add_child(card)
+
+
+func _refresh_ascension_card() -> void:
+	if _lbl_ascend_title == null:
+		return
+	var can: bool = AscensionSystem.can_ascend(_state)
+	_lbl_ascend_title.text = "ASCENSION" if _state.ascensions == 0 else "ASCENSION  x%d" % _state.ascensions
+	_lbl_ascend_title.add_theme_color_override("font_color", Color(0.95, 0.62, 0.35) if can or _state.ascensions > 0 else Color(0.75, 0.73, 0.84))
+	var parts: PackedStringArray = []
+	if _state.embers > 0:
+		parts.append("%d Embers" % _state.embers)
+	if can:
+		parts.append("Ascend now for +%d" % AscensionSystem.embers_for_stage(_state.stage))
+	else:
+		parts.append(("Unlocks at Stage %d" if _state.ascensions == 0 else "Next at Stage %d") % GameData.get_ascension_unlock_stage())
+	_lbl_ascend_desc.text = " | ".join(parts)
+
+
 func _on_buy_enhance(stat_key: String) -> void:
 	if _state.try_buy_enhance(stat_key):
 		hud.hint_banner.complete_for("tab:hero")
@@ -153,6 +200,7 @@ func _on_promo_trial_pressed() -> void:
 
 
 func refresh() -> void:
+	_refresh_ascension_card()
 	if _lbl_promo_title != null:
 		var pdef: Dictionary = _state.get_promotion_def()
 		var p_mult: int = int(round(float(pdef.get("stat_mult", 1.0))))
