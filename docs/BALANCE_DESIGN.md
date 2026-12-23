@@ -147,7 +147,7 @@ python scripts/balance_check.py --godot <godot-binary> --seeds 16 --check
 
 ## 5. Ascension (v0.4.0, tuned in M1)
 
-Rules are in `AscensionSystem`, numbers in `godot/data/ascension.json`. Not reachable in the game until M2.
+Rules are in `AscensionSystem`, numbers in `godot/data/ascension.json`. The server mirrors them in `0009_ascension.sql`.
 
 ```text
 Embers(S)        = floor(10 × 1.02^(S − 100)),  S = stage when ascending, from Stage 100

@@ -12,7 +12,7 @@ An original, open-source 2D pixel-art idle action RPG built with **Godot 4.6.2**
 2. **Licensing.** New code is MIT. New art and audio under `art_source/` or `godot/assets/` must be CC0 and made from scratch, by the Aseprite Lua pipeline or `scripts/gen_audio.py`. Any third-party asset must be listed in `CREDITS.md` with its license and source URL before it is committed.
 3. **Secrets.** Never commit `godot/config.gd`, `*.jks`, `*.keystore`, `.env*` or keystore credentials. Never put a Supabase `service_role` key anywhere: client code, SQL migrations or CI. CI (`ci.yml`) fails if it finds one.
 4. **`LOCAL_ONLY` must always work.** Every feature must run with no `config.gd` and no network. Cloud code is optional.
-5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs, the combine rules, and daily/streak rewards (`dailies.json` ↔ `0008_dailies.sql`; CI compares them). Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, zone toughness (`hp_mult`), element multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
+5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs, the combine rules, and daily/streak rewards (`dailies.json` ↔ `0008_dailies.sql`; CI compares them), and the Ember formula and nodes (`ascension.json` ↔ `0009_ascension.sql`; CI compares them). Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, zone toughness (`hp_mult`), element multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
 6. **Do not push to `main` without the owner's approval.** A push to `main` touching `godot/**` auto-deploys the live web build. Work on a branch and open a PR. Never merge a PR the owner asked you to hold.
 7. **Numbers that can exceed ~1e15** (gold, EXP, damage, HP of mobs and bosses, diamonds, shards) must use `BigNumber`, never `int` or `float`.
 8. **No per-hit allocation in combat.** Enemies, VFX and damage text are pooled (`EnemyPool`, `VfxPool`, `DamageTextPool`). Do not call `instantiate()` or `queue_free()` per hit or per kill.
@@ -43,7 +43,7 @@ godot/
                                    tabs/ (one script per tab), popups/ (one script per popup)
   tests/test_runner.gd             headless unit/integration tests
   tests/balance_sim.gd             headless pacing simulator
-supabase/migrations/0001..0008     schema, RLS, triggers, RPCs; append only, never edit old ones
+supabase/migrations/0001..0009     schema, RLS, triggers, RPCs; append only, never edit old ones
 scripts/                           build_web.ps1, build_android.ps1, create_release_keystore.ps1,
                                    gen_audio.py, balance_check.py
 web/                               Vercel config
@@ -73,6 +73,10 @@ python scripts/balance_check.py --godot "$GODOT" --seeds 16 --jobs 8 --check
 
 # Ascension gate as CI runs it (16 seeds, ~20 min with 8 jobs; CI splits the seeds)
 python scripts/balance_check.py --godot "$GODOT" --ascend 110 --days 30 --seeds 16 --jobs 8 --check
+
+# SQL: run every migration on an in-memory Postgres and check the server rules (~10 s)
+npm install --ignore-scripts --no-save --prefix <any-dir> @electric-sql/pglite
+node scripts/test_migrations.mjs <any-dir>
 
 # Regenerate audio (deterministic; existing files stay byte-identical)
 python scripts/gen_audio.py
@@ -120,8 +124,9 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ## 8. Cloud and SQL
 
 - Migrations are append-only: add `supabase/migrations/00NN_name.sql` and never edit an applied one. Every table needs RLS. RPCs are `SECURITY DEFINER` with `set search_path = public, pg_temp`, and `revoke all ... from public, anon`. CI checks this.
+- Extend `scripts/test_migrations.mjs` with every new migration. An upsert fires `BEFORE INSERT` before `BEFORE UPDATE`, and the second pass sees what the first one wrote; the test caught exactly that in `0009`.
 - The owner applies migrations by hand in the Supabase SQL editor. Say clearly in the PR which migration must be run, and in what order relative to the deploy.
-- The economy RPCs (`rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward`, `rpc_claim_daily`) are authoritative in cloud mode. The client applies their results as deltas (`SupabaseClient.apply_rpc_result`). Keep the client and SQL rules identical.
+- The economy RPCs (`rpc_summon`, `rpc_batch_combine`, `rpc_claim_offline_reward`, `rpc_claim_daily`, `rpc_ascend`, `rpc_buy_ember_node`) are authoritative in cloud mode. The client applies their results as deltas (`SupabaseClient.apply_rpc_result`). Keep the client and SQL rules identical.
 
 ## 9. Known gotchas
 

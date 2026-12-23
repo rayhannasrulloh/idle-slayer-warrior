@@ -336,10 +336,22 @@ local function build_ui_kit()
     end },
   }
 
+  -- Soul Ember: a glowing coal with a small flame (own row, the first is full)
+  table.insert(icons, { name="icon_ember", x=0, y=104, fn=function(im)
+    G.poly(im, {{8,1},{11,5},{10,9},{5,9},{5,5}}, C[N.orange])
+    G.poly(im, {{8,4},{9,7},{8,9},{6,8}}, C[N.gold])
+    G.poly(im, {{3,8},{12,8},{14,11},{11,14},{4,14},{1,11}}, C[N.wine])
+    G.poly(im, {{4,9},{11,9},{12,11},{10,13},{5,13},{3,11}}, C[N.red1])
+    G.line(im, 5, 10, 8, 12, C[N.gold], 1)
+    G.line(im, 8, 12, 10, 10, C[N.orange], 1)
+    G.px(im, 8, 6, C[N.white])
+  end })
+
   for _, ic in ipairs(icons) do
+    local iy = ic.y or 32
     local im = make_icon(ic.fn)
-    G.blit(img, im, ic.x, 32)
-    add_slice(spr, ic.name, ic.x, 32, 16, 16)
+    G.blit(img, im, ic.x, iy)
+    add_slice(spr, ic.name, ic.x, iy, 16, 16)
   end
 
   -- Bars (for sleek HUD & combat health bars)

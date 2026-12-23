@@ -28,6 +28,7 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 12 | Touch scrolling | In HERO, EQUIP, SKILL and QUEST drag the list, starting on card text and then on a button | The list scrolls; the button under the finger is not pressed | |
 | 13 | Summon reveal | SUMMON → PULL x10; then press Back | Cards flip one by one; Back closes the popup only | |
 | 14 | Frame rate | Full mob packs for 5 min in a zone with particles | Record the measured FPS in the notes | |
+| 15 | Ascension | From Stage 100: HERO → ASCENSION → OPEN → ASCEND, double-tapping ASCEND | The confirmation opens, nothing is reset; BACK and Android Back return to the tree | |
 
 ## Last run
 | Date | Device / Android | Build | Tester | Notes |

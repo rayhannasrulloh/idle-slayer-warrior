@@ -1,7 +1,7 @@
 class_name OfflineProgress
 extends RefCounted
-## Deterministic offline idle reward calculator (50% efficiency, capped at 8 hours).
-## Mirrors `public.rpc_claim_offline_reward()` in `supabase/migrations/0005_offline_fix.sql`.
+## Deterministic offline idle reward calculator (50% efficiency, capped at 8 hours plus Ember nodes).
+## Mirrors `public.rpc_claim_offline_reward()` in `supabase/migrations/0009_ascension.sql`.
 ## 300s minimum: shorter gaps are indistinguishable from the 180s cloud sync cadence.
 
 const MIN_OFFLINE_SEC: int = 300

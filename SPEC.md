@@ -40,7 +40,7 @@
   - `BossController`: the boss timer and outcome.
   - `VfxPool`: 4 grayscale VFX, tinted at runtime.
   - `DamageTextPool`: pooled floating numbers; AoE hits stagger vertically.
-- `src/systems/`: static, node-free rules (`StatCalc`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `DailySystem`, `HintSystem`, `OfflineProgress`).
+- `src/systems/`: static, node-free rules (`StatCalc`, `AscensionSystem`, `EquipSystem`, `SummonSystem`, `QuestSystem`, `DailySystem`, `HintSystem`, `OfflineProgress`).
 - `src/core/`:
   - `GameState`: the player state.
   - `GameData`: a static JSON content loader.
@@ -55,7 +55,7 @@ Systems and combat emit; UI listens. Systems never reference UI nodes.
 
 ## 3. Data model
 
-### 3.1 `GameState` (save format `SAVE_VERSION = 5`)
+### 3.1 `GameState` (save format `SAVE_VERSION = 6`)
 
 | Group | Fields |
 |---|---|
@@ -68,13 +68,14 @@ Systems and combat emit; UI listens. Systems never reference UI nodes.
 | Vitals / time | `hero_hp`, `hero_mp`, `last_save_unix`, `last_offline_claim_unix` |
 | Dailies (v5) | `daily_day` (WIB date `YYYY-MM-DD`), `daily_progress{kills,skills,boss_fights,enhance,summons}`, `daily_claimed[]`, `login_streak`, `login_last_day` |
 | Tips (v5) | `hints_seen[]` (HintSystem ids; read by presence, older saves start empty) |
+| Ascension (v6) | `ascensions`, `embers`, `ember_nodes{id:lv}`. Owned by the server ledger in cloud mode; unknown nodes are dropped and levels clamped on load |
 
 Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `{m, e}`. `apply_dict` must accept every older version:
 - Legacy weapon IDs from v1–v3 are migrated (for example `legendary` becomes `legendary_4`).
 - Unknown weapon IDs are dropped.
 - An unknown equipped weapon falls back to `common_4`.
 - Skill levels are clamped to Lv.50.
-- v5 fields are read by presence, not by `version` (server RPCs still stamp `version: 4`); a v4 save loads with empty dailies.
+- v5 and v6 fields are read by presence, not by `version` (server RPCs still stamp `version: 4`); a v4 save loads with empty dailies.
 
 ### 3.2 Content files (`godot/data/*.json`, loaded by `GameData`)
 
@@ -87,6 +88,7 @@ Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `
 | `promotions.json` | `promotions[]` (7) | `rank, id, name, rec_stage, stat_mult, exp_bonus, gold_bonus, trial_reward_dia, color` |
 | `quests.json` | `quests[]` (28) | `id, title, desc, metric, target, reward_type (gold/diamonds/shards), reward_amount` |
 | `dailies.json` | `reset_utc_offset_hours` (7), `missions[]` (5), `streak_rewards[]` (7) | mission: `id, title, desc, metric, target, reward_dia`. **Mirrored in `0008_dailies.sql`; CI checks they match** |
+| `ascension.json` | `unlock_stage` (100), `ember_base` (10), `ember_growth` (1.02), `nodes[]` (7) | node: `id, branch, name, effect, per_level, max_level, cost_base, cost_step`. **Mirrored in `0009_ascension.sql`; CI checks they match** |
 
 Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, `bosses_defeated`, `weapon_summons`, `skill_summons`, `combines_done`, `max_stage_reached`, `level`, `promotion_rank`.
 
@@ -118,7 +120,7 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
   - uses the zone boss, `boss_hp(stage)` and `boss_atk(stage)`, and a 30 s time limit;
   - heals the hero fully at the start.
   - **Win:**
-    - Rewards: gold, EXP, `1 + floor(stage/5)` shards (× luck) and **+20 diamonds**.
+    - Rewards: gold, EXP, `1 + floor(stage/5)` shards (× luck) and, on the first clear of a stage only, **+20 diamonds**.
     - Progress: `stage + 1`, `max_stage_reached` updated, `wave_kills` reset to 0, biome and BGM updated.
     - Drops and saves: rolls a 5% bonus weapon drop and saves (`boss_clear`).
   - **Timeout or hero death:** back to farming with full HP. `wave_kills` stays full, so a retry is immediate.
@@ -246,12 +248,21 @@ Hero survivability:
 ### 4.9 Offline progress
 
 - **Trigger:** at boot, `elapsed = now − max(last_save_unix, last_offline_claim_unix)`.
-- **Eligibility:** at least 300 s away. Time counted is capped at 8 h.
+- **Eligibility:** at least 300 s away. Time counted is capped at 8 h, plus 1 h per level of the *Banked Coals* node (up to 12 h).
 - **Reward (50% efficiency):**
   - one estimated kill every 4 s, giving mob gold and EXP at the current stage, multiplied by the bonus multipliers;
   - plus `floor(sec/1800)` shards (× luck).
 - **UI:** shown in a popup and claimed with a button. Android Back also claims it.
 - **Cloud mode:** the claim goes through `rpc_claim_offline_reward`, which uses the server clock and `last_seen_at`. Only gaps of 300 s or more count; time spent playing online does not.
+
+### 4.10 Ascension (`AscensionSystem`)
+
+- **Unlock:** current stage ≥ 100. The stage never drops inside a run, so it is also the run's best stage.
+- **Gain:** `floor(10 × 1.02^(S − 100))` Soul Embers; `S` counts up to 1000.
+- **Resets:** `stage` (to the start stage), `wave_kills`, `gold`, `enhance_levels`. Everything else is kept, including `max_stage_reached`, which still drives skill slots, quests and the leaderboard.
+- **Nodes:** the next level costs `cost_base + cost_step × level`. Each effect is its own multiplier `1 + per_level × level`: `power` (ATK and Max HP), `boss_dmg`, `gold`, `exp`, `shards`; `start_stage` adds stages and `offline_hours` adds hours.
+- **UI:** `AscendPopup`, opened from the HERO tab. ASCEND leads to a confirmation page whose button unlocks after 1.5 s; BACK sits where ASCEND was. After it, `EventBus.state_reloaded` makes combat start over from the new stage.
+- **Cloud mode:** needs the server. `rpc_ascend` and `rpc_buy_ember_node` return the full ledger, which the client adopts as is (§5.2).
 
 ## 5. Persistence and cloud
 
@@ -259,7 +270,7 @@ Hero survivability:
 
 - File: `user://save.json`. This maps to IndexedDB on Web and app storage on Android.
 - Autosave every 10 s, plus on close (`NOTIFICATION_WM_CLOSE_REQUEST`) and pause (`NOTIFICATION_APPLICATION_PAUSED`).
-- Event saves with these reasons trigger an immediate cloud sync: `boss_clear`, `promotion`, `summon`, `combine`, `offline_claim`, `pause`, `close`, `manual`.
+- Event saves with these reasons trigger an immediate cloud sync: `boss_clear`, `promotion`, `summon`, `combine`, `offline_claim`, `daily_claim`, `ascend`, `ember`, `pause`, `close`, `manual`.
 
 ### 5.2 Cloud mode (`SupabaseClient`)
 
@@ -268,15 +279,16 @@ Hero survivability:
   - Uses anonymous sign-in. The session is stored in `user://supabase_session.json`.
   - A refresh failing for network or 5xx reasons keeps the session; only a 400, 401 or 403 drops it.
 - **Sync:**
+  - A save with fewer Ascensions than the server ledger is refused with `STALE_RUN` (another device ascended, or the answer to our own request got lost). The client then loads the cloud save.
   - The client pushes a dirty state every 180 s, or immediately for the reasons in §5.1 (minimum 2 s apart).
-  - At boot the client pulls the cloud save. `choose_newer_save` picks the newer `last_save_unix`, breaking ties with `max_stage_reached`. If there is no local file, the remote save wins.
+  - At boot the client pulls the cloud save. `choose_newer_save` first prefers a remote save with more Ascensions, then the newer `last_save_unix`, breaking ties with `max_stage_reached`. If there is no local file, the remote save wins.
 - **Account linking** (email + 6-digit code, no deep links):
   - *Secure account:* `PUT /auth/v1/user {email}` on the current anonymous session, then `POST /auth/v1/verify {type: "email_change", email, token}`. The user ID and cloud save stay the same; the account becomes permanent.
   - *Sign in (other device):* `POST /auth/v1/otp {email, create_user: false}`, then `POST /auth/v1/verify {type: "email", email, token}`. The session switches to that account and `SaveManager.load_account_save()` makes the account's cloud save replace local progress (an account without a save adopts the local progress instead).
   - The session file stores `account_email` and `is_anonymous`. Errors from Supabase Auth (`msg`, `error_description`) are shown in a toast.
   - **Project setup:** the Supabase email templates *Change Email Address* and *Magic Link* must contain `{{ .Token }}`, and a custom SMTP is needed beyond Supabase's built-in test mailer.
-- **Leaderboard:** `leaderboard_entries`, top 10 by stage, then level. Display names are sanitized to 2–20 characters.
-- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()`, `rpc_claim_offline_reward()` and `rpc_claim_daily(id)`. The client pushes local state first, then applies the RPC result as a delta to the live state.
+- **Leaderboard:** `leaderboard_entries`, top 10 by lifetime best stage, then level, with the Ascension count from the server ledger. Display names are sanitized to 2–20 characters.
+- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()`, `rpc_claim_offline_reward()`, `rpc_claim_daily(id)`, `rpc_ascend(ascensions)` and `rpc_buy_ember_node(node, level)`. The last two take the count or level the client sees, so a repeated request is never applied twice. The client pushes local state first, then applies the RPC result as a delta to the live state.
 
 ### 5.3 Database (`supabase/migrations`, applied in order, append-only)
 
@@ -290,6 +302,7 @@ Hero survivability:
 | `0006_design_rules` | Bounded growth of `max_stage_reached` and diamonds on direct writes; leaderboard cannot exceed the player's own save; skill cap; combine auto-equip rule |
 | `0007_upsert_limits_fix` | First-insert limits apply only when no save row exists |
 | `0008_dailies` | `daily_claims`, `login_streaks` (select-own RLS, no client writes), `wib_today()`, `rpc_claim_daily(p_id)` |
+| `0009_ascension` | `ascension_ledger` (select-own RLS, no client writes), `rpc_ascend`, `rpc_buy_ember_node`; the save trigger copies the ledger into every save and refuses finished runs; Ember bonuses in the offline reward; `leaderboard_entries.ascensions` |
 
 Security properties:
 - RLS on every table.
@@ -330,7 +343,7 @@ Combat itself is client-side; the server limits are a mitigation, not full autho
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, daily rewards match `0008` SQL, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `godot-tests`: headless import, `test_runner.gd`, smoke boot |
+| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, daily rewards match `0008` and Ember data matches `0009`, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `sql-tests`: every migration on an in-memory Postgres (`scripts/test_migrations.mjs`). `godot-tests`: headless import, `test_runner.gd`, smoke boot |
 | `balance.yml` | push or PR to `main` touching `godot/src/**`, `godot/data/**`, the sim, the checker or the workflow | 16-seed balance sim; fails on pacing drift beyond ±25% or a survivability breach |
 | `deploy-web.yml` | push to `main` touching `godot/**`, `web/**`, the build script or the workflow | Exports the web build, injects the optional Supabase config, deploys to Vercel production. Skips visibly when secrets are missing |
 | `supabase-keepalive.yml` | cron every 3 days | Pings Supabase so the free tier does not pause |
@@ -339,7 +352,7 @@ Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release s
 
 ## 9. Testing and acceptance
 
-- **`godot/tests/test_runner.gd`** (headless; 774 assertions on this line) covers:
+- **`godot/tests/test_runner.gd`** (headless; 936 assertions) covers:
   - BigNumber math and formatting; StatCalc formulas; progression; promotions; offline rewards.
   - Weapons (24, ordered, weights sum to 100) and legacy save migration.
   - Zones: stages 1–200 covered, ≥ 2 mob types per zone, every sprite, background and BGM exists, drop tables never regress, `+N` loop names, trial bosses.
@@ -349,6 +362,8 @@ Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release s
   - Account: email/code validation, Auth error parsing, verified sign-in switches the session, rejected codes keep it; the HTTP client never inflates gzip itself (Web).
   - Settings and tips: scientific notation, settings.cfg round-trip, seeded combat identical with shake and damage numbers off, tip triggers and order, skip all, `hints_seen` save round-trip.
   - Save round-trip; the cloud offline/RPC delta application; the combat loop and pools.
+  - Ascension: what resets and what stays, node costs and limits, save v6 round-trip and v5 defaults, offline reward equal to the server's numbers, server answers adopted, the confirmation lock.
+- **`scripts/test_migrations.mjs`** (Node, PGlite): applies all migrations in order, then checks older clients, edited saves, double claims, stale runs, node costs, offline bonuses and the leaderboard as the `authenticated` role.
 - **`godot/tests/balance_sim.gd`** plus **`scripts/balance_check.py`**:
   - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, finished dailies and the login streak, over 35 days.
   - Gate: the median over 16 seeds of every promotion time is within ±25% of target (Copper 4 min, Iron 3 h, Bronze 24 h, Silver 4 d, Gold 10 d, Mythril 24.5 d).

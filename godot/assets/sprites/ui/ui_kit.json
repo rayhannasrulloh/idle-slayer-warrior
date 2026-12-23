@@ -25,6 +25,7 @@
    { "name": "icon_skill", "keys": [{ "frame": 0, "bounds": {"x": 80, "y": 32, "w": 16, "h": 16 } }] },
    { "name": "icon_boss_skull", "keys": [{ "frame": 0, "bounds": {"x": 96, "y": 32, "w": 16, "h": 16 } }] },
    { "name": "icon_lock", "keys": [{ "frame": 0, "bounds": {"x": 112, "y": 32, "w": 16, "h": 16 } }] },
+   { "name": "icon_ember", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 104, "w": 16, "h": 16 } }] },
    { "name": "panel_9slice", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 24, "h": 24 }, "center": {"x": 6, "y": 6, "w": 12, "h": 12 } }] },
    { "name": "btn_normal", "keys": [{ "frame": 0, "bounds": {"x": 28, "y": 0, "w": 32, "h": 20 }, "center": {"x": 6, "y": 6, "w": 20, "h": 8 } }] },
    { "name": "btn_pressed", "keys": [{ "frame": 0, "bounds": {"x": 64, "y": 0, "w": 32, "h": 20 }, "center": {"x": 6, "y": 6, "w": 20, "h": 8 } }] },

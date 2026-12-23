@@ -63,8 +63,9 @@ func check_startup_reward() -> void:
 		return
 	_pending_offline_reward = reward
 	if _offline_overlay != null:
-		_lbl_offline_body.text = "Away: %s (50%% eff, max 8h)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd" % [
+		_lbl_offline_body.text = "Away: %s (50%% eff, max %dh)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd" % [
 			OfflineProgress.format_duration(int(reward["elapsed_sec"])),
+			int(OfflineProgress.max_offline_sec(_state) / 3600),
 			int(reward["kills"]),
 			(reward["gold"] as BigNumber).format(1),
 			(reward["exp"] as BigNumber).format(0),

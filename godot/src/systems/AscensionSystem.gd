@@ -25,11 +25,29 @@ static func embers_for_stage(stage: int) -> int:
 ## Resets stage, wave, Gold and Gold enhancements. Everything else is kept.
 static func ascend(state: GameState) -> Dictionary:
 	if not can_ascend(state):
-		return { "ok": false, "error": "STAGE_TOO_LOW", "embers": 0 }
+		return { "ok": false, "error": "STAGE_TOO_LOW", "embers_gained": 0 }
 	var gained: int = embers_for_stage(state.stage)
 	var from_stage: int = state.stage
 	state.embers += gained
 	state.ascensions += 1
+	_start_new_run(state)
+	return { "ok": true, "embers_gained": gained, "from_stage": from_stage, "start_stage": state.stage }
+
+
+## Takes over the server's Ember ledger (rpc_ascend, rpc_buy_ember_node).
+static func adopt_ledger(state: GameState, resp: Dictionary) -> void:
+	state.ascensions = maxi(0, int(resp.get("ascensions", state.ascensions)))
+	state.embers = maxi(0, int(resp.get("embers", state.embers)))
+	state.set_ember_nodes(resp.get("ember_nodes", state.ember_nodes))
+
+
+## The server already paid the Embers: take its ledger and reset the local run.
+static func apply_server_ascend(state: GameState, resp: Dictionary) -> void:
+	adopt_ledger(state, resp)
+	_start_new_run(state)
+
+
+static func _start_new_run(state: GameState) -> void:
 	state.stage = start_stage(state)
 	state.wave_kills = 0
 	state.gold = BigNumber.zero()
@@ -37,7 +55,6 @@ static func ascend(state: GameState) -> Dictionary:
 		state.enhance_levels[k] = 0
 	state.hero_hp = StatCalc.max_hp(state)
 	state.hero_mp = StatCalc.max_mp(state)
-	return { "ok": true, "embers": gained, "from_stage": from_stage, "start_stage": state.stage }
 
 
 static func node_level(state: GameState, node_id: String) -> int:
@@ -51,6 +68,14 @@ static func node_cost(state: GameState, node_id: String) -> int:
 	if def.is_empty() or lv >= int(def.get("max_level", 0)):
 		return -1
 	return int(def.get("cost_base", 1)) + int(def.get("cost_step", 0)) * lv
+
+
+static func count_affordable(state: GameState) -> int:
+	var total: int = 0
+	for n in GameData.get_ember_nodes():
+		if can_buy(state, str((n as Dictionary).get("id", ""))):
+			total += 1
+	return total
 
 
 static func can_buy(state: GameState, node_id: String) -> bool:

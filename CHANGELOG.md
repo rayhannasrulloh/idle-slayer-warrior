@@ -5,10 +5,14 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Internal: Ascension rules (`AscensionSystem`, `data/ascension.json`) and an Ascension profile in the balance simulator, with its own 16-seed CI gate. Not reachable in the game yet: the save fields, server migration and screen come next.
+- **Ascension.** From Stage 100, trade the current run for Soul Embers in the new ASCENSION card of the HERO tab. Stage, Gold and Gold enhancements reset; level, rank, weapons, skills, Shards, Diamonds, quests and best stage stay. The confirmation page lists both and its button stays locked for a moment, so a mistap cannot ascend.
+- **Ember tree:** 7 permanent nodes in 3 branches, for damage and HP, boss damage, Gold, EXP, Shards, a later start stage and up to 12 h of offline time.
+- The leaderboard shows how often a player ascended. Sorting still uses the lifetime best stage.
+- Cloud: Embers belong to a server ledger (migration `0009_ascension.sql`). Editing them in a save has no effect, and one run is paid once even if an answer gets lost or a second device still plays the old run. **Run the migration before deploying this version.**
+- Internal: `AscensionSystem`, `data/ascension.json` and an Ascension profile in the balance simulator with its own 16-seed CI gate. `scripts/test_migrations.mjs` runs every migration on an in-memory Postgres and checks the server rules, also in CI.
 
 ### Changed
-- Boss Diamonds (+20) are now paid once per stage. This changes nothing until Ascension lets players clear a stage again.
+- Boss Diamonds (+20) are now paid once per stage. Stages cleared again after an Ascension do not pay them a second time.
 - Internal: `GameHUD.gd` (2,330 lines) is split into one script per tab, popup and banner, with shared widgets in `UiKit`. Nothing changes for players. The test suite now also builds the HUD.
 
 ## [0.3.2] - 2026-12-22
