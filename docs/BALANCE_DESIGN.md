@@ -137,8 +137,45 @@ Survivability gate: lost boss fights must mostly end on the timer, not by the he
 
 ### Running it
 ```bash
+# Ascension profile (see §5), one seed
+godot --headless --path godot -s res://tests/balance_sim.gd -- --seed=1 --days=30 --ascend=110 --stop-at-mythril
 # one seed, full table (about 60 s)
 godot --headless --path godot -s res://tests/balance_sim.gd -- --seed=1 [--days=35] [--trace]
 # 16 seeds, median gate (what the Balance workflow runs)
 python scripts/balance_check.py --godot <godot-binary> --seeds 16 --check
 ```
+
+## 5. Ascension (v0.4.0, tuned in M1)
+
+Rules are in `AscensionSystem`, numbers in `godot/data/ascension.json`. Not reachable in the game until M2.
+
+```text
+Embers(S)        = floor(10 × 1.02^(S − 100)),  S = stage when ascending, from Stage 100
+Node cost        = cost_base + cost_step × level
+AscensionMult(x) = 1 + per_level × level        # own bucket per effect
+Power            = ATK and Max HP, like a promotion
+```
+
+### Measured medians (16 seeds, first Ascension at Stage 110, then every 10 stages)
+| Metric | Target (±25%) | Median | Range |
+|---|---|---|---|
+| First Ascension | 4 d | 3.5 d | — |
+| Time to regain the old best / first run | 0.25 | 0.25 | — |
+| Silver | 4 d | 3.4 d | 2.0–5.2 d |
+| Gold | 10 d | 9.2 d | 6.4–13.2 d |
+| Mythril | 18 d | 17.2 d | 12.4–21.6 d |
+
+Copper, Iron and Bronze come before the first Ascension. The profile without Ascension is unchanged (Mythril 20.7 d).
+
+### When to ascend (4 seeds, median day)
+| First Ascension | Silver | Gold | Mythril |
+|---|---|---|---|
+| never | 3.1 | 8.0 | 19.8 |
+| Stage 100 (as soon as it unlocks) | 3.8 | 9.2 | 16.1 |
+| **Stage 110** | 3.1 | 8.2 | 16.1 |
+| Stage 120 | 3.1 | 9.4 | 16.8 |
+
+- Ascending pays off, and doing it the moment it unlocks costs about a day on Silver and Gold for no gain on Mythril.
+- **It pays off late.** The player who never ascends has the higher best stage until about day 10. The Ascension screen has to explain the long-term gain.
+- Mythril hardly reacts to the size of the Ember bonuses: raising the cost of the two main nodes moved it by about a day. Much of the gain comes from what climbing again adds for good (levels, Shards, weapon drops).
+- After a reset the hero has no HP enhancements, so the simulated player buys HP while a level costs under 1% of their Gold. Without that they died to mobs about 6 times an hour.

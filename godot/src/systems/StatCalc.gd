@@ -48,7 +48,7 @@ static func base_atk(state: GameState) -> BigNumber:
 static func max_hp(state: GameState) -> float:
 	var lv: int = state.get_enhance_level("hp")
 	var hp_pts: int = state.get_growth_alloc("hp")
-	return (BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0) * pow(HP_ENHANCE_GROWTH, float(lv)) * promotion_mult(state)
+	return (BASE_HP + float(state.level - 1) * 30.0 + float(hp_pts) * 30.0 + float(lv) * 80.0) * pow(HP_ENHANCE_GROWTH, float(lv)) * promotion_mult(state) * ascension_mult(state, "power")
 
 
 static func max_mp(_state: GameState) -> float:
@@ -89,15 +89,22 @@ static func execute_mult(state: GameState) -> float:
 
 
 static func gold_bonus_mult(state: GameState) -> float:
-	return (1.0 + float(state.get_growth_alloc("luk")) * 0.005) * promotion_gold_bonus_mult(state)
+	return (1.0 + float(state.get_growth_alloc("luk")) * 0.005) * promotion_gold_bonus_mult(state) * ascension_mult(state, "gold")
 
 
 static func exp_bonus_mult(state: GameState) -> float:
-	return promotion_exp_bonus_mult(state)
+	return promotion_exp_bonus_mult(state) * ascension_mult(state, "exp")
 
 
 static func shard_bonus_mult(state: GameState) -> float:
-	return 1.0 + float(state.get_growth_alloc("luk")) * 0.005
+	return (1.0 + float(state.get_growth_alloc("luk")) * 0.005) * ascension_mult(state, "shards")
+
+
+## AscensionMultiplier bucket: 1.0 until the player owns Ember nodes.
+## "power" covers ATK and Max HP, like a promotion: ATK alone lets the hero climb
+## into stages where mobs kill them.
+static func ascension_mult(state: GameState, effect: String) -> float:
+	return 1.0 + AscensionSystem.effect_total(state, effect)
 
 
 static func promotion_mult(state: GameState) -> float:
@@ -223,9 +230,10 @@ static func compute_damage(
 	promo_mult: float,
 	crit_multiplier: float,
 	execute_multiplier: float,
-	skill_coeff: float
+	skill_coeff: float,
+	asc_mult: float = 1.0
 ) -> BigNumber:
-	var combined: float = equip_mult * skill_total_mult * promo_mult * crit_multiplier * execute_multiplier * skill_coeff
+	var combined: float = equip_mult * skill_total_mult * promo_mult * crit_multiplier * execute_multiplier * skill_coeff * asc_mult
 	return base_atk_val.mul_float(combined)
 
 
@@ -253,7 +261,8 @@ static func roll_hit_damage(
 		promotion_mult(state),
 		c_mult,
 		e_mult,
-		skill_coeff
+		skill_coeff,
+		ascension_mult(state, "power")
 	)
 	return {
 		"damage": dmg,
@@ -272,7 +281,8 @@ static func estimated_dps(state: GameState, active_buff_atk_bonus: float = 0.0) 
 		promotion_mult(state),
 		avg_crit,
 		avg_exec,
-		1.0
+		1.0,
+		ascension_mult(state, "power")
 	)
 	return per_hit.mul_float(attack_speed(state))
 

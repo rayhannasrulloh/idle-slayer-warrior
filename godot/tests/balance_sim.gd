@@ -13,6 +13,8 @@ extends SceneTree
 ##   godot --headless --path godot -s res://tests/balance_sim.gd -- --check
 ## `--check` exits with code 1 if a promotion lands outside the pacing
 ## tolerance (CI gate). `--days=N` and `--seed=N` override the defaults.
+## `--ascend=S` plays the Ascension profile (first Ascension at Stage S) and
+## `--stop-at-mythril` ends the run once the last promotion target is measured.
 ##
 ## Player profile (calendar time counted from install at 08:00, day 1):
 ##   day 1: a 4 h onboarding session 08:00-12:00, then 17:00 and 21:00
@@ -38,6 +40,12 @@ const INSTALL_HOUR: float = 8.0
 const SIM_EPOCH_UNIX: int = 1767229200
 const RETRY_POWER_GAIN: float = 1.10
 const DEFAULT_DAYS: int = 35
+## Ascension profile (`--ascend=S`): the first Ascension at Stage S, each later
+## one ASCEND_STEP stages past the previous. 0 = never ascend.
+const ASCEND_STEP: int = 10
+## How the scripted player values Ember effects, as DPS-equivalent weight per
+## unit of ln(multiplier). Gold turns into power at about the 0.85th power.
+const EMBER_WEIGHTS := { "power": 1.0, "boss_dmg": 0.9, "gold": 0.85, "exp": 0.15, "shards": 0.1 }
 const DEFAULT_SEED: int = 20261221
 const BOSS_ATTACK_INTERVAL: float = 1.75
 const MAX_STAGE_REPORT: int = 200
@@ -57,6 +65,12 @@ const PACING_TARGETS: Array = [
 	{ "rank": 6, "name": "Mythril", "hours": 588.0 },
 ]
 const TOLERANCE: float = 0.25
+## Targets of the Ascension profile (docs/ROADMAP_v0.4.0.md §6.2): the promotions
+## above, except that prestige brings Mythril forward to about 18 days.
+const ASCEND_MYTHRIL_HOURS: float = 432.0
+const FIRST_ASCENSION_HOURS: float = 96.0
+## Calendar time to reach the old best stage again / time the first run took.
+const REGAIN_RATIO: float = 0.25
 
 const SKILL_PRIORITY: Array[String] = [
 	"iron_resolve", "gale_tempo", "last_stand", "cinder_burst",
@@ -87,12 +101,19 @@ var last_fail_power: float = 0.0
 var last_promo_fail_time: float = -1e9
 var last_promo_fail_power: float = 0.0
 var pull_toggle: int = 0
+var pacing_targets: Array = PACING_TARGETS.duplicate(true)
 var fight_kind: String = ""             # "boss" / "promo" while a fight is open
 var fight_stage: int = 0
 var fight_rank: int = 0
 var stage_since_active: float = 0.0
 var ff_sec_total: float = 0.0
 var check_mode: bool = false
+var ascend_at: int = 0
+var ascend_step: int = ASCEND_STEP
+var last_ascend_stage: int = 0
+var ascension_log: Array = []            # {cal, active, stage, embers, regain_cal, regain_active}
+var day_stage: Array = []                # max stage at the end of each day
+var stop_at_mythril: bool = false
 var trace_mode: bool = false
 
 
@@ -111,9 +132,17 @@ func _run() -> void:
 			trace_mode = true
 		elif a.begins_with("--days="):
 			days = int(a.substr(7))
+		elif a.begins_with("--ascend="):
+			ascend_at = int(a.substr(9))
+		elif a.begins_with("--ascend-step="):
+			ascend_step = int(a.substr(14))
+		elif a == "--stop-at-mythril":
+			stop_at_mythril = true
 		elif a.begins_with("--seed="):
 			sim_seed = int(a.substr(7))
 	rng.seed = sim_seed
+	if ascend_at > 0:
+		(pacing_targets.back() as Dictionary)["hours"] = ASCEND_MYTHRIL_HOURS
 
 	var bus: Node = root.get_node("EventBus")
 	bus.connect("toast_message", _on_toast)
@@ -141,7 +170,8 @@ func _run() -> void:
 			_offline_claim(start_cal - cal_sec)
 			cal_sec = start_cal
 			_play_session((float(s[1]) - float(s[0])) * 3600.0)
-		if st.promotion_rank >= PACING_TARGETS.size() and st.max_stage_reached >= MAX_STAGE_REPORT:
+		day_stage.append(st.max_stage_reached)
+		if st.promotion_rank >= PACING_TARGETS.size() and (stop_at_mythril or st.max_stage_reached >= MAX_STAGE_REPORT):
 			break
 
 	var elapsed_ms: int = Time.get_ticks_msec() - t0
@@ -197,6 +227,7 @@ func _run_real(seconds: float) -> void:
 				_on_promo_end(false)
 		if st.stage > prev_stage:
 			stage_since_active = active_sec
+			_note_regain()
 			if not stage_first_cal.has(st.stage):
 				stage_first_cal[st.stage] = cal_sec
 				stage_first_active[st.stage] = active_sec
@@ -313,10 +344,66 @@ func _policy() -> void:
 		if bool(loop.call("start_promotion_trial")):
 			fight_kind = "promo"
 			fight_rank = st.promotion_rank + 1
+	elif _wants_ascend():
+		_ascend()
 	elif bool(loop.call("is_wave_cleared")) and _boss_allowed():
 		if bool(loop.call("start_boss_fight")):
 			fight_kind = "boss"
 			fight_stage = st.stage
+
+
+func _wants_ascend() -> bool:
+	if ascend_at <= 0 or not AscensionSystem.can_ascend(st):
+		return false
+	return st.stage >= (ascend_at if last_ascend_stage == 0 else last_ascend_stage + ascend_step)
+
+
+func _ascend() -> void:
+	last_ascend_stage = st.stage
+	var res: Dictionary = AscensionSystem.ascend(st)
+	ascension_log.append({ "cal": cal_sec, "active": active_sec, "stage": last_ascend_stage, "embers": int(res["embers"]) })
+	_spend_embers()
+	# A start-stage node bought just now applies to this run too.
+	st.stage = maxi(st.stage, AscensionSystem.start_stage(st))
+	st.hero_hp = StatCalc.max_hp(st)
+	last_fail_time = -1e9
+	stage_since_active = active_sec
+	loop.call("_enter_farming", true)
+	if trace_mode:
+		print("ASCEND #%d at stage %d, %s, +%d embers, nodes %s" % [st.ascensions, last_ascend_stage, _fmt_time(cal_sec), int(res["embers"]), str(st.ember_nodes)])
+
+
+func _note_regain() -> void:
+	if ascension_log.is_empty():
+		return
+	var last: Dictionary = ascension_log.back()
+	if st.stage >= int(last["stage"]) and not last.has("regain_cal"):
+		last["regain_cal"] = cal_sec - float(last["cal"])
+		last["regain_active"] = active_sec - float(last["active"])
+
+
+## Buys the best value per Ember. Long Stride saves about the time of 5 easy
+## stages per level and Banked Coals adds offline income; both get flat scores.
+func _spend_embers() -> void:
+	while true:
+		var best: String = ""
+		var best_score: float = 0.0
+		for n in GameData.get_ember_nodes():
+			var def: Dictionary = n
+			var id: String = str(def["id"])
+			if not AscensionSystem.can_buy(st, id):
+				continue
+			var eff: String = str(def["effect"])
+			var gain: float = 0.05
+			if EMBER_WEIGHTS.has(eff):
+				var cur: float = StatCalc.ascension_mult(st, eff)
+				gain = log((cur + float(def["per_level"])) / cur) * float(EMBER_WEIGHTS[eff])
+			var score: float = gain / float(AscensionSystem.node_cost(st, id))
+			if score > best_score:
+				best_score = score
+				best = id
+		if best.is_empty() or not AscensionSystem.buy_node(st, best):
+			return
 
 
 func _claim_quests() -> void:
@@ -417,7 +504,7 @@ func _needs_defense() -> bool:
 	return _ehp30() < _incoming_30s() * 1.15
 
 
-func _gain_per_gold(key: String, defense: bool) -> float:
+func _gain_per_gold(key: String, defense: bool, before: float) -> float:
 	if (key == "execute_rate" or key == "execute_dmg") and st.max_stage_reached < 20:
 		return -1.0
 	var lv: int = st.get_enhance_level(key)
@@ -425,7 +512,6 @@ func _gain_per_gold(key: String, defense: bool) -> float:
 		return -1.0
 	if key == "execute_rate" and lv >= GameState.EXECUTE_RATE_MAX_LEVEL:
 		return -1.0
-	var before: float = _ehp30() if defense else StatCalc.estimated_dps(st).to_float()
 	st.enhance_levels[key] = lv + 1
 	var after: float = _ehp30() if defense else StatCalc.estimated_dps(st).to_float()
 	st.enhance_levels[key] = lv
@@ -433,14 +519,33 @@ func _gain_per_gold(key: String, defense: bool) -> float:
 	return (after - before) / maxf(1e-9, before) / cost
 
 
+## Ascension profile only: _needs_defense() looks at bosses, so after a reset the
+## player kept dying to mobs while HP levels cost a millionth of their Gold. Buy
+## HP while it is pocket change, until a full pack needs a minute to kill the hero.
+## The profile without Ascension keeps its old policy, and with it its tuning.
+const PACK_SIZE: float = 7.0
+const MOB_ATTACK_INTERVAL: float = 1.4
+const PACK_MOB_ATK: float = 0.48
+const SAFE_FARM_SEC: float = 60.0
+
+func _buy_cheap_hp() -> void:
+	var pack_dps: float = StatCalc.mob_atk(st.stage, PACK_MOB_ATK) * PACK_SIZE / MOB_ATTACK_INTERVAL
+	while StatCalc.max_hp(st) < pack_dps * SAFE_FARM_SEC:
+		if StatCalc.enhance_cost("hp", st.get_enhance_level("hp")).gt(st.gold.mul_float(0.01)) or not st.try_buy_enhance("hp"):
+			return
+
+
 func _spend_gold() -> void:
+	if ascend_at > 0:
+		_buy_cheap_hp()
 	for _i in range(400):
 		var defense: bool = _needs_defense()
 		var keys: Array[String] = DEFENSE_KEYS if defense else OFFENSE_KEYS
 		var best_key: String = ""
 		var best_score: float = 0.0
+		var before: float = _ehp30() if defense else StatCalc.estimated_dps(st).to_float()
 		for k in keys:
-			var s: float = _gain_per_gold(k, defense)
+			var s: float = _gain_per_gold(k, defense, before)
 			if s > best_score:
 				best_score = s
 				best_key = k
@@ -522,7 +627,7 @@ func _report(days: int, sim_seed: int, elapsed_ms: int) -> bool:
 	print("")
 	print("promotion | target | actual | tries | verdict (±%d%%)" % int(TOLERANCE * 100.0))
 	var all_ok: bool = true
-	for t in PACING_TARGETS:
+	for t in pacing_targets:
 		var td: Dictionary = t
 		var rank: int = int(td["rank"])
 		var target_sec: float = float(td["hours"]) * 3600.0
@@ -546,7 +651,7 @@ func _report(days: int, sim_seed: int, elapsed_ms: int) -> bool:
 	print("")
 	print("PACING: %s" % ("PASS" if all_ok else "FAIL"))
 	var promo_hours: Dictionary = {}
-	for t in PACING_TARGETS:
+	for t in pacing_targets:
 		var r: int = int((t as Dictionary)["rank"])
 		promo_hours[str(r)] = (float(promo_cal[r]) / 3600.0) if promo_cal.has(r) else null
 	var stage_hours: Dictionary = {}
@@ -560,8 +665,12 @@ func _report(days: int, sim_seed: int, elapsed_ms: int) -> bool:
 		"cpu_sec": float(elapsed_ms) / 1000.0,
 		"promo_hours": promo_hours,
 		"stage_hours": stage_hours,
-		"targets": PACING_TARGETS,
+		"targets": pacing_targets,
+		"ascension_targets": { "first_hours": FIRST_ASCENSION_HOURS, "regain_ratio": REGAIN_RATIO } if ascend_at > 0 else {},
 		"tolerance": TOLERANCE,
 		"survival": _survival_stats(),
+		"ascensions": ascension_log,
+		"day_stage": day_stage,
+		"ember_nodes": st.ember_nodes,
 	}))
 	return all_ok

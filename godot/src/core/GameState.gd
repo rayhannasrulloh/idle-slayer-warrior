@@ -75,6 +75,12 @@ var login_last_day: String = ""
 # presence, so older v5 saves simply start with none seen.
 var hints_seen: Array[String] = []
 
+# Ascension (AscensionSystem). Not saved yet: nothing in the game grants Embers
+# until the save fields ship together with their server migration (v0.4.0 M2).
+var ascensions: int = 0
+var embers: int = 0
+var ember_nodes: Dictionary = {}
+
 
 func _init() -> void:
 	_init_defaults()
@@ -121,6 +127,9 @@ func _init_defaults() -> void:
 	login_streak = 0
 	login_last_day = ""
 	hints_seen = []
+	ascensions = 0
+	embers = 0
+	ember_nodes = {}
 
 
 func reset() -> void:

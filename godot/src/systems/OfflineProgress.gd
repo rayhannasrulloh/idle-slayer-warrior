@@ -11,8 +11,13 @@ const SECONDS_PER_KILL: float = 4.0
 const SECONDS_PER_SHARD: float = 1800.0
 
 
+## 8 h, plus the Ember node that extends it.
+static func max_offline_sec(state: GameState) -> int:
+	return MAX_OFFLINE_SEC + int(AscensionSystem.effect_total(state, "offline_hours") * 3600.0)
+
+
 static func calculate_reward(state: GameState, elapsed_sec: int) -> Dictionary:
-	var clamped_sec: int = clampi(elapsed_sec, 0, MAX_OFFLINE_SEC)
+	var clamped_sec: int = clampi(elapsed_sec, 0, max_offline_sec(state))
 	if clamped_sec < MIN_OFFLINE_SEC:
 		return {
 			"eligible": false,
