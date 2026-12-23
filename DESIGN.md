@@ -205,7 +205,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - **SKILL:** slots, presets and the skill list.
   - **SUMMON:** weapon and skill pulls (1× and 10×). Each pull opens a reveal: cards flip one by one, lowest rarity first so the best lands last. Epic and better cards flash brighter, hold longer and play a bigger sound. Tap skips to the end; AGAIN repeats the pull.
   - **QUEST:** milestone list with CLAIM buttons.
-- **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, leaderboard, display name, manual sync).
+- **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, reduce motion, language, leaderboard, display name, manual sync).
 - **Badges:** `HERO*` when growth points are unspent or an Ember node is affordable, `EQUIP*` when a combine is possible, `QUEST*` when a milestone, daily or login reward is claimable.
 - **QUEST tab:** a DAILY section (login streak + 5 dailies) above the MILESTONES list.
 - **Cloud popup:** an ACCOUNT section (email, *Secure account*, *Sign in (other device)*, code + *Verify*). Signing in warns that it replaces this device's progress.
@@ -217,6 +217,8 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 
 ### 6.2 UX rules
 
+- **Two languages:** Indonesian text is written for players, not word by word. Terms Indonesian players already use stay (Stage, Skill, Boss, HP, ATK, Gold, Ascension); names are the same in both languages. Every text must fit 360 px in both.
+- **Comfort:** no full-screen flashes, and *Reduce motion* removes everything that moves only for show.
 - **Mobile-first:**
   - Tap targets are comfortable (about 44 px equivalent on device).
   - All content sits inside the display safe area.

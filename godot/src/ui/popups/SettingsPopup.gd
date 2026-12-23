@@ -20,6 +20,8 @@ var _btn_bgm_toggle: Button
 var _btn_dmg_toggle: Button
 var _btn_shake_toggle: Button
 var _btn_notation_toggle: Button
+var _btn_motion_toggle: Button
+var _btn_language: Button
 var _lb_list: VBoxContainer
 
 
@@ -61,10 +63,10 @@ func build() -> void:
 
 	var audio_row := HBoxContainer.new()
 	audio_row.add_theme_constant_override("separation", 6)
-	_btn_sfx_toggle = _kit.make_btn("SFX: ON", Vector2(0, 24), 8)
+	_btn_sfx_toggle = _kit.make_btn("", Vector2(0, 24), 8)
 	_btn_sfx_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_sfx_toggle.pressed.connect(_on_toggle_sfx)
-	_btn_bgm_toggle = _kit.make_btn("BGM: ON", Vector2(0, 24), 8)
+	_btn_bgm_toggle = _kit.make_btn("", Vector2(0, 24), 8)
 	_btn_bgm_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_bgm_toggle.pressed.connect(_on_toggle_bgm)
 	audio_row.add_child(_btn_sfx_toggle)
@@ -73,19 +75,31 @@ func build() -> void:
 
 	var display_row := HBoxContainer.new()
 	display_row.add_theme_constant_override("separation", 4)
-	_btn_dmg_toggle = _kit.make_btn("DMG NUM: ON", Vector2(0, 24), 7)
+	_btn_dmg_toggle = _kit.make_btn("", Vector2(0, 24), 7)
 	_btn_dmg_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_dmg_toggle.pressed.connect(_on_toggle_damage_numbers)
-	_btn_shake_toggle = _kit.make_btn("SHAKE: ON", Vector2(0, 24), 7)
+	_btn_shake_toggle = _kit.make_btn("", Vector2(0, 24), 7)
 	_btn_shake_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_shake_toggle.pressed.connect(_on_toggle_shake)
-	_btn_notation_toggle = _kit.make_btn("NUM: 1.2K", Vector2(0, 24), 7)
+	_btn_notation_toggle = _kit.make_btn("", Vector2(0, 24), 7)
 	_btn_notation_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_notation_toggle.pressed.connect(_on_toggle_notation)
 	display_row.add_child(_btn_dmg_toggle)
 	display_row.add_child(_btn_shake_toggle)
 	display_row.add_child(_btn_notation_toggle)
 	vb.add_child(display_row)
+
+	var comfort_row := HBoxContainer.new()
+	comfort_row.add_theme_constant_override("separation", 4)
+	_btn_motion_toggle = _kit.make_btn("", Vector2(0, 24), 7)
+	_btn_motion_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_motion_toggle.pressed.connect(_on_toggle_motion)
+	_btn_language = _kit.make_btn("", Vector2(0, 24), 7)
+	_btn_language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_language.pressed.connect(_on_toggle_language)
+	comfort_row.add_child(_btn_motion_toggle)
+	comfort_row.add_child(_btn_language)
+	vb.add_child(comfort_row)
 
 	_lbl_cloud_status = Label.new()
 	_lbl_cloud_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -226,20 +240,22 @@ func refresh() -> void:
 		return
 	var am: Node = get_node_or_null("/root/AudioManager")
 	if _btn_sfx_toggle != null and am != null:
-		_btn_sfx_toggle.text = "SFX: %s" % ("ON" if bool(am.get("sfx_enabled")) else "OFF")
+		_btn_sfx_toggle.text = "SFX: %s" % _on_off(bool(am.get("sfx_enabled")))
 	if _btn_bgm_toggle != null and am != null:
-		_btn_bgm_toggle.text = "BGM: %s" % ("ON" if bool(am.get("bgm_enabled")) else "OFF")
+		_btn_bgm_toggle.text = "BGM: %s" % _on_off(bool(am.get("bgm_enabled")))
 	if _btn_dmg_toggle != null:
-		_btn_dmg_toggle.text = "DMG NUM: %s" % ("ON" if GameSettings.damage_numbers else "OFF")
-		_btn_shake_toggle.text = "SHAKE: %s" % ("ON" if GameSettings.screen_shake else "OFF")
-		_btn_notation_toggle.text = "NUM: %s" % ("1.2e3" if GameSettings.notation == GameSettings.NOTATION_SCIENTIFIC else "1.2K")
+		_btn_dmg_toggle.text = Loc.t("DMG NUM: %s") % _on_off(GameSettings.damage_numbers)
+		_btn_shake_toggle.text = Loc.t("SHAKE: %s") % _on_off(GameSettings.screen_shake)
+		_btn_motion_toggle.text = Loc.t("REDUCE MOTION: %s") % _on_off(GameSettings.reduce_motion)
+		_btn_language.text = "BAHASA: INDONESIA" if GameSettings.language == Loc.INDONESIAN else "LANGUAGE: ENGLISH"
+		_btn_notation_toggle.text = Loc.t("NUM: %s") % ("1.2e3" if GameSettings.notation == GameSettings.NOTATION_SCIENTIFIC else "1.2K")
 	var enabled: bool = SupabaseClient.is_enabled()
 	_btn_cloud_sync.disabled = not enabled
 	_btn_cloud_refresh.disabled = not enabled
 	_edit_display_name.editable = enabled
 	if enabled:
-		var uid_short: String = SupabaseClient.user_id.left(8) if not SupabaseClient.user_id.is_empty() else "guest"
-		_lbl_cloud_status.text = "Status: %s | ID: %s" % [SupabaseClient.status_text, uid_short]
+		var uid_short: String = SupabaseClient.user_id.left(8) if not SupabaseClient.user_id.is_empty() else Loc.t("GUEST")
+		_lbl_cloud_status.text = Loc.t("Status: %s | ID: %s") % [Loc.t(SupabaseClient.status_text), uid_short]
 	else:
 		_lbl_cloud_status.text = "Mode: LOCAL_ONLY (user://save.json)\nSet godot/config.gd to enable Supabase sync."
 
@@ -273,6 +289,7 @@ func refresh() -> void:
 		var nm_lbl := Label.new()
 		nm_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm_lbl.add_theme_font_size_override("font_size", 8)
+		nm_lbl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a name, not a text
 		nm_lbl.text = str(d.get("display_name", "Slayer"))
 
 		var st_lbl := Label.new()
@@ -299,7 +316,7 @@ func _refresh_account_section(enabled: bool) -> void:
 	elif _account_flow == "signin":
 		_lbl_account.text = "ACCOUNT: code sent. Signing in REPLACES this device's progress with the account's cloud save."
 	elif not anon and not email.is_empty():
-		_lbl_account.text = "ACCOUNT: secured (%s). Use SIGN IN with this email on another device." % _mask_email(email)
+		_lbl_account.text = Loc.t("ACCOUNT: secured (%s). Use SIGN IN with this email on another device.") % _mask_email(email)
 	else:
 		_lbl_account.text = "ACCOUNT: guest. Secure it with your email to keep your save and play on other devices."
 	_lbl_account.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56) if (enabled and not anon) else Color(0.75, 0.73, 0.84))
@@ -309,6 +326,10 @@ func _refresh_account_section(enabled: bool) -> void:
 	_btn_signin.disabled = not idle
 	_edit_code.editable = idle and not _account_flow.is_empty()
 	_btn_verify.disabled = not idle or _account_flow.is_empty()
+
+
+static func _on_off(on: bool) -> String:
+	return Loc.t("ON" if on else "OFF")
 
 
 static func _mask_email(email: String) -> String:
@@ -335,7 +356,7 @@ func _on_account_code_sent(res: Dictionary, flow: String) -> void:
 		_edit_code.text = ""
 		hud.show_toast("Code sent! Check your email.")
 	else:
-		hud.show_toast("Account: %s" % str(res.get("error", "ERR")))
+		hud.show_toast(Loc.t("Account: %s") % str(res.get("error", "ERR")))
 	_refresh_account_section(SupabaseClient.is_enabled())
 
 
@@ -353,7 +374,7 @@ func _on_account_verify() -> void:
 func _on_account_verified(res: Dictionary, flow: String) -> void:
 	_account_busy = false
 	if not bool(res.get("ok", false)):
-		hud.show_toast("Code rejected: %s" % str(res.get("error", "ERR")))
+		hud.show_toast(Loc.t("Code rejected: %s") % str(res.get("error", "ERR")))
 		_refresh_account_section(SupabaseClient.is_enabled())
 		return
 	_account_flow = ""
@@ -376,6 +397,19 @@ func _on_toggle_damage_numbers() -> void:
 func _on_toggle_shake() -> void:
 	GameSettings.screen_shake = not GameSettings.screen_shake
 	GameSettings.save_to_disk()
+	refresh()
+
+
+func _on_toggle_motion() -> void:
+	GameSettings.reduce_motion = not GameSettings.reduce_motion
+	GameSettings.save_to_disk()
+	refresh()
+
+
+func _on_toggle_language() -> void:
+	GameSettings.set_language(Loc.ENGLISH if GameSettings.language == Loc.INDONESIAN else Loc.INDONESIAN)
+	GameSettings.save_to_disk()
+	hud.on_language_changed()
 	refresh()
 
 

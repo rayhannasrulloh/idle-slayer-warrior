@@ -124,7 +124,7 @@ func take_damage(amount: BigNumber) -> bool:
 		return false
 	hp = hp.sub_clamped(amount)
 	_flash_timer = 0.08
-	_kick = 2.0 if is_boss else 5.0
+	_kick = 0.0 if GameSettings.reduce_motion else (2.0 if is_boss else 5.0)
 	_update_hp_bar()
 	if hp.is_zero():
 		alive = false
@@ -166,11 +166,14 @@ func step(delta: float, hero_x: float) -> float:
 	_advance_anim(delta)
 	_kick = maxf(0.0, _kick - delta * 40.0)
 	var hop: float = 0.0
-	if not alive and not is_boss:
+	var slide: float = 0.0
+	if not alive and not GameSettings.reduce_motion:
 		# Small knock-up arc on death: reads as a hit, not a fade.
 		var t: float = 1.0 - clampf(_death_timer / DEATH_SEC, 0.0, 1.0)
-		hop = -sin(t * PI) * 10.0
-	_sprite.position = _sprite_base + Vector2(_kick + (0.0 if alive else 14.0 * (1.0 - clampf(_death_timer / DEATH_SEC, 0.0, 1.0))), hop)
+		slide = 14.0 * t
+		if not is_boss:
+			hop = -sin(t * PI) * 10.0
+	_sprite.position = _sprite_base + Vector2(_kick + slide, hop)
 
 	if not alive:
 		_death_timer -= delta

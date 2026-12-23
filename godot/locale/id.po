@@ -1,0 +1,1025 @@
+# Indonesian translation of IDLE SLAYER WARRIOR (MIT, original text).
+# Keys are the English source strings. Check with: python scripts/check_translations.py
+# Proper names (zones, monsters, weapons, skills, ranks, elements) are not translated.
+msgid ""
+msgstr ""
+"Language: id\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "EQUIP"
+msgstr "SENJATA"
+
+msgid "SUMMON"
+msgstr "PANGGIL"
+
+msgid "QUEST"
+msgstr "MISI"
+
+msgid "Slot #%d unlocks at Stage %d"
+msgstr "Slot #%d terbuka di Stage %d"
+
+msgid "EMPTY"
+msgstr "KOSONG"
+
+msgid "WAVE %d / %d"
+msgstr "GELOMBANG %d / %d"
+
+msgid "SEAL"
+msgstr "SEGEL"
+
+msgid "PSV"
+msgstr "PASIF"
+
+msgid "RDY"
+msgstr "SIAP"
+
+msgid " | Saved"
+msgstr " | Tersimpan"
+
+msgid "SKIP TIPS"
+msgstr "LEWATI TIP"
+
+msgid "GOT IT"
+msgstr "PAHAM"
+
+msgid "%d KILLS!"
+msgstr "%d TUMBANG!"
+
+msgid "TIP: Combine 5 matching weapons to forge the next grade!"
+msgstr "TIP: Gabungkan 5 senjata yang sama untuk menempa tingkat berikutnya!"
+
+msgid "TIP: Challenge Promotion Trials to multiply ATK & HP!"
+msgstr "TIP: Ikuti Ujian Promosi untuk melipatgandakan ATK & HP!"
+
+msgid "TIP: Passive skills use 0 MP and boost DPS nonstop."
+msgstr "TIP: Skill pasif memakai 0 MP dan terus menambah DPS."
+
+msgid "TIP: Reach Stage 20 to unlock Execute burst stats."
+msgstr "TIP: Capai Stage 20 untuk membuka stat Eksekusi."
+
+msgid "TIP: Toggle SFX & BGM anytime inside the RANK menu."
+msgstr "TIP: Atur SFX & BGM kapan saja di menu RANK."
+
+msgid "IDLE ACTION RPG  |  v%s"
+msgstr "RPG AKSI IDLE  |  v%s"
+
+msgid "INITIALIZING..."
+msgstr "MEMULAI..."
+
+msgid "LOADING WORLD..."
+msgstr "MEMUAT DUNIA..."
+
+msgid "PREPARING HERO..."
+msgstr "MENYIAPKAN HERO..."
+
+msgid "READY!"
+msgstr "SIAP!"
+
+msgid "WRATH  -  damage"
+msgstr "WRATH  -  kerusakan"
+
+msgid "FORTUNE  -  rewards"
+msgstr "FORTUNE  -  hadiah"
+
+msgid "HASTE  -  time"
+msgstr "HASTE  -  waktu"
+
+msgid "- Stage: you restart at Stage %d\n- All your Gold\n- All Gold enhancements"
+msgstr "- Stage: kamu mulai lagi dari Stage %d\n- Semua Gold\n- Semua peningkatan Gold"
+
+msgid "- Level, growth points and rank\n- Weapons, skills and Shards\n- Diamonds, quests and daily streak\n- Best stage, skill slots and Ember tree"
+msgstr "- Level, poin pertumbuhan, dan rank\n- Senjata, skill, dan Shard\n- Diamond, misi, dan login beruntun\n- Stage terbaik, slot skill, pohon Ember"
+
+msgid "Climbing back takes about a quarter of the time. The gain builds up over days, not minutes. Offline rewards follow your current stage, so ascend when you have time to play."
+msgstr "Kembali ke stage ini butuh sekitar seperempat waktu semula. Hasilnya terasa dalam hitungan hari, bukan menit. Hadiah offline mengikuti stage saat ini, jadi lakukan saat kamu punya waktu bermain."
+
+msgid "ASCENSION"
+msgstr "ASCENSION"
+
+msgid "ASCEND"
+msgstr "ASCEND"
+
+msgid "YOU LOSE"
+msgstr "YANG HILANG"
+
+msgid "YOU KEEP"
+msgstr "YANG TETAP"
+
+msgid "BACK"
+msgstr "KEMBALI"
+
+msgid "SOUL EMBERS: %d"
+msgstr "SOUL EMBER: %d"
+
+msgid "Ascended %dx"
+msgstr "Sudah %dx"
+
+msgid "Stage %d gives +%d Embers.\nEvery stage deeper gives about 2%% more."
+msgstr "Stage %d memberi +%d Ember.\nTiap stage lebih jauh menambah sekitar 2%%."
+
+msgid "Reach Stage %d to ascend: trade this run for permanent power. (Now: Stage %d)"
+msgstr "Capai Stage %d untuk Ascension: tukar perjalanan ini dengan kekuatan permanen. (Kini: Stage %d)"
+
+msgid "+%d SOUL EMBERS"
+msgstr "+%d SOUL EMBER"
+
+msgid "ASCENDING..."
+msgstr "MEMPROSES..."
+
+msgid "READ FIRST..."
+msgstr "BACA DULU..."
+
+msgid "ASCEND NOW"
+msgstr "ASCEND SEKARANG"
+
+msgid "%s ATK and Max HP"
+msgstr "%s ATK dan HP Maks"
+
+msgid "%s damage to bosses"
+msgstr "%s kerusakan ke boss"
+
+msgid "%s Shards"
+msgstr "%s Shard"
+
+msgid "%s start (next run)"
+msgstr "%s di awal (berikutnya)"
+
+msgid "%s offline cap"
+msgstr "%s batas offline"
+
+msgid "%dh"
+msgstr "%dj"
+
+msgid "%dh %dm"
+msgstr "%dj %dm"
+
+msgid "ASCENSION %d\n\n+%d SOUL EMBERS\n\nTap to spend them"
+msgstr "ASCENSION %d\n\n+%d SOUL EMBER\n\nKetuk untuk memakainya"
+
+msgid "Your cloud save has not reached the unlock stage yet."
+msgstr "Save cloud belum mencapai stage pembuka."
+
+msgid "Too soon after your last Ascension. Try again later."
+msgstr "Terlalu cepat setelah Ascension terakhir."
+
+msgid "This run already ascended."
+msgstr "Ascension perjalanan ini sudah dilakukan."
+
+msgid "Ember tree updated from the cloud. Try again."
+msgstr "Pohon Ember diperbarui dari cloud. Coba lagi."
+
+msgid "Not enough Embers."
+msgstr "Ember tidak cukup."
+
+msgid "Ascension needs the server (%s). Try again."
+msgstr "Ascension butuh server (%s). Coba lagi."
+
+msgid "BESTIARY"
+msgstr "BESTIARIUM"
+
+msgid "Bestiary"
+msgstr "Bestiarium"
+
+msgid "%s and %d more zones"
+msgstr "%s dan %d zona lain"
+
+msgid "%d kills | Tier %d/%d COMPLETE"
+msgstr "%d tumbang | Tier %d/%d LENGKAP"
+
+msgid "%d / %d kills | Tier %d/%d | +%d Dia"
+msgstr "%d / %d tumbang | Tier %d/%d | +%d Dia"
+
+msgid "Found %d / %d"
+msgstr "Ditemukan %d / %d"
+
+msgid "CLAIM +%d Dia"
+msgstr "AMBIL +%d Dia"
+
+msgid "NOTHING YET"
+msgstr "BELUM ADA"
+
+msgid "Bestiary +%d Dia!"
+msgstr "Bestiarium +%d Dia!"
+
+msgid "OFFLINE REWARD"
+msgstr "HADIAH OFFLINE"
+
+msgid "CLAIM"
+msgstr "AMBIL"
+
+msgid "Away: %s (50%% eff, max %dh)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd"
+msgstr "Pergi: %s (efisiensi 50%%, maks %dj)\nPerkiraan tumbang: %d\n+%s Gold | +%s EXP | +%s Shd"
+
+msgid "Offline reward claimed!"
+msgstr "Hadiah offline diambil!"
+
+msgid "No server offline reward (%s)"
+msgstr "Tidak ada hadiah offline (%s)"
+
+msgid "WEEKLY RIFT"
+msgstr "RIFT MINGGUAN"
+
+msgid "Weekly Rift"
+msgstr "Rift Mingguan"
+
+msgid "ENTER THE RIFT"
+msgstr "MASUK KE RIFT"
+
+msgid "New Rift in %dd %dh  (Monday 00:00 WIB)"
+msgstr "Rift baru: %d hari %d jam  (Senin 00:00 WIB)"
+
+msgid "Break as many layers as you can in %d seconds. Each layer is tougher. Its strength follows your best stage. Try as often as you like: your best result counts."
+msgstr "Hancurkan lapisan sebanyak mungkin dalam %d detik. Tiap lapisan lebih kuat. Kekuatannya mengikuti stage terbaikmu. Coba sesering apa pun: hasil terbaik yang dihitung."
+
+msgid "BEST THIS WEEK: %d / %d layers"
+msgstr "TERBAIK MINGGU INI: %d / %d lapisan"
+
+msgid "  (last: %d)"
+msgstr "  (tadi: %d)"
+
+msgid "%d layer: +%d Dia"
+msgstr "%d lapisan: +%d Dia"
+
+msgid "%d layers: +%d Dia"
+msgstr "%d lapisan: +%d Dia"
+
+msgid "  RECEIVED"
+msgstr "  DITERIMA"
+
+msgid "+%d Dia is waiting for the server."
+msgstr "+%d Dia menunggu server."
+
+msgid "UNLOCKS AT STAGE %d"
+msgstr "TERBUKA DI STAGE %d"
+
+msgid "A new Rift has opened."
+msgstr "Rift baru telah dibuka."
+
+msgid "Rift +%d Dia!"
+msgstr "Rift +%d Dia!"
+
+msgid "Status: %s | ID: %s"
+msgstr "Status: %s | ID: %s"
+
+msgid "Rift result not sent: %s"
+msgstr "Hasil Rift belum terkirim: %s"
+
+msgid "SETTINGS, CLOUD & RANK"
+msgstr "PENGATURAN, CLOUD & RANK"
+
+msgid "DMG NUM: %s"
+msgstr "ANGKA DMG: %s"
+
+msgid "SHAKE: %s"
+msgstr "GETAR: %s"
+
+msgid "NUM: %s"
+msgstr "ANGKA: %s"
+
+msgid "REDUCE MOTION: %s"
+msgstr "KURANGI GERAK: %s"
+
+msgid "ON"
+msgstr "ON"
+
+msgid "OFF"
+msgstr "OFF"
+
+msgid "Display name"
+msgstr "Nama tampilan"
+
+msgid "SYNC NOW"
+msgstr "SINKRON"
+
+msgid "SECURE ACCOUNT"
+msgstr "AMANKAN AKUN"
+
+msgid "SIGN IN (OTHER DEVICE)"
+msgstr "MASUK (PERANGKAT LAIN)"
+
+msgid "6-digit code"
+msgstr "Kode 6 angka"
+
+msgid "VERIFY"
+msgstr "VERIFIKASI"
+
+msgid "TOP SLAYERS"
+msgstr "SLAYER TERATAS"
+
+msgid "REFRESH"
+msgstr "SEGARKAN"
+
+msgid "LOCAL_ONLY: configure godot/config.gd"
+msgstr "LOKAL: atur godot/config.gd"
+
+msgid "GUEST"
+msgstr "TAMU"
+
+msgid "Mode: LOCAL_ONLY (user://save.json)\nSet godot/config.gd to enable Supabase sync."
+msgstr "Mode: LOKAL (user://save.json)\nAtur godot/config.gd untuk sinkronisasi Supabase."
+
+msgid "No leaderboard entries yet."
+msgstr "Papan peringkat masih kosong."
+
+msgid "Leaderboard requires cloud mode."
+msgstr "Papan peringkat butuh mode cloud."
+
+msgid "ACCOUNT: cloud mode required."
+msgstr "AKUN: butuh mode cloud."
+
+msgid "ACCOUNT: code sent to your email. Enter it to secure this account."
+msgstr "AKUN: kode dikirim ke emailmu. Masukkan untuk mengamankan akun ini."
+
+msgid "ACCOUNT: code sent. Signing in REPLACES this device's progress with the account's cloud save."
+msgstr "AKUN: kode dikirim. Jika masuk, progres di perangkat ini DIGANTI dengan save cloud akun itu."
+
+msgid "ACCOUNT: secured (%s). Use SIGN IN with this email on another device."
+msgstr "AKUN: aman (%s). Pakai MASUK dengan email ini di perangkat lain."
+
+msgid "ACCOUNT: guest. Secure it with your email to keep your save and play on other devices."
+msgstr "AKUN: tamu. Amankan dengan email agar save tersimpan dan bisa dimainkan di perangkat lain."
+
+msgid "Code sent! Check your email."
+msgstr "Kode terkirim! Cek emailmu."
+
+msgid "Account: %s"
+msgstr "Akun: %s"
+
+msgid "Code rejected: %s"
+msgstr "Kode ditolak: %s"
+
+msgid "Signed in! Loading your cloud save..."
+msgstr "Berhasil masuk! Memuat save cloud..."
+
+msgid "Account secured!"
+msgstr "Akun sudah aman!"
+
+msgid "AGAIN"
+msgstr "LAGI"
+
+msgid "%s SUMMON  x%d"
+msgstr "PANGGIL %s  x%d"
+
+msgid "WEAPON"
+msgstr "SENJATA"
+
+msgid "AGAIN x%d (%s Dia)"
+msgstr "LAGI x%d (%s Dia)"
+
+msgid "BATCH COMBINE"
+msgstr "GABUNG SEMUA"
+
+msgid "EQUIP BONUS: +%d%% ATK"
+msgstr "BONUS SENJATA: +%d%% ATK"
+
+msgid "Eq +%d%% | Own +%d%% ATK (%s)"
+msgstr "Pakai +%d%% | Milik +%d%% ATK (%s)"
+
+msgid "EQUIPPED"
+msgstr "DIPAKAI"
+
+msgid "LOCKED"
+msgstr "TERKUNCI"
+
+msgid "Forged %s!%s"
+msgstr "Berhasil menempa %s!%s"
+
+msgid " (Equipped)"
+msgstr " (Dipakai)"
+
+msgid "Batch combined %dx!"
+msgstr "Digabung %dx!"
+
+msgid "Combine failed: %s"
+msgstr "Gagal menggabung: %s"
+
+msgid "TRIAL"
+msgstr "UJIAN"
+
+msgid "Max HP"
+msgstr "HP Maks"
+
+msgid "HP Regen"
+msgstr "Regen HP"
+
+msgid "CRIT Rate"
+msgstr "Peluang Kritis"
+
+msgid "CRIT DMG"
+msgstr "DMG Kritis"
+
+msgid "Execute Rate"
+msgstr "Peluang Eksekusi"
+
+msgid "Execute DMG"
+msgstr "DMG Eksekusi"
+
+msgid "STR (Power)"
+msgstr "STR (Kekuatan)"
+
+msgid "+5 ATK/pt"
+msgstr "+5 ATK/poin"
+
+msgid "HP (Vitality)"
+msgstr "HP (Vitalitas)"
+
+msgid "+30 HP/pt"
+msgstr "+30 HP/poin"
+
+msgid "VIT (Recovery)"
+msgstr "VIT (Pemulihan)"
+
+msgid "+5 Regen/pt"
+msgstr "+5 Regen/poin"
+
+msgid "CRI (Precision)"
+msgstr "CRI (Presisi)"
+
+msgid "+0.2% CritDMG/pt"
+msgstr "+0.2% DMG Kritis/poin"
+
+msgid "LUK (Fortune)"
+msgstr "LUK (Keberuntungan)"
+
+msgid "OPEN"
+msgstr "BUKA"
+
+msgid "ASCENSION  x%d"
+msgstr "ASCENSION  x%d"
+
+msgid "Ascend now for +%d"
+msgstr "Ascend sekarang: +%d"
+
+msgid "Unlocks at Stage %d"
+msgstr "Terbuka di Stage %d"
+
+msgid "Next at Stage %d"
+msgstr "Berikutnya di Stage %d"
+
+msgid "Next: %s (%dx) | STG %d | %s"
+msgstr "Lanjut: %s (%dx) | STG %d | %s"
+
+msgid "Base ATK %s  (+10, +%s%%/lv)"
+msgstr "ATK Dasar %s  (+10, +%s%%/lv)"
+
+msgid "Max HP %s  (+80, +%s%%/lv)"
+msgstr "HP Maks %s  (+80, +%s%%/lv)"
+
+msgid "Regen %.0f/s  (+6/lv)"
+msgstr "Regen %.0f/dtk  (+6/lv)"
+
+msgid "%.1f%% Crit  (Cap 100%%)"
+msgstr "%.1f%% Kritis  (Maks 100%%)"
+
+msgid "%.1f%% DMG  (+2%%/lv)"
+msgstr "%.1f%% DMG  (+2%%/lv)"
+
+msgid "%.1f%% Exec  (Cap 50%%)"
+msgstr "%.1f%% Eksekusi  (Maks 50%%)"
+
+msgid "%.0f%% DMG  (+5%%/lv)"
+msgstr "%.0f%% DMG  (+5%%/lv)"
+
+msgid "GROWTH POINTS: %d  (+3 / Level)"
+msgstr "POIN PERTUMBUHAN: %d  (+3 / Level)"
+
+msgid "CHALLENGES"
+msgstr "TANTANGAN"
+
+msgid "DAILY  (resets 00:00 WIB)"
+msgstr "HARIAN  (reset 00:00 WIB)"
+
+msgid "MILESTONES"
+msgstr "PENCAPAIAN"
+
+msgid "DONE"
+msgstr "SELESAI"
+
+msgid "%s | best %d / %d layers"
+msgstr "%s | terbaik %d / %d lapisan"
+
+msgid "+%d Dia ready"
+msgstr "+%d Dia siap diambil"
+
+msgid "%d reward tiers reached"
+msgstr "%d tier hadiah tercapai"
+
+msgid "Login Streak  (Day %d)"
+msgstr "Login Beruntun  (Hari %d)"
+
+msgid "Come back daily | +%d Dia"
+msgstr "Masuk tiap hari | +%d Dia"
+
+msgid "Claimed today | streak resets after a missed day"
+msgstr "Sudah diambil | absen sehari = ulang"
+
+msgid " (Day %d)"
+msgstr " (Hari %d)"
+
+msgid "Daily +%d Dia%s!"
+msgstr "Harian +%d Dia%s!"
+
+msgid "Daily claim failed: %s"
+msgstr "Gagal mengambil harian: %s"
+
+msgid "Claimed +%d %s!"
+msgstr "Diambil +%d %s!"
+
+msgid "TARGET SLOT #%d  (tap bar)"
+msgstr "SLOT TUJUAN #%d  (ketuk bar)"
+
+msgid "CLR #%d"
+msgstr "LEPAS #%d"
+
+msgid "USE #%d"
+msgstr "PAKAI #%d"
+
+msgid "COUNTERS %s ZONE  x%s"
+msgstr "UNGGUL DI ZONA %s  x%s"
+
+msgid "RESISTED IN %s ZONE  x%s"
+msgstr "TERTAHAN DI ZONA %s  x%s"
+
+msgid "Pull weapons or skills to expand your build."
+msgstr "Panggil senjata atau skill untuk memperkuat hero."
+
+msgid "WEAPON SUMMON"
+msgstr "PANGGIL SENJATA"
+
+msgid "Rates: 60%C | 25%U | 10%R | 3.8%E | 1%L | 0.2%M"
+msgstr "Peluang: 60%C | 25%U | 10%R | 3.8%E | 1%L | 0.2%M"
+
+msgid "PULL x1 (10 Dia)"
+msgstr "PANGGIL x1 (10 Dia)"
+
+msgid "PULL x10 (90 Dia)"
+msgstr "PANGGIL x10 (90 Dia)"
+
+msgid "SKILL SUMMON"
+msgstr "PANGGIL SKILL"
+
+msgid "%d skills. Duplicates level up (max Lv.%d); extras give +%d Shards."
+msgstr "%d skill. Duplikat menaikkan level (maks Lv.%d); kelebihan memberi +%d Shard."
+
+msgid "PULL x1 (15 Dia)"
+msgstr "PANGGIL x1 (15 Dia)"
+
+msgid "PULL x10 (135 Dia)"
+msgstr "PANGGIL x10 (135 Dia)"
+
+msgid "Not enough Diamonds!"
+msgstr "Diamond tidak cukup!"
+
+msgid "Summon failed: %s"
+msgstr "Gagal memanggil: %s"
+
+msgid "Weapon Pull (x%d): %s"
+msgstr "Senjata didapat (x%d): %s"
+
+msgid "Skill Pull (x%d): %s"
+msgstr "Skill didapat (x%d): %s"
+
+msgid " | MAX skills -> +%d Shards"
+msgstr " | Skill MAX -> +%d Shard"
+
+msgid "MAX skills -> +%d Shards"
+msgstr "Skill MAX -> +%d Shard"
+
+msgid "Clear the wave first! (%d/%d)"
+msgstr "Habisi gelombang dulu! (%d/%d)"
+
+msgid "%s TRIAL"
+msgstr "UJIAN %s"
+
+msgid "PROMO TRIAL: %s!"
+msgstr "UJIAN PROMOSI: %s!"
+
+msgid "LAYER %d"
+msgstr "LAPISAN %d"
+
+msgid "LAYER %d BROKEN"
+msgstr "LAPISAN %d HANCUR"
+
+msgid "RIFT CLOSED: %d layer broken"
+msgstr "RIFT DITUTUP: %d lapisan hancur"
+
+msgid "RIFT CLOSED: %d layers broken"
+msgstr "RIFT DITUTUP: %d lapisan hancur"
+
+msgid "EXEC "
+msgstr "EKSE "
+
+msgid "WEAK "
+msgstr "TELAK "
+
+msgid "RESIST "
+msgstr "TAHAN "
+
+msgid "CRIT "
+msgstr "KRIT "
+
+msgid "LEVEL UP! Lv.%d (+%d PTS)"
+msgstr "NAIK LEVEL! Lv.%d (+%d POIN)"
+
+msgid "BOSS CLEARED! Stage %d (+20 Dia)"
+msgstr "BOSS KALAH! Stage %d (+20 Dia)"
+
+msgid "BOSS CLEARED! Stage %d"
+msgstr "BOSS KALAH! Stage %d"
+
+msgid "PROMOTED: %s! (%dx +%d Dia)"
+msgstr "PROMOSI: %s! (%dx +%d Dia)"
+
+msgid "DROP: %s!"
+msgstr "DAPAT: %s!"
+
+msgid "Trial failed! Grow stronger & retry."
+msgstr "Ujian gagal! Perkuat diri & coba lagi."
+
+msgid "Time up! Returning to farm..."
+msgstr "Waktu habis! Kembali berburu..."
+
+msgid "Defeated! Upgrade & retry boss."
+msgstr "Kalah! Perkuat diri & coba lagi."
+
+msgid "Recovered! Back to battle."
+msgstr "Pulih! Kembali bertarung."
+
+msgid "Spend Gold on enhancements in the HERO tab. Max HP and Regen are cheap early; ATK pays off later."
+msgstr "Pakai Gold untuk peningkatan di tab HERO. HP Maks dan Regen murah di awal; ATK terasa nanti."
+
+msgid "Wave cleared! Tap BOSS to fight the stage boss and move on, or AUTO to do it every time."
+msgstr "Gelombang habis! Ketuk BOSS untuk melawan boss dan lanjut, atau AUTO agar otomatis."
+
+msgid "You have Diamonds: pull weapons and skills in the SUMMON tab."
+msgstr "Kamu punya Diamond: panggil senjata dan skill di tab PANGGIL."
+
+msgid "You own a stronger weapon. Equip it in the EQUIP tab; 5 copies forge the next grade."
+msgstr "Ada senjata lebih kuat. Pakai di tab SENJATA; 5 buah ditempa jadi tingkat berikutnya."
+
+msgid "A skill slot is empty. Pick a skill in the SKILL tab; countering the zone element deals x1.5."
+msgstr "Ada slot skill kosong. Pilih di tab SKILL; elemen yang unggul di zona memberi x1.5."
+
+msgid "You can ascend now: open ASCENSION in the HERO tab to trade this run for permanent power."
+msgstr "Ascension terbuka: buka ASCENSION di tab HERO, tukar perjalanan ini dengan kekuatan permanen."
+
+msgid "LOCAL_ONLY"
+msgstr "LOKAL"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cloud save synced!"
+msgstr "Save cloud tersinkron!"
+
+msgid "READY"
+msgstr "SIAP"
+
+msgid "SIGNED_OUT"
+msgstr "KELUAR"
+
+msgid "AUTH..."
+msgstr "MASUK..."
+
+msgid "SYNCING..."
+msgstr "SINKRON..."
+
+msgid "LOADING..."
+msgstr "MEMUAT..."
+
+msgid "SYNC ERR"
+msgstr "GAGAL SINKRON"
+
+msgid "ACCOUNT OK"
+msgstr "AKUN OK"
+
+msgid "ACCOUNT ERR"
+msgstr "AKUN GAGAL"
+
+msgid "AUTH ERR"
+msgstr "GAGAL MASUK"
+
+msgid "SYNCED"
+msgstr "TERSINKRON"
+
+msgid "This run already ascended. Loading your cloud save..."
+msgstr "Ascension sudah dilakukan. Memuat save cloud..."
+
+msgid "Daily Hunt"
+msgstr "Buruan Harian"
+
+msgid "Defeat 200 monsters."
+msgstr "Kalahkan 200 monster."
+
+msgid "Spellwork"
+msgstr "Olah Mantra"
+
+msgid "Cast 40 skills."
+msgstr "Gunakan skill 40 kali."
+
+msgid "Boss Challenger"
+msgstr "Penantang Boss"
+
+msgid "Challenge 3 stage bosses."
+msgstr "Tantang 3 boss stage."
+
+msgid "Tempering"
+msgstr "Penempaan"
+
+msgid "Buy 10 enhancements."
+msgstr "Beli 10 peningkatan."
+
+msgid "Call of Steel"
+msgstr "Panggilan Baja"
+
+msgid "Summon 5 times."
+msgstr "Panggil 5 kali."
+
+msgid "First Hunt"
+msgstr "Buruan Pertama"
+
+msgid "Defeat 10 monsters."
+msgstr "Kalahkan 10 monster."
+
+msgid "Sharpened Blade"
+msgstr "Bilah Terasah"
+
+msgid "Buy 5 Gold Enhancements."
+msgstr "Beli 5 peningkatan Gold."
+
+msgid "Warden Breaker"
+msgstr "Penumbang Penjaga"
+
+msgid "Defeat 1 Stage Boss."
+msgstr "Kalahkan 1 boss stage."
+
+msgid "Armory Call"
+msgstr "Seruan Gudang Senjata"
+
+msgid "Summon weapons 1 time."
+msgstr "Panggil senjata 1 kali."
+
+msgid "Arcane Spark"
+msgstr "Percik Gaib"
+
+msgid "Summon skills 1 time."
+msgstr "Panggil skill 1 kali."
+
+msgid "Forged Anew"
+msgstr "Ditempa Ulang"
+
+msgid "Combine weapons 1 time."
+msgstr "Gabungkan senjata 1 kali."
+
+msgid "Meadow March"
+msgstr "Langkah di Padang"
+
+msgid "Reach Stage 3."
+msgstr "Capai Stage 3."
+
+msgid "Relentless"
+msgstr "Tanpa Henti"
+
+msgid "Defeat 50 monsters."
+msgstr "Kalahkan 50 monster."
+
+msgid "Seasoned Hero"
+msgstr "Hero Terlatih"
+
+msgid "Reach Character Lv.5."
+msgstr "Capai Lv.5."
+
+msgid "Hollow Conqueror"
+msgstr "Penakluk Hollow"
+
+msgid "Reach Stage 10."
+msgstr "Capai Stage 10."
+
+msgid "Copper Oath"
+msgstr "Sumpah Copper"
+
+msgid "Earn the Copper promotion."
+msgstr "Raih promosi Copper."
+
+msgid "Ridge Breaker"
+msgstr "Penembus Ridge"
+
+msgid "Reach Stage 20."
+msgstr "Capai Stage 20."
+
+msgid "Tempered"
+msgstr "Tertempa"
+
+msgid "Reach Character Lv.25."
+msgstr "Capai Lv.25."
+
+msgid "Iron Oath"
+msgstr "Sumpah Iron"
+
+msgid "Earn the Iron promotion."
+msgstr "Raih promosi Iron."
+
+msgid "Keep Stormer"
+msgstr "Penyerbu Keep"
+
+msgid "Clear Obsidian Keep (reach Stage 41)."
+msgstr "Lewati Obsidian Keep (Stage 41)."
+
+msgid "Thousand Cuts"
+msgstr "Seribu Tebasan"
+
+msgid "Defeat 1,000 monsters."
+msgstr "Kalahkan 1.000 monster."
+
+msgid "Veteran"
+msgstr "Veteran"
+
+msgid "Reach Character Lv.50."
+msgstr "Capai Lv.50."
+
+msgid "Bronze Oath"
+msgstr "Sumpah Bronze"
+
+msgid "Earn the Bronze promotion."
+msgstr "Raih promosi Bronze."
+
+msgid "Pass Walker"
+msgstr "Penyeberang Celah"
+
+msgid "Cross Frostfang Pass (reach Stage 71)."
+msgstr "Lewati Frostfang Pass (Stage 71)."
+
+msgid "Warden Bane"
+msgstr "Momok Penjaga"
+
+msgid "Defeat 100 Stage Bosses."
+msgstr "Kalahkan 100 boss stage."
+
+msgid "Silver Oath"
+msgstr "Sumpah Silver"
+
+msgid "Earn the Silver promotion."
+msgstr "Raih promosi Silver."
+
+msgid "Tide Breaker"
+msgstr "Pemecah Ombak"
+
+msgid "Raise Sunken Bastion (reach Stage 111)."
+msgstr "Lewati Sunken Bastion (Stage 111)."
+
+msgid "Champion"
+msgstr "Juara"
+
+msgid "Reach Character Lv.100."
+msgstr "Capai Lv.100."
+
+msgid "Gold Oath"
+msgstr "Sumpah Gold"
+
+msgid "Earn the Gold promotion."
+msgstr "Raih promosi Gold."
+
+msgid "Storm Rider"
+msgstr "Penunggang Badai"
+
+msgid "Scale Stormspire Heights (reach Stage 151)."
+msgstr "Lewati Stormspire Heights (Stage 151)."
+
+msgid "Living Legend"
+msgstr "Legenda Hidup"
+
+msgid "Reach Character Lv.150."
+msgstr "Capai Lv.150."
+
+msgid "Throne Breaker"
+msgstr "Peruntuh Takhta"
+
+msgid "Reach Stage 200."
+msgstr "Capai Stage 200."
+
+msgid "First Ember"
+msgstr "Ember Pertama"
+
+msgid "Ascend for the first time."
+msgstr "Lakukan Ascension pertama."
+
+msgid "Kindled Again"
+msgstr "Menyala Kembali"
+
+msgid "Ascend 5 times."
+msgstr "Lakukan Ascension 5 kali."
+
+msgid "Field Notes"
+msgstr "Catatan Lapangan"
+
+msgid "Reach 10 Bestiary tiers."
+msgstr "Capai 10 tier Bestiarium."
+
+msgid "Monster Scholar"
+msgstr "Ahli Monster"
+
+msgid "Reach 30 Bestiary tiers."
+msgstr "Capai 30 tier Bestiarium."
+
+msgid "Into the Rift"
+msgstr "Memasuki Rift"
+
+msgid "Break 1 layer in the Weekly Rift."
+msgstr "Hancurkan 1 lapisan di Rift."
+
+msgid "Riftbreaker"
+msgstr "Penghancur Rift"
+
+msgid "Break 5 layers in one Rift attempt."
+msgstr "Hancurkan 5 lapisan sekali masuk."
+
+msgid "Mythril Oath"
+msgstr "Sumpah Mythril"
+
+msgid "Earn the Mythril promotion."
+msgstr "Raih promosi Mythril."
+
+msgid "Only Ember skills can be cast. Passives still work."
+msgstr "Hanya skill Ember yang bisa dipakai. Pasif tetap aktif."
+
+msgid "Basic attacks deal 80% less damage."
+msgstr "Serangan biasa 80% lebih lemah."
+
+msgid "Only Frost skills can be cast. Passives still work."
+msgstr "Hanya skill Frost yang bisa dipakai. Pasif tetap aktif."
+
+msgid "The boss attacks twice as often."
+msgstr "Boss menyerang dua kali lebih sering."
+
+msgid "Only Storm skills can be cast. Passives still work."
+msgstr "Hanya skill Storm yang bisa dipakai. Pasif tetap aktif."
+
+msgid "MP does not regenerate. You start with full MP."
+msgstr "MP tidak pulih. Kamu mulai dengan MP penuh."
+
+msgid "Only Gale skills can be cast. Passives still work."
+msgstr "Hanya skill Gale yang bisa dipakai. Pasif tetap aktif."
+
+msgid "Skills deal 70% less damage."
+msgstr "Kerusakan skill berkurang 70%."
+
+msgid "Every 6 hits: sweeping ember slash (4.5x ATK, AoE)."
+msgstr "Tiap 6 serangan: tebasan bara menyapu (4.5x ATK, area)."
+
+msgid "5s CD: piercing glacial burst (6.0x ATK, up to 3 foes)."
+msgstr "CD 5 dtk: ledakan es menembus (6.0x ATK, maks 3 musuh)."
+
+msgid "10s CD: sky-calling nuke (14.0x ATK, boss breaker)."
+msgstr "CD 10 dtk: hantaman dari langit (14.0x ATK, penumbang boss)."
+
+msgid "Every 8 hits: arcing storm bolt (5.5x ATK, up to 5 foes)."
+msgstr "Tiap 8 serangan: petir berantai (5.5x ATK, maks 5 musuh)."
+
+msgid "Passive (0 MP): +20% base Attack Speed (+2%/lv)."
+msgstr "Pasif (0 MP): +20% Kecepatan Serang dasar (+2%/lv)."
+
+msgid "Passive (0 MP): +25% Total ATK (+5%/lv)."
+msgstr "Pasif (0 MP): +25% Total ATK (+5%/lv)."
+
+msgid "15s CD: reduces other skills' cooldown/strikes by 25%."
+msgstr "CD 15 dtk: memangkas CD/hitungan serangan skill lain 25%."
+
+msgid "18s CD (8s): +15% to +60% Total ATK as HP drops."
+msgstr "CD 18 dtk (8 dtk): +15% sampai +60% Total ATK saat HP turun."
+
+msgid "Every 5 hits: fanned wind blades (4.0x ATK, up to 5 foes)."
+msgstr "Tiap 5 serangan: kipas bilah angin (4.0x ATK, maks 5 musuh)."
+
+msgid "8s CD: a raptor of wind dives on one foe (12.0x ATK)."
+msgstr "CD 8 dtk: raptor angin menukik ke satu musuh (12.0x ATK)."
+
+msgid "9s CD: ice ring hits every foe (5.0x ATK) and delays their next attack by 1.2s."
+msgstr "CD 9 dtk: cincin es mengenai semua musuh (5.0x ATK) dan menunda serangan mereka 1.2 dtk."
+
+msgid "12s CD: brands one foe (9.0x ATK). It takes +20% damage for 6s."
+msgstr "CD 12 dtk: menandai satu musuh (9.0x ATK). Ia menerima +20% kerusakan selama 6 dtk."
+
+msgid "Passive (0 MP): +40% MP regen (+2%/lv)."
+msgstr "Pasif (0 MP): +40% regen MP (+2%/lv)."
+
+msgid "20s CD, below 70% HP: heals 30% of Max HP (+1%/lv)."
+msgstr "CD 20 dtk, HP di bawah 70%: memulihkan 30% HP Maks (+1%/lv)."
+
+msgid "+8% Attack Speed"
+msgstr "+8% Kecepatan Serang"
+
+msgid "Attacks cleave 80% further"
+msgstr "Jangkauan tebasan +80%"
+
+msgid "+12% skill damage"
+msgstr "+12% kerusakan skill"
+
+msgid "Cleave deals 85% instead of 60%"
+msgstr "Tebasan area 85%, bukan 60%"
+
+msgid "+15% damage to bosses"
+msgstr "+15% kerusakan ke boss"
+
+msgid "Counters deal x1.75 instead of x1.5"
+msgstr "Elemen unggul x1.75, bukan x1.5"

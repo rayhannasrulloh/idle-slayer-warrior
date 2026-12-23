@@ -59,7 +59,7 @@ func build() -> void:
 		var trait_lbl := Label.new()
 		trait_lbl.add_theme_font_size_override("font_size", 8)
 		trait_lbl.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56))
-		trait_lbl.text = "%s: %s" % [str(trait_def.get("name", "")), str(trait_def.get("desc", ""))]
+		trait_lbl.text = "%s: %s" % [str(trait_def.get("name", "")), Loc.t(str(trait_def.get("desc", "")))]
 		info.add_child(trait_lbl)
 		top.add_child(info)
 
@@ -92,7 +92,7 @@ func build() -> void:
 func refresh() -> void:
 	if _lbl_equip_summary == null:
 		return
-	_lbl_equip_summary.text = "EQUIP BONUS: +%d%% ATK" % int(round((StatCalc.equip_atk_multiplier(_state) - 1.0) * 100.0))
+	_lbl_equip_summary.text = Loc.t("EQUIP BONUS: +%d%% ATK") % int(round((StatCalc.equip_atk_multiplier(_state) - 1.0) * 100.0))
 	_btn_batch_combine.disabled = not EquipSystem.can_any_batch_combine(_state)
 	for wid in _equip_rows.keys():
 		var r: Dictionary = _equip_rows[wid] as Dictionary
@@ -103,7 +103,7 @@ func refresh() -> void:
 		var is_eq: bool = (wid == _state.equipped_weapon_id)
 		(r["icon"] as TextureRect).modulate = Color.WHITE if unlocked else Color(0.42, 0.42, 0.52)
 		(r["title"] as Label).text = "%s  Lv.%d  x%d" % [str(w.get("name", "")), wlv, count]
-		(r["sub"] as Label).text = "Eq +%d%% | Own +%d%% ATK (%s)" % [
+		(r["sub"] as Label).text = Loc.t("Eq +%d%% | Own +%d%% ATK (%s)") % [
 			int(round(StatCalc.weapon_equipped_bonus(_state, wid) * 100.0)),
 			int(round(StatCalc.weapon_owned_bonus(_state, wid) * 100.0)),
 			str(w.get("rarity", "")),
@@ -142,7 +142,7 @@ func _on_combine_weapon(wid: String) -> void:
 	var res: Dictionary = EquipSystem.combine_weapon(_state, wid)
 	if bool(res["ok"]):
 		var w_next: Dictionary = GameData.get_weapon(str(res["to_id"]))
-		hud.show_toast("Forged %s!%s" % [str(w_next.get("name", "")), " (Equipped)" if bool(res["auto_equipped"]) else ""])
+		hud.show_toast(Loc.t("Forged %s!%s") % [str(w_next.get("name", "")), Loc.t(" (Equipped)") if bool(res["auto_equipped"]) else ""])
 		if _combat != null:
 			_combat.refresh_equipment()
 		refresh()
@@ -162,7 +162,7 @@ func _on_batch_combine() -> void:
 	var res: Dictionary = EquipSystem.batch_combine(_state)
 	var total: int = int(res["total_combines"])
 	if total > 0:
-		hud.show_toast("Batch combined %dx!" % total)
+		hud.show_toast(Loc.t("Batch combined %dx!") % total)
 		if _combat != null:
 			_combat.refresh_equipment()
 		refresh()
@@ -175,10 +175,10 @@ func _on_batch_combine() -> void:
 func _on_rpc_combine_done(res: Dictionary) -> void:
 	hud.rpc_in_flight = false
 	if not bool(res.get("ok", false)):
-		hud.show_toast("Combine failed: %s" % str(res.get("error", "ERR")))
+		hud.show_toast(Loc.t("Combine failed: %s") % str(res.get("error", "ERR")))
 		return
 	var total: int = int(res.get("total_combines", 0))
-	hud.show_toast("Batch combined %dx! (Server)" % total)
+	hud.show_toast(Loc.t("Batch combined %dx!") % total)
 	if _combat != null:
 		_combat.refresh_equipment()
 	refresh()

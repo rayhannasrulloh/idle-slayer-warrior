@@ -29,6 +29,8 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 13 | Summon reveal | SUMMON → PULL x10; then press Back | Cards flip one by one; Back closes the popup only | |
 | 14 | Frame rate | Full mob packs for 5 min in a zone with particles | Record the measured FPS in the notes | |
 | 15 | Ascension | From Stage 100: HERO → ASCENSION → OPEN → ASCEND, double-tapping ASCEND | The confirmation opens, nothing is reset; BACK and Android Back return to the tree | |
+| 16 | Language | RANK → LANGUAGE, go through all tabs, restart the app | All text switches at once, nothing is cut off, the choice persists | |
+| 17 | Reduce motion | RANK → REDUCE MOTION: ON, farm in Stormspire Heights | No rain, lightning, cloud drift, knockback or shake | |
 
 ## Last run
 | Date | Device / Android | Build | Tester | Notes |

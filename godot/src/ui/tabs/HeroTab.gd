@@ -162,15 +162,15 @@ func _refresh_ascension_card() -> void:
 	if _lbl_ascend_title == null:
 		return
 	var can: bool = AscensionSystem.can_ascend(_state)
-	_lbl_ascend_title.text = "ASCENSION" if _state.ascensions == 0 else "ASCENSION  x%d" % _state.ascensions
+	_lbl_ascend_title.text = "ASCENSION" if _state.ascensions == 0 else Loc.t("ASCENSION  x%d") % _state.ascensions
 	_lbl_ascend_title.add_theme_color_override("font_color", Color(0.95, 0.62, 0.35) if can or _state.ascensions > 0 else Color(0.75, 0.73, 0.84))
 	var parts: PackedStringArray = []
 	if _state.embers > 0:
 		parts.append("%d Embers" % _state.embers)
 	if can:
-		parts.append("Ascend now for +%d" % AscensionSystem.embers_for_stage(_state.stage))
+		parts.append(Loc.t("Ascend now for +%d") % AscensionSystem.embers_for_stage(_state.stage))
 	else:
-		parts.append(("Unlocks at Stage %d" if _state.ascensions == 0 else "Next at Stage %d") % GameData.get_ascension_unlock_stage())
+		parts.append((Loc.t("Unlocks at Stage %d") if _state.ascensions == 0 else Loc.t("Next at Stage %d")) % GameData.get_ascension_unlock_stage())
 	_lbl_ascend_desc.text = " | ".join(parts)
 
 
@@ -215,7 +215,7 @@ func refresh() -> void:
 			var bonus_txt: String = "+%d%% EXP" % n_exp
 			if n_gld > 0:
 				bonus_txt += "/+%d%% G" % n_gld
-			_lbl_promo_desc.text = "Next: %s (%dx) | STG %d | %s" % [
+			_lbl_promo_desc.text = Loc.t("Next: %s (%dx) | STG %d | %s") % [
 				str(ndef.get("name", "")),
 				int(round(float(ndef.get("stat_mult", 1.0)))),
 				int(ndef.get("rec_stage", 15)),
@@ -237,22 +237,22 @@ func refresh() -> void:
 		var desc_lbl: Label = info["desc_lbl"] as Label
 		var btn: Button = info["btn"] as Button
 
-		lv_lbl.text = "%s  Lv.%d" % [str(info["name"]), lv]
+		lv_lbl.text = "%s  Lv.%d" % [Loc.t(str(info["name"])), lv]
 		match k:
 			"atk":
-				desc_lbl.text = "Base ATK %s  (+10, +%s%%/lv)" % [StatCalc.base_atk(_state).format(0), _pct_label(StatCalc.ATK_ENHANCE_GROWTH)]
+				desc_lbl.text = Loc.t("Base ATK %s  (+10, +%s%%/lv)") % [StatCalc.base_atk(_state).format(0), _pct_label(StatCalc.ATK_ENHANCE_GROWTH)]
 			"hp":
-				desc_lbl.text = "Max HP %s  (+80, +%s%%/lv)" % [BigNumber.from_float(StatCalc.max_hp(_state)).format(0), _pct_label(StatCalc.HP_ENHANCE_GROWTH)]
+				desc_lbl.text = Loc.t("Max HP %s  (+80, +%s%%/lv)") % [BigNumber.from_float(StatCalc.max_hp(_state)).format(0), _pct_label(StatCalc.HP_ENHANCE_GROWTH)]
 			"regen":
-				desc_lbl.text = "Regen %.0f/s  (+6/lv)" % StatCalc.hp_regen(_state)
+				desc_lbl.text = Loc.t("Regen %.0f/s  (+6/lv)") % StatCalc.hp_regen(_state)
 			"crit_rate":
-				desc_lbl.text = "%.1f%% Crit  (Cap 100%%)" % (StatCalc.crit_rate(_state) * 100.0)
+				desc_lbl.text = Loc.t("%.1f%% Crit  (Cap 100%%)") % (StatCalc.crit_rate(_state) * 100.0)
 			"crit_dmg":
-				desc_lbl.text = "%.1f%% DMG  (+2%%/lv)" % (StatCalc.crit_mult(_state) * 100.0)
+				desc_lbl.text = Loc.t("%.1f%% DMG  (+2%%/lv)") % (StatCalc.crit_mult(_state) * 100.0)
 			"execute_rate":
-				desc_lbl.text = "%.1f%% Exec  (Cap 50%%)" % (StatCalc.execute_rate(_state) * 100.0)
+				desc_lbl.text = Loc.t("%.1f%% Exec  (Cap 50%%)") % (StatCalc.execute_rate(_state) * 100.0)
 			"execute_dmg":
-				desc_lbl.text = "%.0f%% DMG  (+5%%/lv)" % (StatCalc.execute_mult(_state) * 100.0)
+				desc_lbl.text = Loc.t("%.0f%% DMG  (+5%%/lv)") % (StatCalc.execute_mult(_state) * 100.0)
 
 		var stage_locked: bool = (k == "execute_rate" or k == "execute_dmg") and not exec_unlocked
 		var maxed: bool = (k == "crit_rate" and lv >= GameState.CRIT_RATE_MAX_LEVEL) or (k == "execute_rate" and lv >= GameState.EXECUTE_RATE_MAX_LEVEL)
@@ -267,10 +267,10 @@ func refresh() -> void:
 			btn.disabled = _state.gold.lt(cost)
 
 	if _lbl_growth_header != null:
-		_lbl_growth_header.text = "GROWTH POINTS: %d  (+3 / Level)" % _state.growth_points
+		_lbl_growth_header.text = Loc.t("GROWTH POINTS: %d  (+3 / Level)") % _state.growth_points
 	for gk in _growth_rows.keys():
 		var gi: Dictionary = _growth_rows[gk]
-		(gi["lbl"] as Label).text = "%s: %d" % [str(gi["name"]), _state.get_growth_alloc(gk)]
+		(gi["lbl"] as Label).text = "%s: %d" % [Loc.t(str(gi["name"])), _state.get_growth_alloc(gk)]
 		(gi["btn"] as Button).disabled = (_state.growth_points <= 0)
 
 

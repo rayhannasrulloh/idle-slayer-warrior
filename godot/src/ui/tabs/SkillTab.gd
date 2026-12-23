@@ -29,7 +29,7 @@ func rebuild() -> void:
 	slot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	slot_lbl.add_theme_font_size_override("font_size", 8)
 	slot_lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
-	slot_lbl.text = "TARGET SLOT #%d  (tap bar)" % (selected_slot + 1)
+	slot_lbl.text = Loc.t("TARGET SLOT #%d  (tap bar)") % (selected_slot + 1)
 	preset_row.add_child(slot_lbl)
 	skill_page.add_child(preset_row)
 
@@ -61,7 +61,7 @@ func rebuild() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 8)
 		title.add_theme_color_override("font_color", Color.from_string(str(sk.get("tint", "#fce47e")), Color.WHITE))
-		var lv_tag: String = "LOCKED"
+		var lv_tag: String = Loc.t("LOCKED")
 		if unlocked:
 			lv_tag = "Lv.MAX" if slv >= GameState.MAX_SKILL_LEVEL else "Lv.%d" % slv
 		title.text = "%s | %s | %s" % [str(sk.get("name", "")), str(sk.get("element", "")), lv_tag]
@@ -76,7 +76,7 @@ func rebuild() -> void:
 		if not hint.is_empty():
 			var hint_lbl := Label.new()
 			hint_lbl.add_theme_font_size_override("font_size", 7)
-			var counters: bool = hint.begins_with("COUNTERS")
+			var counters: bool = StatCalc.element_mult(str(sk.get("element", "")), GameData.get_zone_element(_state.stage)) > 1.0
 			hint_lbl.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56) if counters else Color(0.82, 0.25, 0.27))
 			hint_lbl.text = hint
 			info.add_child(hint_lbl)
@@ -84,7 +84,7 @@ func rebuild() -> void:
 
 		var btn_label: String = "LOCKED"
 		if unlocked:
-			btn_label = ("CLR #%d" % (equipped_at + 1)) if equipped_at != -1 else ("USE #%d" % (selected_slot + 1))
+			btn_label = (Loc.t("CLR #%d") % (equipped_at + 1)) if equipped_at != -1 else (Loc.t("USE #%d") % (selected_slot + 1))
 		var act_btn := _kit.make_btn(btn_label, Vector2(56, 26), 7)
 		act_btn.disabled = not unlocked
 		if equipped_at != -1:
@@ -102,9 +102,9 @@ func _skill_element_hint(sk: Dictionary) -> String:
 	var zone_el: String = GameData.get_zone_element(_state.stage)
 	var m: float = StatCalc.element_mult(str(sk.get("element", "")), zone_el)
 	if m > 1.0:
-		return "COUNTERS %s ZONE  x%s" % [zone_el.to_upper(), str(StatCalc.ELEMENT_COUNTER_MULT)]
+		return Loc.t("COUNTERS %s ZONE  x%s") % [zone_el.to_upper(), str(StatCalc.ELEMENT_COUNTER_MULT)]
 	if m < 1.0:
-		return "RESISTED IN %s ZONE  x%s" % [zone_el.to_upper(), str(StatCalc.ELEMENT_SAME_MULT)]
+		return Loc.t("RESISTED IN %s ZONE  x%s") % [zone_el.to_upper(), str(StatCalc.ELEMENT_SAME_MULT)]
 	return ""
 
 

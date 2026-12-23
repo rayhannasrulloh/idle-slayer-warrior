@@ -36,11 +36,12 @@ var _load_progress_arr: Array = []
 
 
 func _ready() -> void:
+	GameSettings.load_from_disk()  # the language, before the first text
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 
 	# Single source of truth: application/config/version in project.godot.
-	lbl_version.text = "IDLE ACTION RPG  |  v%s" % str(ProjectSettings.get_setting("application/config/version", "dev"))
+	lbl_version.text = Loc.t("IDLE ACTION RPG  |  v%s") % str(ProjectSettings.get_setting("application/config/version", "dev"))
 	lbl_tip.text = TIPS[randi() % TIPS.size()]
 	_set_bar_ratio(0.0)
 	lbl_status.text = "INITIALIZING..."

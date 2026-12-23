@@ -259,19 +259,19 @@ func refresh() -> void:
 		return
 	var can: bool = AscensionSystem.can_ascend(_state)
 	var gain: int = AscensionSystem.embers_for_stage(_state.stage)
-	_lbl_embers.text = "SOUL EMBERS: %d" % _state.embers
-	_lbl_count.text = "Ascended %dx" % _state.ascensions
+	_lbl_embers.text = Loc.t("SOUL EMBERS: %d") % _state.embers
+	_lbl_count.text = Loc.t("Ascended %dx") % _state.ascensions
 	if can:
-		_lbl_run.text = "Stage %d gives +%d Embers.\nEvery stage deeper gives about 2%% more." % [_state.stage, gain]
+		_lbl_run.text = Loc.t("Stage %d gives +%d Embers.\nEvery stage deeper gives about 2%% more.") % [_state.stage, gain]
 	else:
-		_lbl_run.text = "Reach Stage %d to ascend: trade this run for permanent power. (Now: Stage %d)" % [GameData.get_ascension_unlock_stage(), _state.stage]
+		_lbl_run.text = Loc.t("Reach Stage %d to ascend: trade this run for permanent power. (Now: Stage %d)") % [GameData.get_ascension_unlock_stage(), _state.stage]
 	_btn_ascend.disabled = not can or _busy or hud.rpc_in_flight
 
 	for id in _node_rows.keys():
 		_refresh_node_row(str(id))
 
-	_lbl_confirm_gain.text = "+%d SOUL EMBERS" % gain
-	_lbl_lose.text = LOSE_TEXT % AscensionSystem.start_stage(_state)
+	_lbl_confirm_gain.text = Loc.t("+%d SOUL EMBERS") % gain
+	_lbl_lose.text = Loc.t(LOSE_TEXT) % AscensionSystem.start_stage(_state)
 	_btn_confirm.disabled = not can or _busy or hud.rpc_in_flight or _confirm_lock > 0.0
 	_btn_confirm.text = "ASCENDING..." if _busy else ("READ FIRST..." if _confirm_lock > 0.0 else "ASCEND NOW")
 
@@ -287,27 +287,27 @@ func _refresh_node_row(id: String) -> void:
 	var now_text: String = effect_text(effect, per * float(lv))
 	(r["desc"] as Label).text = now_text if cost < 0 else ("%s  >  %s" % [effect_value(effect, per * float(lv)), effect_text(effect, per * float(lv + 1))])
 	var btn: Button = r["btn"] as Button
-	btn.text = "MAX" if cost < 0 else ("%d Ember%s" % [cost, "" if cost == 1 else "s"])
+	btn.text = "MAX" if cost < 0 else ("%d Ember" % cost)
 	btn.disabled = not AscensionSystem.can_buy(_state, id) or _busy or hud.rpc_in_flight
 
 
 static func effect_value(effect: String, total: float) -> String:
 	match effect:
 		"start_stage": return "Stage %d" % (1 + int(total))
-		"offline_hours": return "%dh" % (int(OfflineProgress.MAX_OFFLINE_SEC / 3600) + int(total))
+		"offline_hours": return Loc.t("%dh") % (int(OfflineProgress.MAX_OFFLINE_SEC / 3600) + int(total))
 		_: return "+%d%%" % int(round(total * 100.0))
 
 
 static func effect_text(effect: String, total: float) -> String:
 	var v: String = effect_value(effect, total)
 	match effect:
-		"power": return "%s ATK and Max HP" % v
-		"boss_dmg": return "%s damage to bosses" % v
+		"power": return Loc.t("%s ATK and Max HP") % v
+		"boss_dmg": return Loc.t("%s damage to bosses") % v
 		"gold": return "%s Gold" % v
 		"exp": return "%s EXP" % v
-		"shards": return "%s Shards" % v
-		"start_stage": return "%s start (next run)" % v
-		"offline_hours": return "%s offline cap" % v
+		"shards": return Loc.t("%s Shards") % v
+		"start_stage": return Loc.t("%s start (next run)") % v
+		"offline_hours": return Loc.t("%s offline cap") % v
 		_: return v
 
 
@@ -365,7 +365,7 @@ func _after_ascend(res: Dictionary) -> void:
 	show_tree()
 	hud.play_sfx("level_up")
 	_overlay.visible = true
-	_lbl_burst.text = "ASCENSION %d\n\n+%d SOUL EMBERS\n\nTap to spend them" % [_state.ascensions, int(res.get("embers_gained", 0))]
+	_lbl_burst.text = Loc.t("ASCENSION %d\n\n+%d SOUL EMBERS\n\nTap to spend them") % [_state.ascensions, int(res.get("embers_gained", 0))]
 	_burst.color = Color(1.0, 0.78, 0.42, 1.0)
 	_burst.modulate = Color.WHITE
 	_lbl_burst.modulate.a = 0.0
@@ -401,7 +401,7 @@ static func _error_text(error: String) -> String:
 		"STALE_RUN": return "This run already ascended."
 		"LEVEL_CHANGED": return "Ember tree updated from the cloud. Try again."
 		"INSUFFICIENT_EMBERS": return "Not enough Embers."
-		_: return "Ascension needs the server (%s). Try again." % error
+		_: return Loc.t("Ascension needs the server (%s). Try again.") % error
 
 
 func is_open() -> bool:

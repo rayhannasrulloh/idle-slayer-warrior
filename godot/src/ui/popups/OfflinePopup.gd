@@ -63,7 +63,7 @@ func check_startup_reward() -> void:
 		return
 	_pending_offline_reward = reward
 	if _offline_overlay != null:
-		_lbl_offline_body.text = "Away: %s (50%% eff, max %dh)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd" % [
+		_lbl_offline_body.text = Loc.t("Away: %s (50%% eff, max %dh)\nEst. Kills: %d\n+%s Gold | +%s EXP | +%s Shd") % [
 			OfflineProgress.format_duration(int(reward["elapsed_sec"])),
 			int(OfflineProgress.max_offline_sec(_state) / 3600),
 			int(reward["kills"]),
@@ -90,7 +90,7 @@ func claim() -> void:
 	if _offline_overlay != null:
 		_offline_overlay.visible = false
 	hud.refresh_all()
-	hud.show_toast("Offline reward claimed!%s" % (" (Lv.+%d)" % lv_up if lv_up > 0 else ""))
+	hud.show_toast(Loc.t("Offline reward claimed!") + (" (Lv.+%d)" % lv_up if lv_up > 0 else ""))
 	SaveManager.save_game(SaveManager.DEFAULT_SAVE_PATH, "offline_claim")
 
 
@@ -103,11 +103,11 @@ func _on_rpc_offline_done(res: Dictionary) -> void:
 		_offline_overlay.visible = false
 	if not bool(res.get("ok", false)):
 		var err: String = str(res.get("error", "ERR"))
-		hud.show_toast("No server offline reward (%s)" % err)
+		hud.show_toast(Loc.t("No server offline reward (%s)") % err)
 		return
 	var lv_up: int = int(res.get("levels_gained", 0))
 	hud.refresh_all()
-	hud.show_toast("Offline reward claimed! (Server%s)" % (", Lv.+%d" % lv_up if lv_up > 0 else ""))
+	hud.show_toast(Loc.t("Offline reward claimed!") + (" (Lv.+%d)" % lv_up if lv_up > 0 else ""))
 
 
 func is_open() -> bool:

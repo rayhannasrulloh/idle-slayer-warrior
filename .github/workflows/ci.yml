@@ -123,6 +123,9 @@ jobs:
           print("Hygiene OK: no keystores or config.gd tracked")
           PY
 
+      - name: Every player-facing text has an Indonesian translation
+        run: python scripts/check_translations.py
+
   sql-tests:
     runs-on: ubuntu-latest
     steps:
@@ -164,4 +167,6 @@ jobs:
         run: |
           /tmp/godot/godot --headless --path godot --import
           /tmp/godot/godot --headless --path godot --script res://tests/test_runner.gd
-          /tmp/godot/godot --headless --path godot --quit-after 3
+          # Headless frames run fast: 3 of them ended before the main scene had loaded.
+          /tmp/godot/godot --headless --path godot --quit-after 3000 2>&1 | tee /tmp/smoke.txt
+          ! grep -q "SCRIPT ERROR" /tmp/smoke.txt

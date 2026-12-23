@@ -2,6 +2,26 @@ extends SceneTree
 ## Headless unit & integration test runner for Phase 2.
 ## Run: Godot_v4.6.2-stable_win64_console.exe --headless --path godot --script res://tests/test_runner.gd
 
+## Run a part with `-- --only=<text in the name>`; no filter runs everything.
+const TESTS: Array[String] = [
+	"_test_bignumber",
+	"_test_stat_calc",
+	"_test_phase3_progression",
+	"_test_phase6_promotions_and_offline",
+	"_test_v020_features",
+	"_test_v030_zones",
+	"_test_save_manager",
+	"_test_phase5_cloud_offline",
+	"_test_v030_m3_systems",
+	"_test_v030_m4_polish",
+	"_test_enemy_sheets_match_data",
+	"_test_ascension_rules",
+	"_test_v032_tempo",
+	"_test_combat_loop_and_pools",
+	"_test_hud_builds",
+	"_test_languages_fit",
+]
+
 var _passed: int = 0
 var _failed: int = 0
 var _save_mgr_script: GDScript
@@ -31,26 +51,19 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 func _run_all() -> void:
 	print("=== IDLE SLAYER WARRIOR — v%s Headless Tests ===" % str(ProjectSettings.get_setting("application/config/version", "dev")))
+	Loc.apply(Loc.ENGLISH)  # the device may be set to Indonesian
 	_save_mgr_script = load("res://src/core/SaveManager.gd") as GDScript
 	_combat_loop_script = load("res://src/combat/CombatLoop.gd") as GDScript
 	_supabase_script = load("res://src/net/SupabaseClient.gd") as GDScript
-	_test_bignumber()
-	_test_stat_calc()
-	_test_phase3_progression()
-	_test_phase6_promotions_and_offline()
-	_test_v020_features()
-	_test_v030_zones()
-	_test_save_manager()
-	await _test_phase5_cloud_offline()
-	await _test_v030_m3_systems()
-	await _test_v030_m4_polish()
-	_test_enemy_sheets_match_data()
-	_test_ascension_rules()
-	await _test_v032_tempo()
-	await _test_combat_loop_and_pools()
-	await _test_hud_builds()
+	var only: String = ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.substr(7)
+	for test_name in TESTS:
+		if only.is_empty() or test_name.contains(only):
+			await call(test_name)
 	print("=== Results: %d passed, %d failed ===" % [_passed, _failed])
-	quit(0 if _failed == 0 else 1)
+	quit(0 if _failed == 0 and _passed > 0 else 1)
 
 
 func _test_bignumber() -> void:
@@ -514,11 +527,15 @@ func _test_v030_m4_polish() -> void:
 	other.save(cfg_path)
 	GameSettings.damage_numbers = false
 	GameSettings.screen_shake = false
+	GameSettings.reduce_motion = true
+	GameSettings.set_language(Loc.INDONESIAN)
 	GameSettings.set_notation(GameSettings.NOTATION_SCIENTIFIC)
 	GameSettings.save_to_disk(cfg_path)
 	GameSettings.reset_defaults()
 	GameSettings.load_from_disk(cfg_path)
 	_assert(not GameSettings.damage_numbers and not GameSettings.screen_shake, "settings round-trip through settings.cfg")
+	_assert(GameSettings.reduce_motion and GameSettings.language == Loc.INDONESIAN, "motion and language round-trip through settings.cfg")
+	_assert_eq(Loc.t("BACK"), "KEMBALI", "loading the settings switches the language")
 	_assert(BigNumber.scientific_notation, "loading scientific notation sets the BigNumber flag")
 	var reread := ConfigFile.new()
 	reread.load(cfg_path)
@@ -526,6 +543,10 @@ func _test_v030_m4_polish() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 	GameSettings.load_from_disk("user://missing_settings_m4.cfg")
 	_assert(GameSettings.damage_numbers and not BigNumber.scientific_notation, "missing settings file means defaults")
+	_assert_eq(GameSettings.language, Loc.device_language(), "the first start follows the device language")
+	GameSettings.reset_defaults()
+	_assert(not GameSettings.reduce_motion and Loc.t("BACK") == "BACK", "defaults: full motion, English")
+	_test_reduce_motion()
 
 	# --- Shake/damage-number toggles do not change seeded combat -------------
 	var outcomes: Array[String] = []
@@ -533,6 +554,8 @@ func _test_v030_m4_polish() -> void:
 	for flags_on in [true, false]:
 		GameSettings.damage_numbers = flags_on
 		GameSettings.screen_shake = flags_on
+		GameSettings.reduce_motion = not flags_on
+		GameSettings.set_language(Loc.ENGLISH if flags_on else Loc.INDONESIAN)
 		var st := GameState.create_default()
 		st.reset()
 		var loop: Node = _combat_loop_script.new()
@@ -552,7 +575,7 @@ func _test_v030_m4_polish() -> void:
 		texts_seen.append(max_texts)
 		loop.free()
 	GameSettings.reset_defaults()
-	_assert_eq(outcomes[0], outcomes[1], "seeded combat is identical with shake and damage numbers off")
+	_assert_eq(outcomes[0], outcomes[1], "seeded combat is identical with other display settings and in Indonesian")
 	_assert(texts_seen[0] > texts_seen[1], "turning damage numbers off spawns fewer floating texts")
 
 	# --- Hints ----------------------------------------------------------------
@@ -1584,3 +1607,158 @@ func _test_hud_builds() -> void:
 		_assert(not bool(hud.call("is_popup_open")), "Back closes %s" % popup_name)
 	scene.queue_free()
 	await process_frame
+
+
+func _test_reduce_motion() -> void:
+	var offsets: Array[float] = []
+	for reduced in [false, true]:
+		GameSettings.reduce_motion = reduced
+		var mob := EnemyActor.new()
+		mob.activate(GameData.get_enemy("slime"), null, BigNumber.from_float(100.0), 1.0, BigNumber.one(), BigNumber.one(), Vector2(200, 0))
+		var rest: Vector2 = mob.get("_sprite_base")
+		mob.take_damage(BigNumber.from_float(10.0))
+		mob.step(0.02, 0.0)
+		var moved: float = ((mob.get("_sprite") as Sprite2D).position - rest).length()
+		mob.take_damage(BigNumber.from_float(1000.0))
+		mob.step(0.15, 0.0)
+		moved += ((mob.get("_sprite") as Sprite2D).position - rest).length()
+		offsets.append(moved)
+		mob.free()
+	GameSettings.reduce_motion = false
+	_assert(offsets[0] > 1.0 and is_zero_approx(offsets[1]), "reduce motion removes knockback and the death hop")
+
+	var sky := BackdropAmbience.new()
+	sky.set_zone("bg_frostfang")
+	var before: PackedVector2Array = (sky.get("_pos") as PackedVector2Array).duplicate()
+	GameSettings.reduce_motion = true
+	sky._process(0.5)
+	_assert(sky.get("_pos") == before and is_zero_approx(float(sky.get("_cloud_x"))), "reduce motion stops particles and cloud drift")
+	GameSettings.reduce_motion = false
+	sky._process(0.5)
+	_assert(sky.get("_pos") != before and float(sky.get("_cloud_x")) > 0.0, "particles and clouds move again after turning it off")
+	sky.free()
+
+
+## Opens every screen in both languages and looks for text wider than its box.
+func _test_languages_fit() -> void:
+	print("[LANG] Testing that every screen fits 360 px in both languages...")
+	root.size = Vector2i(360, 640)
+	var scene: Control = (load("res://src/ui/SafeAreaRoot.tscn") as PackedScene).instantiate() as Control
+	root.add_child(scene)
+	var loop: Node = scene.find_child("CombatLoop", true, false)
+	loop.set_process(false)
+	loop.set_physics_process(false)
+	await process_frame
+	await process_frame
+	var hud: Node = scene.get_node("GameHUD")
+	(hud.get("offline_popup").get("_offline_overlay") as Control).visible = false
+	_assert(is_equal_approx(scene.size.x, 360.0), "the HUD is laid out at 360 px")
+	var states: Array[GameState] = [GameState.create_default(), _late_game_state()]
+	for lang: String in [Loc.ENGLISH, Loc.INDONESIAN]:
+		GameSettings.set_language(lang)
+		for i in range(states.size()):
+			var label: String = "%s/%s" % [lang, ["new", "late"][i]]
+			hud.set("_state", states[i])
+			for part: Node in hud.find_children("*", "HudPart", true, false):
+				part.set("_state", states[i])
+			for part: Node in hud.get_children():
+				if "_state" in part:
+					part.set("_state", states[i])
+			hud.call("on_language_changed")
+			for t: String in ["hero", "equip", "skill", "summon", "quest"]:
+				hud.call("_select_tab", t)
+				await _assert_fits(scene, "%s tab %s" % [label, t])
+			for p: String in ["ascend_popup", "bestiary_popup", "rift_popup", "settings_popup"]:
+				var popup: Node = hud.get(p) as Node
+				popup.call("open")
+				await _assert_fits(scene, "%s %s" % [label, p])
+				if p == "ascend_popup" and i == 1:
+					popup.call("show_confirm")
+					await _assert_fits(scene, "%s ascension confirmation" % label)
+				popup.call("close")
+			var summon: Node = hud.get("summon_popup") as Node
+			summon.call("play", "weapon", 10, summon.call("weapon_items", {"mythic_1": 10}), Loc.t("MAX skills -> +%d Shards") % 250)
+			await _assert_fits(scene, "%s summon popup" % label)
+			summon.call("on_back")
+			var offline: Node = hud.get("offline_popup") as Node
+			var saves: Node = root.get_node("SaveManager")
+			var kept: Array = [saves.get("had_local_save"), saves.get("pending_offline_seconds")]
+			saves.set("had_local_save", true)
+			saves.set("pending_offline_seconds", 36000)
+			offline.call("check_startup_reward")
+			_assert(bool(offline.call("is_open")), "%s offline popup opens" % label)
+			await _assert_fits(scene, "%s offline popup" % label)
+			(offline.get("_offline_overlay") as Control).visible = false
+			offline.set("_pending_offline_reward", {})
+			saves.set("had_local_save", kept[0])
+			saves.set("pending_offline_seconds", kept[1])
+			var banner: Node = hud.get("hint_banner") as Node
+			for id: String in HintSystem.ids():
+				banner.set("_hint_id", id)
+				banner.call("refresh_text")
+				(banner.get("_hint_panel") as Control).visible = true
+				await _assert_fits(scene, "%s tip %s" % [label, id])
+			banner.set("_hint_id", "")
+			(banner.get("_hint_panel") as Control).visible = false
+		# The longest messages of the toast line.
+		for msg: String in ["Your cloud save has not reached the unlock stage yet.", "This run already ascended. Loading your cloud save...", "Ember tree updated from the cloud. Try again.", "Trial failed! Grow stronger & retry.", "LOCAL_ONLY: configure godot/config.gd"]:
+			hud.call("show_toast", msg)
+			await _assert_fits(scene, "%s toast" % lang)
+		(hud.get("_lbl_toast") as Label).visible = false
+	GameSettings.reset_defaults()
+	scene.queue_free()
+	await process_frame
+
+
+func _late_game_state() -> GameState:
+	var st := GameState.create_default()
+	st.stage = 188
+	st.max_stage_reached = 188
+	st.level = 150
+	st.promotion_rank = 5
+	st.ascensions = 12
+	st.embers = 345
+	st.gold = BigNumber.from_parts(3.45, 41)
+	st.shards = BigNumber.from_float(98765.0)
+	st.diamonds = BigNumber.from_float(98765.0)
+	st.growth_points = 123
+	for w in GameData.get_weapons():
+		st.owned_weapons[str(w["id"])] = 234
+		st.unlocked_weapons.append(str(w["id"]))
+	for sk in GameData.get_skills():
+		st.skill_levels[str(sk["id"])] = GameState.MAX_SKILL_LEVEL
+	for e in BestiarySystem.entries():
+		st.bestiary[e] = 98765
+	st.rift_best = 20
+	return st
+
+
+func _assert_fits(scene: Control, where: String) -> void:
+	await process_frame
+	await process_frame
+	var bad: PackedStringArray = []
+	for n: Node in scene.find_children("*", "Control", true, false):
+		var c := n as Control
+		if not c.is_visible_in_tree() or not (c is Label or c is Button or c is PanelContainer):
+			continue
+		var r: Rect2 = c.get_global_rect()
+		var text: String = str(c.get("text")) if not c is PanelContainer else ""
+		if r.position.x < -0.5 or r.end.x > 360.5:
+			bad.append("%s x %d..%d '%s'" % [c.get_class(), int(r.position.x), int(r.end.x), text])
+		elif c is Label:
+			var lbl := c as Label
+			if lbl.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				if lbl.get_visible_line_count() < lbl.get_line_count():
+					bad.append("cut lines '%s'" % text)
+			else:
+				var font: Font = lbl.get_theme_font("font")
+				var width: float = font.get_multiline_string_size(lbl.atr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, lbl.get_theme_font_size("font_size")).x
+				# A label grows past the box it was given, so measure that box.
+				var box: float = lbl.size.x
+				if not lbl.get_parent() is Container and lbl.get_parent() is Control:
+					box = (lbl.get_parent() as Control).size.x * (lbl.anchor_right - lbl.anchor_left) + lbl.offset_right - lbl.offset_left
+				if width > box + 0.5:
+					bad.append("text %d > %d '%s'" % [int(width), int(box), text])
+		elif c is PanelContainer and r.end.y > 640.5 and c.get_parent() is CenterContainer:
+			bad.append("panel ends at y %d" % int(r.end.y))
+	_assert(bad.is_empty(), "%s: %s" % [where, "; ".join(bad.slice(0, 6))])

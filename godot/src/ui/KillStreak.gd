@@ -30,7 +30,7 @@ func on_mob_killed(streak: int) -> void:
 		return
 	_lbl_streak.visible = true
 	_lbl_streak.modulate.a = 1.0
-	_lbl_streak.text = "%d KILLS!" % streak
+	_lbl_streak.text = Loc.t("%d KILLS!") % streak
 	var col: Color = Color(0.96, 0.97, 1.0)
 	if streak >= 50:
 		col = Color(0.91, 0.42, 0.89)
@@ -39,6 +39,8 @@ func on_mob_killed(streak: int) -> void:
 	elif streak >= 10:
 		col = Color(0.99, 0.89, 0.49)
 	_lbl_streak.add_theme_color_override("font_color", col)
+	if GameSettings.reduce_motion:
+		return
 	_lbl_streak.scale = Vector2(1.35, 1.35)
 	if _streak_tween != null and _streak_tween.is_valid():
 		_streak_tween.kill()
