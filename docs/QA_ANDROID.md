@@ -36,4 +36,5 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | Date | Device / Android | Build | Tester | Notes |
 |---|---|---|---|---|
 | 2026-12-22 | **Emulator**, Android 14 (x86_64), 1080×2340 | v0.3.2 code, offline debug build with a touch logger | Claude (adb input) | Items 2, 12 and 13 pass by log only: Back closed the summon popup, then exited on the second press. The emulator's GL driver cannot link Godot's shaders, so nothing was visible: visuals, FPS and cloud were **not** tested. |
-| — | POCO M6 | v0.3.2 release APK | — | Not run yet (phone not connected) |
+| 2026-12-23 | A POCO M6, Android 16 | v0.4.0 release APK over v0.3.2 | Claude (adb) | Start-up only: the update installs over v0.3.2, the game opens in Indonesian on an Indonesian phone, in cloud mode, and the first screen is complete. The checklist was **not** run: the phone was in use by someone else. |
+| — | POCO M6 | v0.4.0 release APK | — | Items 1–17 still to do |
