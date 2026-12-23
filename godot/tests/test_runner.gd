@@ -614,12 +614,11 @@ func _test_v030_m3_systems() -> void:
 		_assert_eq(GameData.get_enemy_element(str(z.get("boss", ""))), zel, "%s boss shares the zone element" % prev_name)
 		for eid in z.get("enemies", []):
 			_assert(StatCalc.ELEMENTS.has(GameData.get_enemy_element(str(eid))), "%s mob has an element: %s" % [prev_name, str(eid)])
-		if stage >= 21:
-			var has_counter: bool = false
-			for sk in GameData.get_skills():
-				if float(sk.get("coeff", 0.0)) > 0.0 and StatCalc.element_mult(str(sk.get("element", "")), zel) > 1.0:
-					has_counter = true
-			_assert(has_counter, "%s (stage %d+) has a damaging counter skill" % [prev_name, stage])
+		var has_counter: bool = false
+		for sk in GameData.get_skills():
+			if float(sk.get("coeff", 0.0)) > 0.0 and StatCalc.element_mult(str(sk.get("element", "")), zel) > 1.0:
+				has_counter = true
+		_assert(has_counter, "%s (stage %d) has a damaging counter skill" % [prev_name, stage])
 
 	# Zone toughness multiplies mob, boss and trial HP of that zone only.
 	var zt: float = GameData.get_zone_hp_mult(41)
@@ -1198,6 +1197,8 @@ func _test_ascension_rules() -> void:
 
 	_test_ascension_save_and_cloud()
 
+	_test_v040_builds()
+
 	# Boss Diamonds are paid once per stage.
 	for case: Array in [[5, 5, true], [5, 60, false]]:
 		var loop: Node2D = _combat_loop_script.new()
@@ -1268,6 +1269,85 @@ func _test_ascension_save_and_cloud() -> void:
 	client.free()
 	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 900, "ascensions": 0 }, { "last_save_unix": 100, "ascensions": 1 }, true)), "remote", "a save from before the last Ascension loses, even if newer")
 	_assert_eq(str(_supabase_script.call("choose_newer_save", { "last_save_unix": 900, "ascensions": 1 }, { "last_save_unix": 100, "ascensions": 1 }, true)), "local", "same run: the newer save wins")
+
+
+func _test_v040_builds() -> void:
+	print("[v0.4.0] Testing new skills and weapon traits...")
+	var damaging: Dictionary = {}
+	var icons: Dictionary = {}
+	for sk in GameData.get_skills():
+		var def: Dictionary = sk
+		var el: String = str(def["element"])
+		if float(def["coeff"]) > 0.0:
+			damaging[el] = int(damaging.get(el, 0)) + 1
+		_assert(SummonSystem.SKILL_RARITY_WEIGHTS.has(str(def["rarity"])), "%s has a known rarity" % def["id"])
+		_assert(ResourceLoader.exists(str(def["icon"])), "%s has an icon" % def["id"])
+		icons[str(def["icon"])] = true
+	_assert_eq(GameData.get_skills().size(), 14, "14 skills")
+	_assert_eq(icons.size(), 14, "no two skills share an icon")
+	for el in StatCalc.ELEMENTS:
+		_assert(int(damaging.get(el, 0)) >= 2, "%s has at least 2 damaging skills" % el)
+
+	var st := GameState.create_default()
+	st.max_stage_reached = 30
+	st.skill_levels["still_waters"] = 6
+	_assert_eq(StatCalc.mp_regen(st), StatCalc.BASE_MP_REGEN, "Still Waters does nothing while unequipped")
+	st.set_skill_in_slot(3, "still_waters")
+	_assert(is_equal_approx(StatCalc.mp_regen(st), StatCalc.BASE_MP_REGEN * 1.5), "Still Waters Lv.6 gives +50% MP regen")
+	st.skill_levels["ember_mending"] = GameState.MAX_SKILL_LEVEL
+	_assert(is_equal_approx(StatCalc.skill_heal_ratio(st, "ember_mending"), StatCalc.HEAL_RATIO_CAP), "healing stops at its cap")
+
+	# Every trait is visible in combat numbers. Traits of other lines stay zero.
+	for case: Array in [["common_1", "atk_speed"], ["uncommon_1", "cleave_reach"], ["rare_1", "skill_dmg"], ["epic_1", "cleave_dmg"], ["legendary_1", "boss_dmg"], ["mythic_1", "counter_dmg"]]:
+		st.equipped_weapon_id = str(case[0])
+		_assert(StatCalc.weapon_trait(st, str(case[1])) > 0.0, "%s has %s" % case)
+		_assert_eq(StatCalc.weapon_trait(st, "nothing"), 0.0, "%s has one trait only" % case[0])
+	for wid in ["legendary_1", "mythic_4"]:
+		st.unlock_weapon(wid)
+	st.equipped_weapon_id = "legendary_1"
+	var leg: float = StatCalc.equip_atk_multiplier(st) * (1.0 + StatCalc.weapon_trait(st, "boss_dmg"))
+	st.equipped_weapon_id = "mythic_4"
+	_assert(leg > StatCalc.equip_atk_multiplier(st), "against bosses a Legendary I beats the higher-ATK Mythic IV")
+
+	# Skill effects in a real fight: heal gate, chill and brand.
+	var loop: Node2D = _combat_loop_script.new()
+	root.add_child(loop)
+	var bs := GameState.create_default()
+	bs.max_stage_reached = 30
+	bs.stage = 30
+	bs.level = 40
+	for sid in ["ember_mending", "storm_brand", "hoarfrost_ring"]:
+		bs.skill_levels[sid] = 1
+	for i in range(6):
+		bs.set_skill_in_slot(i, ["ember_mending", "storm_brand", "hoarfrost_ring", "", "", ""][i])
+	bs.wave_kills = StatCalc.stage_wave_quota(30)
+	loop.call("initialize", bs, false)
+	loop.call("start_boss_fight")
+	var boss: EnemyActor = (loop.get("enemy_pool").call("get_active_living") as Array)[0]
+	boss.position.x = 100.0
+	var living: Array[EnemyActor] = [boss]
+	for sk in loop.get("_skill_runtime"):
+		sk["cd_remaining"] = 0.0
+	bs.hero_hp = StatCalc.max_hp(bs)
+	loop.call("_try_cast_ready_skill", living)
+	_assert_eq(int(loop.call("get_skill_cast_count", "ember_mending")), 0, "the heal waits at full HP")
+	_assert_eq(int(loop.call("get_skill_cast_count", "storm_brand")), 1, "the next ready skill is cast instead")
+	_assert(is_equal_approx(boss.brand_mult, 1.2), "Storm Brand marks its target")
+	var hp0: BigNumber = boss.hp.clone()
+	loop.call("_apply_damage_to_enemy", boss, BigNumber.from_float(1000.0), false, false)
+	_assert(absf(hp0.sub(boss.hp).to_float() - 1200.0) < hp0.to_float() * 1e-9 + 1.0, "a branded foe takes +20% damage")
+	var t0: float = boss.attack_timer
+	loop.call("_try_cast_ready_skill", living)
+	_assert(boss.attack_timer > t0 + 1.0, "Hoarfrost Ring delays the next attack")
+	boss.chill(5.0)
+	boss.chill(5.0)
+	_assert(boss.attack_timer <= boss.attack_interval + 5.0, "chills do not stack without limit")
+	bs.hero_hp = StatCalc.max_hp(bs) * 0.4
+	loop.call("_try_cast_ready_skill", living)
+	_assert(absf(bs.hero_hp / StatCalc.max_hp(bs) - 0.7) < 0.001, "Ember Mending heals 30% of Max HP below 70%")
+	boss.step(7.0, 82.0)
+	_assert_eq(boss.brand_mult, 1.0, "the brand wears off")
+	loop.free()
 
 
 ## Builds the real HUD, because nothing else in this file loads the UI scripts.

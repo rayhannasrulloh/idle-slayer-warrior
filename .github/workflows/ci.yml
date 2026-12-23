@@ -53,6 +53,14 @@ jobs:
               assert f"{var}:={asc[key]};" in sql_flat, f"{key} differs from SQL"
           print(f"ASCENSION OK: {len(data_nodes)} nodes and the Ember formula match SQL")
 
+          # 1d. The server rolls skill summons: its last pool must match skills.json
+          rarity = dict(re.findall(r'"(\w+)":\s*([\d.]+)', pathlib.Path("godot/src/systems/SummonSystem.gd").read_text(encoding="utf-8").split("SKILL_RARITY_WEIGHTS", 1)[1].split("}")[0]))
+          skills = json.loads(pathlib.Path("godot/data/skills.json").read_text(encoding="utf-8"))["skills"]
+          ids = ",".join(f"'{s['id']}'" for s in skills)
+          weights = ",".join(rarity[s["rarity"]] for s in skills)
+          assert f"v_s_ids:=array[{ids}];v_s_wt:=array[{weights}];" in sql_flat, "skill pool differs from SQL"
+          print(f"SKILL POOL OK: {len(skills)} skills match SQL")
+
           # 2. SQL migrations (RLS, no service_role, RPC hardening)
           sql_files = sorted(pathlib.Path("supabase/migrations").glob("*.sql"))
           assert sql_files, "No SQL migrations found"

@@ -20,8 +20,8 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - **Deep idle progression:**
   - `BigNumber` scaling past `1e308`.
   - 7 Gold enhancements (ATK and HP compound per level) and Growth Points.
-  - **24 sub-grade weapons** (`common_4` … `mythic_1`) with equipped and owned bonuses, Shard enhance, cascading `5→1` Batch Combine, and zone drop tables up to Legendary and Mythic.
-  - 8 skills over 4 elements and 4 trigger types, with 6 slots and 3 presets.
+  - **24 sub-grade weapons** (`common_4` … `mythic_1`) with equipped and owned bonuses, Shard enhance, one trait per rarity line, cascading `5→1` Batch Combine, and zone drop tables up to Legendary and Mythic.
+  - 14 skills over 4 elements and 4 trigger types, each with its own icon, with 6 slots and 3 presets.
   - Weapon and skill summons with a card-flip reveal.
 - **Promotion ranks `Wood` → `Mythril`** (up to `300x` ATK/HP). Each trial is fought against the boss of its recommended zone.
 - **Elemental affinities:** Ember → Frost → Storm → Gale → Ember; counter hits ×1.5, same element ×0.75, zone element shown in the HUD and counter hints in the Skill tab.
@@ -63,7 +63,7 @@ Full details: [SPEC.md](SPEC.md) (rules and architecture) and [DESIGN.md](DESIGN
 3. Press **Play**.
 
 To enable cloud saves, the public leaderboard, and server-authoritative economy RPCs:
-1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), [0008_dailies.sql](supabase/migrations/0008_dailies.sql) and [0009_ascension.sql](supabase/migrations/0009_ascension.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
+1. Create a free Supabase project and run [0001_init.sql](supabase/migrations/0001_init.sql), [0002_rpc_anticheat.sql](supabase/migrations/0002_rpc_anticheat.sql), [0003_grants.sql](supabase/migrations/0003_grants.sql), [0004_v020_weapons.sql](supabase/migrations/0004_v020_weapons.sql), [0005_offline_fix.sql](supabase/migrations/0005_offline_fix.sql), [0006_design_rules.sql](supabase/migrations/0006_design_rules.sql), [0007_upsert_limits_fix.sql](supabase/migrations/0007_upsert_limits_fix.sql), [0008_dailies.sql](supabase/migrations/0008_dailies.sql), [0009_ascension.sql](supabase/migrations/0009_ascension.sql) and [0010_skills_v040.sql](supabase/migrations/0010_skills_v040.sql) in order inside the **SQL Editor** (creates RLS-protected `player_saves` and `leaderboard_entries`, integrity trigger, explicit `anon`/`authenticated` table grants, and 24-weapon `rpc_summon` / `rpc_batch_combine` / `rpc_claim_offline_reward`).
 2. Enable **Anonymous Sign-Ins** under **Authentication → Providers → Anonymous Sign-Ins**.
    For account linking (email + 6-digit code): under **Authentication → Emails → Templates**, put `{{ .Token }}` in the *Change Email Address* and *Magic Link* templates, and set up a custom SMTP (Supabase's built-in mailer only sends to your team's addresses and is heavily rate-limited).
 3. Copy `godot/config.example.gd` to `godot/config.gd` and fill in your Supabase URL and `anon` (publishable) key. Never commit `service_role` keys.

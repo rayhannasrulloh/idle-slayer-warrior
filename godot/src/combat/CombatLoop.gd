@@ -473,12 +473,13 @@ func _perform_basic_attack(target: EnemyActor) -> void:
 	_apply_damage_to_enemy(target, dmg, is_crit, false, is_exec)
 	vfx_pool.play("slash", target.get_hit_center() + Vector2(-8, 0), Color(1.0, 0.96, 0.85, 0.9) if not is_crit else Color(1.0, 0.78, 0.35, 1.0), 0.9 if not is_crit else 1.2)
 	# Cleave reuses this swing's roll: no extra RNG draws per neighbour.
-	var cleave_dmg: BigNumber = dmg.mul_float(CLEAVE_MULT).floor_val()
+	var cleave_dmg: BigNumber = dmg.mul_float(CLEAVE_MULT + StatCalc.weapon_trait(state, "cleave_dmg")).floor_val()
 	if not cleave_dmg.is_zero():
+		var reach: float = CLEAVE_REACH + StatCalc.weapon_trait(state, "cleave_reach")
 		for other in enemy_pool.get_active_living():
 			if other == target or other.is_boss or not other.alive:
 				continue
-			if other.position.x - target_x <= CLEAVE_REACH:
+			if other.position.x - target_x <= reach:
 				_apply_damage_to_enemy(other, cleave_dmg, false, false, false)
 	_play_sfx("crit" if (is_crit or is_exec) else "hit")
 	if is_crit or is_exec:
@@ -506,6 +507,10 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 			ready = float(sk["cd_remaining"]) <= 0.0
 		if not ready:
 			continue
+		# A heal waits until it is needed instead of being wasted at full HP.
+		var hp_gate: float = float((sk["def"] as Dictionary).get("use_below_hp", 1.0))
+		if hp_gate < 1.0 and state.hero_hp >= StatCalc.max_hp(state) * hp_gate:
+			continue
 
 		# Consume trigger + MP
 		state.hero_mp = maxf(0.0, state.hero_mp - cost)
@@ -528,6 +533,14 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.15)
 			EventBus.toast_message.emit("%s!" % str(def.get("name", sid)))
 			_shake_timer = 0.09
+			return
+
+		if def.has("heal_ratio"):
+			var max_hp_val: float = StatCalc.max_hp(state)
+			var heal: float = max_hp_val * StatCalc.skill_heal_ratio(state, sid)
+			state.hero_hp = minf(max_hp_val, state.hero_hp + heal)
+			vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), sk["tint"] as Color, 1.15)
+			dmg_pool.spawn_text(Vector2(HERO_X, GROUND_Y - 46.0), "+%s HP" % BigNumber.from_float(roundf(heal)).format(1), Color(0.56, 0.90, 0.56), 10)
 			return
 
 		if def.has("cd_reduce_ratio"):
@@ -554,6 +567,9 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 
 		var eff_coeff: float = StatCalc.skill_coeff_effective(state, sid)
 		var buff_bonus: float = get_active_buff_atk_bonus()
+		var chill_sec: float = float(def.get("chill_sec", 0.0))
+		var brand_bonus: float = float(def.get("brand_bonus", 0.0))
+		var trait_mult: float = 1.0 + StatCalc.weapon_trait(state, "skill_dmg")
 		var max_t: int = mini(living.size(), int(sk["max_targets"]))
 		for i in range(max_t):
 			var target: EnemyActor = living[i]
@@ -561,19 +577,27 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 				continue
 			var res: Dictionary = StatCalc.roll_hit_damage(state, eff_coeff, rng, buff_bonus)
 			var el_mult: float = StatCalc.element_mult(str(def.get("element", "")), str(target.def.get("element", "")))
+			if el_mult > 1.0:
+				el_mult += StatCalc.weapon_trait(state, "counter_dmg")
 			var skill_dmg: BigNumber = res["damage"] as BigNumber
-			if el_mult != 1.0:
-				skill_dmg = skill_dmg.mul_float(el_mult)
+			if el_mult * trait_mult != 1.0:
+				skill_dmg = skill_dmg.mul_float(el_mult * trait_mult)
 			_apply_damage_to_enemy(target, skill_dmg, bool(res["is_crit"]), true, bool(res["is_execute"]), el_mult)
+			if chill_sec > 0.0:
+				target.chill(chill_sec)
+			if brand_bonus > 0.0:
+				target.apply_brand(brand_bonus, float(sk["duration"]))
 			vfx_pool.play(str(sk["vfx"]), target.get_hit_center(), sk["tint"] as Color, 1.1)
 		return
 
 
 func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, is_skill: bool, is_exec: bool = false, el_mult: float = 1.0) -> void:
 	if target.is_boss:
-		var boss_mult: float = StatCalc.ascension_mult(state, "boss_dmg")
+		var boss_mult: float = StatCalc.ascension_mult(state, "boss_dmg") * (1.0 + StatCalc.weapon_trait(state, "boss_dmg"))
 		if boss_mult != 1.0:
 			dmg = dmg.mul_float(boss_mult)
+	if target.brand_mult != 1.0:
+		dmg = dmg.mul_float(target.brand_mult)
 	var killed: bool = target.take_damage(dmg)
 	var col: Color = Color(0.96, 0.97, 1.0)
 	var sz: int = 10

@@ -83,8 +83,8 @@ Saves serialize via `to_dict()` / `apply_dict()`; BigNumbers are serialized as `
 |---|---|---|
 | `enemies.json` | `enemies{id:…}` | `id, name, element, sprite, frame_w, frame_h, hframes, ground_offset_y, hp_mult, atk_mult, gold_mult, exp_mult, speed, attack_range, attack_interval, [is_boss], tags{idle,move,attack,dead:[from,to]}` |
 | `stages.json` | `zones[]`, `boss_time_limit` (30.0), `loop_after_stage` (200), `loop_length` (50) | zone: `name, element, [hp_mult], bg, bgm, from_stage, to_stage, enemies[] (≥2), boss, drop_weapons[]` |
-| `weapons.json` | `weapons[]` (24, ordered weakest → strongest) | `id (rarity_grade, e.g. epic_3), name, rarity, grade (IV..I), inhand, icon, equipped_atk_bonus, owned_atk_bonus, color` |
-| `skills.json` | `skills[]` (8) | `id, name, element, trigger_type, req_strikes, cooldown, duration, mp_cost, coeff, max_targets, tint, rarity` + trigger-specific (`atk_spd_bonus`, `total_atk_bonus`, `cd_reduce_ratio`, `buff_atk_base`, `buff_atk_missing_hp`) |
+| `weapons.json` | `weapons[]` (24, ordered weakest → strongest) | `id (rarity_grade, e.g. epic_3), name, rarity, grade (IV..I), inhand, icon, equipped_atk_bonus, owned_atk_bonus, color`; `traits{}` maps a rarity to `name, effect, value, desc` |
+| `skills.json` | `skills[]` (14) | `id, name, icon, element, trigger_type, req_strikes, cooldown, duration, mp_cost, coeff, max_targets, tint, rarity` + trigger-specific (`atk_spd_bonus`, `total_atk_bonus`, `cd_reduce_ratio`, `buff_atk_base`, `buff_atk_missing_hp`, `mp_regen_bonus`, `heal_ratio`, `use_below_hp`, `chill_sec`, `brand_bonus`). Rarity weights **mirrored in `0010_skills_v040.sql`; CI checks they match** |
 | `promotions.json` | `promotions[]` (7) | `rank, id, name, rec_stage, stat_mult, exp_bonus, gold_bonus, trial_reward_dia, color` |
 | `quests.json` | `quests[]` (28) | `id, title, desc, metric, target, reward_type (gold/diamonds/shards), reward_amount` |
 | `dailies.json` | `reset_utc_offset_hours` (7), `missions[]` (5), `streak_rewards[]` (7) | mission: `id, title, desc, metric, target, reward_dia`. **Mirrored in `0008_dailies.sql`; CI checks they match** |
@@ -142,7 +142,7 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
 ### 4.2 Damage
 
 ```text
-damage = BaseATK × EquipMult × SkillATKMult × PromotionMult × CritMult × ExecuteMult × SkillCoeff × ElementMult
+damage = BaseATK × EquipMult × SkillATKMult × PromotionMult × CritMult × ExecuteMult × SkillCoeff × ElementMult × TraitMult × BrandMult
 BaseATK       = (500 + 5·(Lv-1) + 5·STR + 10·ATKLv) × 1.055^ATKLv          (BigNumber)
 EquipMult     = 1 + equipped_atk_bonus·(1+0.05·wLv) + Σ_unlocked owned_atk_bonus·(1+0.02·wLv)
 SkillATKMult  = 1 + Σ passive total_atk_bonus + active buff bonus
@@ -151,9 +151,24 @@ Execute       = unlocked at max stage 20; rate 0.1%/lv (max 50%); mult 2.0 + 0.0
 SkillCoeff    = 1.0 for basic attacks; skill coeff × (1 + 0.15·(skillLv-1))
 ElementMult   = skill hits only: 1.5 if the skill's element counters the target's, 0.75 if equal, else 1.0
                 counter cycle: Ember → Frost → Storm → Gale → Ember (A → B means A counters B)
+TraitMult     = effect of the equipped weapon's trait where it applies (table below)
+BrandMult     = 1.2 while the target is branded (Storm Brand), else 1.0
 ```
 
-Zone elements: Sunlit Meadow Gale, Mossy Hollow Frost, Ashen Ridge Ember, Obsidian Keep Storm, Frostfang Pass Frost, Sunken Bastion Gale, Stormspire Heights Storm, Abyssal Throne Frost. Each zone boss shares its zone's element. Gale skills are passive, so only Ember zones (Ashen Ridge) lack a damaging counter. Skill hits that counter show `WEAK`, resisted hits `RESIST`.
+Weapon traits (one per rarity line, same for all four grades, equipped weapon only):
+
+| Rarity | Trait | Effect |
+|---|---|---|
+| Common | Light Grip | +8% attack speed |
+| Uncommon | Long Fang | cleave reaches 24 px further |
+| Rare | Rime Focus | +12% skill damage |
+| Epic | Heavy Swing | cleave deals +25% of the hit |
+| Legendary | Giant's Bane | +15% damage to bosses |
+| Mythic | Star Sight | counter multiplier ×1.75 instead of ×1.5 |
+
+Skill effects beyond damage: Hoarfrost Ring pushes the next attack back by 1.2 s (never beyond one attack interval plus the chill), Storm Brand marks one foe for 6 s, Still Waters gives +40% MP regen (+2% per level), and Ember Mending heals 30% of Max HP (+1% per level, max 60%) but is only cast below 70% HP.
+
+Zone elements: Sunlit Meadow Gale, Mossy Hollow Frost, Ashen Ridge Ember, Obsidian Keep Storm, Frostfang Pass Frost, Sunken Bastion Gale, Stormspire Heights Storm, Abyssal Throne Frost. Each zone boss shares its zone's element. Every element has at least two damaging skills, so every zone has a damaging counter. Skill hits that counter show `WEAK`, resisted hits `RESIST`.
 
 Hero survivability:
 - `MaxHP = (250 + 30·(Lv-1) + 30·HPpts + 80·HPLv) × 1.01^HPLv × PromotionMult`
@@ -163,7 +178,7 @@ Hero survivability:
 
 | Quantity | Formula | Server-mirrored? |
 |---|---|---|
-| Mob HP | `1400 × 1.307^(s-1) × hp_mult × zone hp_mult` (zone toughness: Keep 1.15, Frostfang 1.3, Sunken 1.1, Stormspire 1.15, Abyssal 1.6) | no |
+| Mob HP | `1400 × 1.307^(s-1) × hp_mult × zone hp_mult` (zone toughness: Keep 1.15, Frostfang 1.45, Sunken 1.1, Stormspire 1.35, Abyssal 2.6) | no |
 | Mob ATK | `(9 + 4.5·(s-1)) × 1.035^(s-1) × atk_mult` | no |
 | Mob gold | `8 × 1.19^(s-1) × gold_mult × area` (area = `1.25^floor((s-50)/20)` past 50) | **yes** |
 | Mob EXP | `14 × 1.16^(s-1) × exp_mult` | **yes** |
@@ -208,10 +223,10 @@ Hero survivability:
 ### 4.5 Summons (diamonds)
 
 - **Weapons:** 10 per pull, or 90 for 10 pulls. Weights are in `SummonSystem.WEAPON_WEIGHTS` and sum to 100. Common IV has weight 30; Mythic I has 0.02.
-- **Skills:** 15 per pull, or 135 for 10 pulls. Rarity weights: Common 30, Uncommon 20, Rare 12, Epic 5, Legendary 2.
+- **Skills:** 15 per pull, or 135 for 10 pulls. Rarity weights: Common 30, Uncommon 20, Rare 12, Epic 5, Legendary 2 (14 skills, total weight 230).
   - A duplicate levels the skill up.
   - A duplicate past Lv.50 gives +5 shards instead.
-- **Cloud mode:** summons run server-side via `rpc_summon`. The weights and costs must match the SQL.
+- **Cloud mode:** summons run server-side via `rpc_summon`. The weights and costs must match the SQL. The client sends `p_pool = SummonSystem.SKILL_POOL` (2); clients before v0.4.0 send none and keep rolling on their eight skills.
 
 ### 4.6 Drops
 
@@ -288,7 +303,7 @@ Hero survivability:
   - The session file stores `account_email` and `is_anonymous`. Errors from Supabase Auth (`msg`, `error_description`) are shown in a toast.
   - **Project setup:** the Supabase email templates *Change Email Address* and *Magic Link* must contain `{{ .Token }}`, and a custom SMTP is needed beyond Supabase's built-in test mailer.
 - **Leaderboard:** `leaderboard_entries`, top 10 by lifetime best stage, then level, with the Ascension count from the server ledger. Display names are sanitized to 2–20 characters.
-- **Economy RPCs:** `rpc_summon(kind, count)`, `rpc_batch_combine()`, `rpc_claim_offline_reward()`, `rpc_claim_daily(id)`, `rpc_ascend(ascensions)` and `rpc_buy_ember_node(node, level)`. The last two take the count or level the client sees, so a repeated request is never applied twice. The client pushes local state first, then applies the RPC result as a delta to the live state.
+- **Economy RPCs:** `rpc_summon(kind, count, pool = 1)`, `rpc_batch_combine()`, `rpc_claim_offline_reward()`, `rpc_claim_daily(id)`, `rpc_ascend(ascensions)` and `rpc_buy_ember_node(node, level)`. The last two take the count or level the client sees, so a repeated request is never applied twice. The client pushes local state first, then applies the RPC result as a delta to the live state.
 
 ### 5.3 Database (`supabase/migrations`, applied in order, append-only)
 
@@ -303,6 +318,7 @@ Hero survivability:
 | `0007_upsert_limits_fix` | First-insert limits apply only when no save row exists |
 | `0008_dailies` | `daily_claims`, `login_streaks` (select-own RLS, no client writes), `wib_today()`, `rpc_claim_daily(p_id)` |
 | `0009_ascension` | `ascension_ledger` (select-own RLS, no client writes), `rpc_ascend`, `rpc_buy_ember_node`; the save trigger copies the ledger into every save and refuses finished runs; Ember bonuses in the offline reward; `leaderboard_entries.ascensions` |
+| `0010_skills_v040` | `rpc_summon` takes `p_pool`: 1 = the eight skills of v0.3.x (default), 2 = all 14 |
 
 Security properties:
 - RLS on every table.
@@ -343,7 +359,7 @@ Combat itself is client-side; the server limits are a mitigation, not full autho
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, daily rewards match `0008` and Ember data matches `0009`, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `sql-tests`: every migration on an in-memory Postgres (`scripts/test_migrations.mjs`). `godot-tests`: headless import, `test_runner.gd`, smoke boot |
+| `ci.yml` | push to `main` and `v*` tags, PRs to `main` | `validate`: JSON parses, daily rewards match `0008` and Ember data matches `0009`, skill weights match `0010`, SQL security rules (RLS, no `service_role`, RPC hardening), single version source plus CHANGELOG entry, workflow YAML, no tracked keystore or `config.gd`. `sql-tests`: every migration on an in-memory Postgres (`scripts/test_migrations.mjs`). `godot-tests`: headless import, `test_runner.gd`, smoke boot |
 | `balance.yml` | push or PR to `main` touching `godot/src/**`, `godot/data/**`, the sim, the checker or the workflow | 16-seed balance sim; fails on pacing drift beyond ±25% or a survivability breach |
 | `deploy-web.yml` | push to `main` touching `godot/**`, `web/**`, the build script or the workflow | Exports the web build, injects the optional Supabase config, deploys to Vercel production. Skips visibly when secrets are missing |
 | `supabase-keepalive.yml` | cron every 3 days | Pings Supabase so the free tier does not pause |
@@ -352,18 +368,19 @@ Local builds: `scripts/build_web.ps1` and `scripts/build_android.ps1`. Release s
 
 ## 9. Testing and acceptance
 
-- **`godot/tests/test_runner.gd`** (headless; 936 assertions) covers:
+- **`godot/tests/test_runner.gd`** (headless; 997 assertions) covers:
   - BigNumber math and formatting; StatCalc formulas; progression; promotions; offline rewards.
   - Weapons (24, ordered, weights sum to 100) and legacy save migration.
   - Zones: stages 1–200 covered, ≥ 2 mob types per zone, every sprite, background and BGM exists, drop tables never regress, `+N` loop names, trial bosses.
   - Quests: at least 25, unique IDs, the last one requires Mythril.
-  - Elements: multiplier table, counter cycle, every enemy and zone has an element, bosses share the zone element, every zone from Stage 21 has a damaging counter skill, zone toughness applies to mob and boss HP.
+  - Elements: multiplier table, counter cycle, every enemy and zone has an element, bosses share the zone element, every zone has a damaging counter skill, zone toughness applies to mob and boss HP.
+  - Skills and traits: at least two damaging skills per element, one unique icon per skill, heal gate and cap, chill, brand, MP regen, one trait per rarity, a Legendary I beating a higher-ATK Mythic IV against bosses.
   - Dailies: WIB day boundary, rollover reset, claim once, event hooks (enhance, summon), login streak continue/restart/7-day wrap, save v5 round-trip and v4 defaults, server daily deltas.
   - Account: email/code validation, Auth error parsing, verified sign-in switches the session, rejected codes keep it; the HTTP client never inflates gzip itself (Web).
   - Settings and tips: scientific notation, settings.cfg round-trip, seeded combat identical with shake and damage numbers off, tip triggers and order, skip all, `hints_seen` save round-trip.
   - Save round-trip; the cloud offline/RPC delta application; the combat loop and pools.
   - Ascension: what resets and what stays, node costs and limits, save v6 round-trip and v5 defaults, offline reward equal to the server's numbers, server answers adopted, the confirmation lock.
-- **`scripts/test_migrations.mjs`** (Node, PGlite): applies all migrations in order, then checks older clients, edited saves, double claims, stale runs, node costs, offline bonuses and the leaderboard as the `authenticated` role.
+- **`scripts/test_migrations.mjs`** (Node, PGlite): applies all migrations in order, then checks older clients, edited saves, double claims, stale runs, node costs, offline bonuses, the skill pools and the leaderboard as the `authenticated` role.
 - **`godot/tests/balance_sim.gd`** plus **`scripts/balance_check.py`**:
   - A scripted player with a 4 h first session, then four 30-minute check-ins a day, claiming offline rewards, finished dailies and the login streak, over 35 days.
   - Gate: the median over 16 seeds of every promotion time is within ±25% of target (Copper 4 min, Iron 3 h, Bronze 24 h, Silver 4 d, Gold 10 d, Mythril 24.5 d).

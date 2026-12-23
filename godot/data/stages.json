@@ -48,7 +48,7 @@
     {
       "name": "FROSTFANG PASS",
       "element": "Frost",
-      "hp_mult": 1.3,
+      "hp_mult": 1.45,
       "bg": "bg_frostfang",
       "bgm": "bgm_frostfang",
       "from_stage": 41,
@@ -72,7 +72,7 @@
     {
       "name": "STORMSPIRE HEIGHTS",
       "element": "Storm",
-      "hp_mult": 1.15,
+      "hp_mult": 1.35,
       "bg": "bg_stormspire",
       "bgm": "bgm_stormspire",
       "from_stage": 111,
@@ -84,7 +84,7 @@
     {
       "name": "ABYSSAL THRONE",
       "element": "Frost",
-      "hp_mult": 1.6,
+      "hp_mult": 2.6,
       "bg": "bg_abyssal",
       "bgm": "bgm_abyssal",
       "from_stage": 151,

@@ -337,6 +337,7 @@ func _refresh_skill_bar_icons() -> void:
 		panel.modulate = Color(1.0, 0.96, 0.76) if i == skill_tab.selected_slot and i < unlocked_slots else Color.WHITE
 
 		if i >= unlocked_slots:
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.texture = _lock_tex
 			icon.modulate = Color(0.75, 0.75, 0.82)
 			lbl.text = "STG%d" % StatCalc.slot_unlock_stage(i)
@@ -351,6 +352,8 @@ func _refresh_skill_bar_icons() -> void:
 		else:
 			var def: Dictionary = GameData.get_skill(sid)
 			var p: String = str(def.get("icon", ""))
+			# 32 px icons drawn 1:1; stretching them to the slot blurs the pixels.
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 			icon.texture = load(p) as Texture2D if (not p.is_empty() and ResourceLoader.exists(p)) else null
 			icon.modulate = Color.WHITE
 

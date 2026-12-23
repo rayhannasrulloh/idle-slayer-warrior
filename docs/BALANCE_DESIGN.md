@@ -17,7 +17,7 @@ FinalDamage = BaseATK
             × ElementMultiplier           # skill hits only (v0.3.0): 1.5 counter, 0.75 same element, else 1.0
 ```
 
-- **Elements (v0.3.0):** every enemy and zone has an element. Skill hits carry the skill's element; basic attacks are neutral. The counter cycle is **Ember → Frost → Storm → Gale → Ember** (Ember melts Frost, Frost grounds Storm, Storm scatters Gale, Gale smothers Ember). Gale skills are passives, so Ember zones (only Ashen Ridge, Stage 11–20) have no damaging counter; every zone from Stage 21 on does.
+- **Elements (v0.3.0):** every enemy and zone has an element. Skill hits carry the skill's element; basic attacks are neutral. The counter cycle is **Ember → Frost → Storm → Gale → Ember** (Ember melts Frost, Frost grounds Storm, Storm scatters Gale, Gale smothers Ember). Since v0.4.0 every element has at least two damaging skills, so every zone has a damaging counter.
 
 - **Basic Attack Speed** caps cleanly (e.g., `1.0` → `4.0` hits/sec) while **Strike-Triggered Skills** fire every `N` basic hits, making Attack Speed compound both DPS and skill uptime.
 - **MP Regeneration** stays relevant: combining 2–3 passive `0 MP` skills with active `MP` skills creates real buildcraft (Burst Boss vs Fast Farm vs Sustain).
@@ -91,6 +91,13 @@ Recommended stages were retuned in v0.3.0 (Silver 95→105, Gold 130→140, Myth
   6. `Iron Resolve` (`PASSIVE`, `+25%` Total ATK)
   7. `Battle Trance` (`ACTIVE_CD`, 15s, reduces remaining cooldown/strikes of other skills by `25%`)
   8. `Last Stand` (`BUFF_DURATION`, scales ATK bonus as HP decreases)
+- **Added in v0.4.0:**
+  9. `Windshear Fan` (Gale, `ACTIVE_STRIKE`, 5 hits, 4.0x on up to 5 foes)
+  10. `Falling Talon` (Gale, `ACTIVE_CD`, 8s, 12.0x on one foe)
+  11. `Hoarfrost Ring` (Frost, `ACTIVE_CD`, 9s, 5.0x on up to 7 foes, delays their next attack by 1.2 s)
+  12. `Storm Brand` (Storm, `ACTIVE_CD`, 12s, 9.0x on one foe, which takes +20% damage for 6 s)
+  13. `Still Waters` (Frost, `PASSIVE`, +40% MP regen)
+  14. `Ember Mending` (Ember, `ACTIVE_CD`, 20s, heals 30% of Max HP, only below 70% HP)
 
 ### F. Stage Pacing & Wave Structure
 - **Zones:** Group every `5–10` stages into an area theme (`Sunlit Meadow`, `Mossy Hollow`, `Ashen Ridge`, `Obsidian Keep`, ...).
@@ -115,25 +122,27 @@ MobATK(s)= (9 + 4.5·(s-1)) × 1.035^(s-1)
 ```
 Gold, EXP and level-EXP formulas are unchanged because `rpc_claim_offline_reward` mirrors them on the server. Compounding enhancement multipliers make hero power grow like `(gold × time)^0.85`, so a wall gives way to farming at a predictable rate instead of never.
 
-### Pacing targets and measured medians (16 seeds, v0.3.0: Stage 200 content, elements, dailies)
+### Pacing targets and measured medians (16 seeds, v0.4.0 M3: 14 skills, weapon traits, no Ascension)
 Calendar time from install for the scripted player (4 h onboarding session on day 1, then four 30-minute check-ins a day, offline reward claimed each time). Gate: median within ±25%.
 
 | Promotion | Stage | Target | Median | Range |
 |---|---|---|---|---|
-| Copper | 15 | ≈ 4 min | 4 min | 3–5 min |
-| Iron | 35 | ≈ 3 h | 2.8 h | 1.3–13 h |
-| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–2.2 d |
-| Silver | 105 | ≈ 4 days | 3.4 d | 2.0–5.4 d |
-| Gold | 140 | ≈ 10 days | 8.6 d | 5.4–12.0 d |
-| Mythril | 170 | ≈ 3.5 weeks | 21.9 d | 15.0–30.0 d |
+| Copper | 15 | ≈ 4 min | 3 min | 3–4 min |
+| Iron | 35 | ≈ 3 h | 2.7 h | 1.2–13 h |
+| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–2.0 d |
+| Silver | 105 | ≈ 4 days | 3.8 d | 2.2–5.0 d |
+| Gold | 140 | ≈ 10 days | 9.4 d | 7.0–12.5 d |
+| Mythril | 170 | ≈ 3.5 weeks | 23.5 d | 19.0–27.0 d |
 
 The Copper target was revised from 30 min: the starter diamonds and quests carry every run to Stage 15 in about 4 minutes, and slowing that down would mean a grindy first session. The spread between seeds comes mostly from gacha luck (an early Legendary weapon roughly halves the time to the next promotion).
 
-Content levers checked by the gate (M3): elements made every Frost zone much easier, because Ember (the strongest skills) counters Frost: without compensation Bronze came 44% early. Each zone from Stage 21 therefore has a **toughness** `hp_mult` in `stages.json` (mob, boss and trial HP of that zone): Obsidian Keep ×1.15, Frostfang Pass ×1.3, Sunken Bastion ×1.1, Stormspire Heights ×1.15, Abyssal Throne ×1.6. A zone is built to be countered; a player who ignores elements progresses more slowly than the targets. Daily missions and the login streak (about 80 Diamonds a day) cost roughly 10% on Gold and Mythril on their own and are part of the measured profile.
+Content levers checked by the gate (v0.4.0 M3): 14 skills and weapon traits brought Mythril to 17.3 days (×0.71) and Bronze to 18.5 h (×0.77). The new skills keep their numbers; the zone toughness went up instead: Frostfang Pass ×1.3 → ×1.45, Stormspire Heights ×1.15 → ×1.35, Abyssal Throne ×1.6 → ×2.6. The simulated player equips the best affordable damaging skills for each zone element next to Iron Resolve, Gale Tempo and Last Stand.
 
-Content levers checked by the gate (M2): zone mob pairs average the goblin's `×1.35` HP / `×1.2` ATK that the curve was tuned against; weapon drops step up one grade per zone (Legendary IV from Stormspire, Mythic IV only in the Abyssal Throne); milestone quest rewards are kept small (about 1,400 Diamonds over all 18 v0.3.0 quests) because the first draft (3,700 Diamonds) made Silver and Mythril about 30% too fast.
+Content levers checked by the gate (v0.3.0 M3): elements made every Frost zone much easier, because Ember (the strongest skills) counters Frost: without compensation Bronze came 44% early. Each zone from Stage 21 therefore has a **toughness** `hp_mult` in `stages.json` (mob, boss and trial HP of that zone): Obsidian Keep ×1.15, Frostfang Pass ×1.3, Sunken Bastion ×1.1, Stormspire Heights ×1.15, Abyssal Throne ×1.6 (v0.3.0 values). A zone is built to be countered; a player who ignores elements progresses more slowly than the targets. Daily missions and the login streak (about 80 Diamonds a day) cost roughly 10% on Gold and Mythril on their own and are part of the measured profile.
 
-Survivability gate: lost boss fights must mostly end on the timer, not by the hero dying (currently 0% deaths), and farming deaths stay under 3 per active hour (currently about 1).
+Content levers checked by the gate (v0.3.0 M2): zone mob pairs average the goblin's `×1.35` HP / `×1.2` ATK that the curve was tuned against; weapon drops step up one grade per zone (Legendary IV from Stormspire, Mythic IV only in the Abyssal Throne); milestone quest rewards are kept small (about 1,400 Diamonds over all 18 v0.3.0 quests) because the first draft (3,700 Diamonds) made Silver and Mythril about 30% too fast.
+
+Survivability gate: lost boss fights must mostly end on the timer, not by the hero dying (currently 0% deaths), and farming deaths stay under 3 per active hour (currently about 2).
 
 ### Running it
 ```bash

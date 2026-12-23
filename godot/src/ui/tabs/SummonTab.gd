@@ -55,7 +55,7 @@ func build() -> void:
 	s_desc.add_theme_font_size_override("font_size", 8)
 	s_desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 	s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s_desc.text = "8 skills. Duplicates level up (max Lv.%d); extras give +%d Shards." % [GameState.MAX_SKILL_LEVEL, GameState.SKILL_OVERFLOW_SHARDS]
+	s_desc.text = "%d skills. Duplicates level up (max Lv.%d); extras give +%d Shards." % [GameData.get_skills().size(), GameState.MAX_SKILL_LEVEL, GameState.SKILL_OVERFLOW_SHARDS]
 	var s_btns := HBoxContainer.new()
 	s_btns.add_theme_constant_override("separation", 6)
 	_btn_s1 = _kit.make_btn("PULL x1 (15 Dia)", Vector2(0, 26), 8)

@@ -1,4 +1,12 @@
 {
+  "traits": {
+    "Common":    { "name": "Light Grip",   "effect": "atk_speed",    "value": 0.08, "desc": "+8% Attack Speed" },
+    "Uncommon":  { "name": "Long Fang",    "effect": "cleave_reach", "value": 24,   "desc": "Attacks cleave 80% further" },
+    "Rare":      { "name": "Rime Focus",   "effect": "skill_dmg",    "value": 0.12, "desc": "+12% skill damage" },
+    "Epic":      { "name": "Heavy Swing",  "effect": "cleave_dmg",   "value": 0.25, "desc": "Cleave deals 85% instead of 60%" },
+    "Legendary": { "name": "Giant's Bane", "effect": "boss_dmg",     "value": 0.15, "desc": "+15% damage to bosses" },
+    "Mythic":    { "name": "Star Sight",   "effect": "counter_dmg",  "value": 0.25, "desc": "Counters deal x1.75 instead of x1.5" }
+  },
   "weapons": [
     { "id": "common_4",    "name": "Iron Shortblade IV",    "rarity": "Common",    "grade": "IV",  "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.15,  "owned_atk_bonus": 0.03,  "color": "#b5b1c9" },
     { "id": "common_3",    "name": "Iron Shortblade III",   "rarity": "Common",    "grade": "III", "inhand": "res://assets/sprites/weapons/weapon_common.png",    "icon": "res://assets/sprites/weapons/icon_common.png",    "equipped_atk_bonus": 0.20,  "owned_atk_bonus": 0.04,  "color": "#b5b1c9" },

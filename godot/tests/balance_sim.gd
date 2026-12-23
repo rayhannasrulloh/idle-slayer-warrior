@@ -72,10 +72,8 @@ const FIRST_ASCENSION_HOURS: float = 96.0
 ## Calendar time to reach the old best stage again / time the first run took.
 const REGAIN_RATIO: float = 0.25
 
-const SKILL_PRIORITY: Array[String] = [
-	"iron_resolve", "gale_tempo", "last_stand", "cinder_burst",
-	"static_chain", "frost_lance", "ember_arc", "battle_trance",
-]
+## Always equipped once owned; the other slots go to the best damage set.
+const SKILL_CORE: Array[String] = ["iron_resolve", "gale_tempo", "last_stand"]
 const OFFENSE_KEYS: Array[String] = ["atk", "crit_rate", "crit_dmg", "execute_rate", "execute_dmg"]
 const DEFENSE_KEYS: Array[String] = ["hp", "regen"]
 
@@ -101,6 +99,7 @@ var last_fail_power: float = 0.0
 var last_promo_fail_time: float = -1e9
 var last_promo_fail_power: float = 0.0
 var pull_toggle: int = 0
+var skills_for_element: String = ""      # zone the current loadout was picked for
 var pacing_targets: Array = PACING_TARGETS.duplicate(true)
 var fight_kind: String = ""             # "boss" / "promo" while a fight is open
 var fight_stage: int = 0
@@ -336,6 +335,9 @@ func _is_stuck() -> bool:
 func _policy() -> void:
 	_claim_quests()
 	_spend_diamonds()
+	if skills_for_element != GameData.get_zone_element(st.stage) and str(loop.get("mode")) == mode_farming:
+		_equip_skills()
+		loop.call("refresh_skills")
 	_spend_shards()
 	_spend_gold()
 	if str(loop.get("mode")) != mode_farming or float(loop.get("_transition_timer")) > 0.0:
@@ -452,13 +454,68 @@ func _spend_diamonds() -> void:
 func _equip_skills() -> void:
 	var slots: int = StatCalc.unlocked_skill_slots(st)
 	var picks: Array[String] = []
-	for sid in SKILL_PRIORITY:
-		if picks.size() >= slots:
-			break
-		if st.is_skill_unlocked(sid):
+	for sid in SKILL_CORE:
+		if picks.size() < slots and st.is_skill_unlocked(sid):
 			picks.append(sid)
+	picks.append_array(_best_damage_set(slots - picks.size()))
+	for i in range(slots):
+		st.set_skill_in_slot(i, "")
 	for i in range(picks.size()):
 		st.set_skill_in_slot(i, picks[i])
+	skills_for_element = GameData.get_zone_element(st.stage)
+
+
+## What a player who reads the skill cards would pick: the set with the most
+## boss damage in this zone, counting the element table and the MP budget.
+func _best_damage_set(size: int) -> Array[String]:
+	var el: String = GameData.get_zone_element(st.stage)
+	var spd: float = StatCalc.attack_speed(st)
+	var ids: Array[String] = []
+	var dps := PackedFloat64Array()
+	var mp_use := PackedFloat64Array()
+	var mp_gain := PackedFloat64Array()
+	var brand := PackedFloat64Array()
+	for sk in GameData.get_skills():
+		var def: Dictionary = sk
+		var sid: String = str(def.get("id", ""))
+		if not st.is_skill_unlocked(sid) or (float(def.get("coeff", 0.0)) <= 0.0 and not def.has("mp_regen_bonus")):
+			continue
+		var cycle: float = float(def["cooldown"]) if float(def["cooldown"]) > 0.0 else maxf(0.1, float(def["req_strikes"]) / spd)
+		ids.append(sid)
+		dps.append(StatCalc.skill_coeff_effective(st, sid) * StatCalc.element_mult(str(def["element"]), el) / cycle)
+		mp_use.append(float(def["mp_cost"]) / cycle)
+		mp_gain.append((float(def["mp_regen_bonus"]) + float(st.get_skill_level(sid) - 1) * 0.02) if def.has("mp_regen_bonus") else 0.0)
+		brand.append(float(def.get("brand_bonus", 0.0)) * float(def["duration"]) / cycle)
+	var want: int = mini(size, ids.size())
+	var best_mask: int = 0
+	var best_dps: float = -1.0
+	for mask in range(1, 1 << ids.size()):
+		var n: int = 0
+		var m: int = mask
+		while m != 0:
+			m &= m - 1
+			n += 1
+		if n != want:
+			continue
+		var sum_dps: float = 0.0
+		var use: float = 0.8  # Last Stand
+		var gain: float = 1.0
+		var mark: float = 1.0
+		for i in range(ids.size()):
+			if mask & (1 << i):
+				sum_dps += dps[i]
+				use += mp_use[i]
+				gain += mp_gain[i]
+				mark += brand[i]
+		var total: float = (spd + sum_dps * minf(1.0, StatCalc.BASE_MP_REGEN * gain / use)) * mark
+		if total > best_dps:
+			best_dps = total
+			best_mask = mask
+	var best: Array[String] = []
+	for i in range(ids.size()):
+		if best_mask & (1 << i):
+			best.append(ids[i])
+	return best
 
 
 func _spend_shards() -> void:

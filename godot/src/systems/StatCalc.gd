@@ -35,6 +35,7 @@ const ELEMENTS: PackedStringArray = ["Ember", "Frost", "Storm", "Gale"]
 const ELEMENT_BEATS := { "Ember": "Frost", "Frost": "Storm", "Storm": "Gale", "Gale": "Ember" }
 const ELEMENT_COUNTER_MULT: float = 1.5
 const ELEMENT_SAME_MULT: float = 0.75
+const HEAL_RATIO_CAP: float = 0.60
 
 
 static func base_atk(state: GameState) -> BigNumber:
@@ -61,8 +62,25 @@ static func hp_regen(state: GameState) -> float:
 	return BASE_HP_REGEN + float(vit_pts) * 5.0 + float(lv) * 6.0
 
 
-static func mp_regen(_state: GameState) -> float:
-	return BASE_MP_REGEN
+static func mp_regen(state: GameState) -> float:
+	var bonus: float = 0.0
+	for sid in state.get_unlocked_active_skills():
+		var def: Dictionary = GameData.get_skill(sid)
+		if def.has("mp_regen_bonus"):
+			bonus += float(def["mp_regen_bonus"]) + float(maxi(1, state.get_skill_level(sid)) - 1) * 0.02
+	return BASE_MP_REGEN * (1.0 + bonus)
+
+
+## Fraction of Max HP restored by a healing skill, at most HEAL_RATIO_CAP.
+static func skill_heal_ratio(state: GameState, skill_id: String) -> float:
+	var def: Dictionary = GameData.get_skill(skill_id)
+	return minf(HEAL_RATIO_CAP, float(def.get("heal_ratio", 0.0)) + float(maxi(1, state.get_skill_level(skill_id)) - 1) * 0.01)
+
+
+## Value of the equipped weapon's trait if it has this effect, else 0.
+static func weapon_trait(state: GameState, effect: String) -> float:
+	var t: Dictionary = GameData.get_weapon_trait(state.equipped_weapon_id)
+	return float(t.get("value", 0.0)) if str(t.get("effect", "")) == effect else 0.0
 
 
 static func crit_rate(state: GameState) -> float:
@@ -153,7 +171,7 @@ static func slot_unlock_stage(slot_idx: int) -> int:
 
 
 static func attack_speed(state: GameState) -> float:
-	var spd_bonus: float = 0.0
+	var spd_bonus: float = weapon_trait(state, "atk_speed")
 	for sid in state.get_unlocked_active_skills():
 		var def: Dictionary = GameData.get_skill(sid)
 		if str(def.get("trigger_type", "")) == "PASSIVE" and def.has("atk_spd_bonus"):

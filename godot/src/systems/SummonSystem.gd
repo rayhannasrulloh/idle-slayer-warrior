@@ -34,6 +34,9 @@ const WEAPON_WEIGHTS: Array = [
 	{ "id": "mythic_1",    "weight": 0.02  },
 ]
 
+## Which skill list rpc_summon rolls on: 2 = all 14 skills (0010_skills_v040.sql).
+const SKILL_POOL: int = 2
+
 const SKILL_RARITY_WEIGHTS: Dictionary = {
 	"Common":    30.0,
 	"Uncommon":  20.0,

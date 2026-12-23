@@ -12,7 +12,7 @@ An original, open-source 2D pixel-art idle action RPG built with **Godot 4.6.2**
 2. **Licensing.** New code is MIT. New art and audio under `art_source/` or `godot/assets/` must be CC0 and made from scratch, by the Aseprite Lua pipeline or `scripts/gen_audio.py`. Any third-party asset must be listed in `CREDITS.md` with its license and source URL before it is committed.
 3. **Secrets.** Never commit `godot/config.gd`, `*.jks`, `*.keystore`, `.env*` or keystore credentials. Never put a Supabase `service_role` key anywhere: client code, SQL migrations or CI. CI (`ci.yml`) fails if it finds one.
 4. **`LOCAL_ONLY` must always work.** Every feature must run with no `config.gd` and no network. Cloud code is optional.
-5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs, the combine rules, and daily/streak rewards (`dailies.json` ↔ `0008_dailies.sql`; CI compares them), and the Ember formula and nodes (`ascension.json` ↔ `0009_ascension.sql`; CI compares them). Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, zone toughness (`hp_mult`), element multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
+5. **Server-mirrored formulas are frozen.** `rpc_claim_offline_reward` and the save-integrity triggers mirror the client's gold, EXP and level-EXP formulas (`StatCalc.mob_gold`, `mob_exp`, `boss_gold`, `boss_exp`, `level_exp_req`, offline constants), plus summon weights and costs, the combine rules, and daily/streak rewards (`dailies.json` ↔ `0008_dailies.sql`; CI compares them), the Ember formula and nodes (`ascension.json` ↔ `0009_ascension.sql`; CI compares them), and the skill pool (`skills.json` rarities ↔ `0010_skills_v040.sql`; CI compares them; new skills need a new `p_pool` number so older clients never receive them). Changing any of them requires a new numbered SQL migration that changes the server to match, in the same PR. Client-only levers, which are free to tune, are mob HP/ATK, enemy multipliers, zone toughness (`hp_mult`), element multipliers, `rec_stage`, drop tables, quests and enhance ATK/HP growth.
 6. **Do not push to `main` without the owner's approval.** A push to `main` touching `godot/**` auto-deploys the live web build. Work on a branch and open a PR. Never merge a PR the owner asked you to hold.
 7. **Numbers that can exceed ~1e15** (gold, EXP, damage, HP of mobs and bosses, diamonds, shards) must use `BigNumber`, never `int` or `float`.
 8. **No per-hit allocation in combat.** Enemies, VFX and damage text are pooled (`EnemyPool`, `VfxPool`, `DamageTextPool`). Do not call `instantiate()` or `queue_free()` per hit or per kill.
@@ -43,7 +43,7 @@ godot/
                                    tabs/ (one script per tab), popups/ (one script per popup)
   tests/test_runner.gd             headless unit/integration tests
   tests/balance_sim.gd             headless pacing simulator
-supabase/migrations/0001..0009     schema, RLS, triggers, RPCs; append only, never edit old ones
+supabase/migrations/0001..0010     schema, RLS, triggers, RPCs; append only, never edit old ones
 scripts/                           build_web.ps1, build_android.ps1, create_release_keystore.ps1,
                                    gen_audio.py, balance_check.py
 web/                               Vercel config
@@ -116,6 +116,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 ## 7. Content pipelines
 
 **Enemies and backgrounds (Aseprite Lua).** Generators live in `art_source/scripts/`: `common.lua` (drawing helpers and palette aliases), `gen_biomes_v020.lua` and `boss_kit.lua` (golem bosses), `gen_backgrounds_v032.lua` (all backgrounds) and `gen_creatures_v032.lua` (all mobs and the creature bosses). Mobs are `48×40` horizontal sheets with 12 frames (`idle` 0–1, `move` 2–5, `attack` 6–8, `dead` 9–11), face left, and use `ground_offset_y: 35`. Bosses are `80×80` with 18 frames. Backgrounds are `360×290` with layers `sky`, `clouds`, `far_mountains`, `mid_trees` and `ground`, each seamless horizontally. Anything that must stay attached (smoke over a crater) goes on the same layer. Cloud drift and per-zone particles are in `BackdropAmbience.gd` (display only, own RNG). Use only the 32-color palette (`art_source/palette/main_32.gpl`). After generating, look at a contact sheet of the result before committing; silhouettes must read clearly at 1×. Register new files in `export_assets.ps1`.
+
+**Skill icons.** `gen_skill_icons_v040.lua` draws one 32×32 icon per skill into `assets/sprites/skills/<id>.png`: square frame = cast, round = passive, backdrop = element color. The HUD shows them 1:1. Never reuse a UI or weapon icon for a skill.
 
 **Audio.** `scripts/gen_audio.py` synthesizes every SFX and BGM loop (16 kHz mono WAV). Add a BGM by adding a spec to `BGM_ZONES` and pointing a zone's `bgm` field at it. Never edit existing specs unless you mean to change that track.
 

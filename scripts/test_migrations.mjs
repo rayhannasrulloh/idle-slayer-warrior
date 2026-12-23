@@ -173,5 +173,27 @@ s = await stateOf(a);
 await rpc(a, "rpc_summon('skill', 1)");
 check((await stateOf(a)).embers === s.embers && (await stateOf(a)).ascensions === 3, "summoning keeps the Ascension fields");
 
+// --- Skill pool (0010) -----------------------------------------------------
+const u10 = await newUser(6);
+const OLD_POOL = ["ember_arc", "frost_lance", "cinder_burst", "static_chain", "gale_tempo", "iron_resolve", "battle_trance", "last_stand"];
+await raw("insert into player_saves (user_id, save_version, state_json) values ($1, 6, $2)", [u10, base({ diamonds: bn(1, 9), skill_levels: { ember_arc: 1 } })]);
+const pulls = async (args) => {
+  const seen = {};
+  for (let i = 0; i < 60; i++) {
+    const p = await rpc(u10, `rpc_summon(${args})`);
+    for (const [k, v] of Object.entries(p.results ?? {})) seen[k] = (seen[k] ?? 0) + v;
+  }
+  return seen;
+};
+let seen = await pulls("p_kind => 'skill', p_count => 10");
+check(Object.values(seen).reduce((x, y) => x + y, 0) === 600 && Object.keys(seen).every((k) => OLD_POOL.includes(k)), "older clients only get the eight skills they know");
+seen = await pulls("p_kind => 'skill', p_count => 10, p_pool => 2");
+const skills = JSON.parse(readFileSync(join(root, "godot/data/skills.json"), "utf8")).skills;
+check(Object.keys(seen).every((k) => skills.some((x) => x.id === k)), "pool 2 only contains known skills");
+check(["windshear_fan", "hoarfrost_ring", "still_waters"].every((k) => seen[k] > 20), `new skills are pulled: ${JSON.stringify(seen)}`);
+check((await rpc(u10, "rpc_summon(p_kind => 'weapon', p_count => 10, p_pool => 2)")).ok, "weapon pulls accept p_pool");
+s = await stateOf(u10);
+check(s.skill_levels.ember_arc <= 50 && Number(s.shards.e) >= 1, "Lv.50 cap still converts extras into Shards");
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
