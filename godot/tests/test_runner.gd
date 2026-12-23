@@ -54,6 +54,11 @@ func _run_all() -> void:
 
 
 func _test_bignumber() -> void:
+	var dia: BigNumber = BigNumber.from_float(1900.0)
+	for _i in range(14):
+		dia = dia.sub_clamped(BigNumber.from_float(135.0))
+	_assert(dia.gte(BigNumber.from_float(10.0)) and BigNumber.new(9.99999999999999, 0).gte(BigNumber.from_float(10.0)), "10 Diamonds with a rounding error still pay 10")
+	_assert(BigNumber.new(9.9, 0).lt(BigNumber.from_float(10.0)) and BigNumber.from_float(1000.0).gt(BigNumber.new(9.99999999999999, 1)), "real differences still count")
 	print("[1/4] Testing BigNumber...")
 	var z := BigNumber.zero()
 	_assert(z.is_zero(), "zero is_zero()")
@@ -1198,6 +1203,8 @@ func _test_ascension_rules() -> void:
 	_test_ascension_save_and_cloud()
 
 	_test_v040_builds()
+	_test_bestiary()
+	_test_rift()
 
 	# Boss Diamonds are paid once per stage.
 	for case: Array in [[5, 5, true], [5, 60, false]]:
@@ -1350,6 +1357,167 @@ func _test_v040_builds() -> void:
 	loop.free()
 
 
+func _test_bestiary() -> void:
+	print("[v0.4.0] Testing the Bestiary...")
+	var ids: Array[String] = BestiarySystem.entries()
+	_assert_eq(ids.size(), 20, "20 Bestiary entries (12 mobs, 8 bosses)")
+	var st := GameState.create_default()
+	_assert_eq(BestiarySystem.claim_all(st), 0, "a new save has nothing to claim")
+	BestiarySystem.record_kill(st, "slime", 99)
+	_assert_eq(BestiarySystem.tier_reached(st, "slime"), 0, "99 kills reach no tier")
+	BestiarySystem.record_kill(st, "slime")
+	BestiarySystem.record_kill(st, "stone_warden", 5)
+	_assert_eq(BestiarySystem.total_tiers(st), 3, "100 mob kills give 1 tier, 5 boss kills give 2")
+	_assert_eq(QuestSystem.get_metric_value(st, "bestiary_tiers"), 3, "quests read the Bestiary tiers")
+	var before: float = st.diamonds.to_float()
+	_assert_eq(BestiarySystem.claim_all(st), 20, "claim pays 5 + 5 + 10 Diamonds")
+	_assert(is_equal_approx(st.diamonds.to_float(), before + 20.0), "the Diamonds arrive")
+	_assert_eq(BestiarySystem.claim_all(st), 0, "a tier is paid once")
+	var total: int = 0
+	for id in ids:
+		for t in BestiarySystem.tiers(id):
+			total += int((t as Dictionary)["reward_dia"])
+	_assert(total < 2000, "all rewards together (%d) fit in one save of the server's Diamond limit" % total)
+
+	var d: Dictionary = st.to_dict()
+	var back := GameState.new()
+	back.apply_dict(JSON.parse_string(JSON.stringify(d)))
+	_assert_eq(BestiarySystem.kills(back, "slime"), 100, "kills survive a save")
+	_assert_eq(BestiarySystem.claimable_dia(back), 0, "claimed tiers survive a save")
+	d["bestiary"] = { "slime": 7, "not_a_monster": 99 }
+	back.apply_dict(d)
+	_assert(not back.bestiary.has("not_a_monster"), "unknown enemies in a save are dropped")
+	for k in ["bestiary", "bestiary_claimed", "rift_week", "rift_best", "rift_tiers", "rift_record"]:
+		d.erase(k)
+	d["stage"] = 23
+	d["max_stage_reached"] = 23
+	back.apply_dict(d)
+	_assert_eq([BestiarySystem.kills(back, "stone_warden"), BestiarySystem.kills(back, "ember_titan"), BestiarySystem.kills(back, "dread_sentinel"), BestiarySystem.kills(back, "slime")], [5, 10, 2, 0], "an older save gets credit for the bosses it beat")
+	st.stage = 120
+	st.max_stage_reached = 120
+	AscensionSystem.ascend(st)
+	_assert_eq(BestiarySystem.kills(st, "slime"), 100, "an Ascension keeps the Bestiary")
+
+
+func _test_rift() -> void:
+	print("[v0.4.0] Testing the Weekly Rift...")
+	# 2026-12-20 16:59:59 UTC is Sunday 23:59:59 WIB.
+	var sunday: int = Time.get_unix_time_from_datetime_string("2026-12-20T16:59:59")
+	_assert_eq(RiftSystem.week_index(sunday + 1), RiftSystem.week_index(sunday) + 1, "the week changes on Monday 00:00 WIB")
+	_assert_eq(RiftSystem.seconds_left(sunday), 1, "one second left on Sunday 23:59:59 WIB")
+	var rules: Array = GameData.get_rift().get("rules", [])
+	var known: Array = ["only_element", "basic_mult", "skill_mult", "foe_haste", "mp_regen_mult"]
+	for r in rules:
+		var rule: Dictionary = r
+		var effects: Array = rule.keys().filter(func(k: String) -> bool: return known.has(k))
+		_assert_eq(effects.size(), 1, "%s changes exactly one thing" % rule["id"])
+		_assert(bool(GameData.get_enemy(str(rule["boss"])).get("is_boss", false)), "%s has a boss" % rule["id"])
+		if rule.has("only_element"):
+			var boss_el: String = str(GameData.get_enemy(str(rule["boss"]))["element"])
+			_assert(StatCalc.element_mult(str(rule["only_element"]), boss_el) > 1.0, "%s allows the element that counters its boss" % rule["id"])
+
+	var now: int = sunday - 3600
+	var st := GameState.create_default()
+	_assert(not RiftSystem.is_unlocked(st), "the Rift is locked at Stage 1")
+	st.stage = 30
+	st.max_stage_reached = 30
+	st.level = 40
+	_assert(RiftSystem.ensure_week(st, now, false), "the first look starts a week")
+	RiftSystem.record_result(st, st.rift_week, 3)
+	_assert_eq(RiftSystem.claim_local(st), 30, "3 layers pay 10 + 20 Diamonds")
+	_assert_eq(RiftSystem.claim_local(st), 0, "a tier is paid once per week")
+	RiftSystem.record_result(st, st.rift_week, 1)
+	RiftSystem.record_result(st, st.rift_week - 1, 9)
+	_assert_eq(st.rift_best, 3, "worse results and results of another week do not count")
+	_assert(not RiftSystem.ensure_week(st, now - 604800, false), "a clock moved back does not reopen a week offline")
+	_assert(RiftSystem.ensure_week(st, now + 604800, false), "the next week starts fresh")
+	_assert_eq([st.rift_best, st.rift_tiers, st.rift_record], [0, 0, 3], "weekly result resets, the record stays")
+	var back := GameState.new()
+	back.apply_dict(JSON.parse_string(JSON.stringify(st.to_dict())))
+	_assert_eq([back.rift_week, back.rift_record], [st.rift_week, 3], "Rift fields survive a save")
+
+	# Cloud mode: the server's week, best result and payment win.
+	var client: Node = _supabase_script.new()
+	root.add_child(client)
+	var dia: float = st.diamonds.to_float()
+	var dev_now: int = DailySystem.now_unix()
+	var real_week: int = RiftSystem.week_index(dev_now)
+	client.call("apply_rpc_result", "rpc_rift_result", { "ok": false, "error": "WEEK_CHANGED", "week": real_week - 1, "best": 5, "tiers": 3 }, st)
+	_assert_eq([st.rift_week, st.rift_best, st.rift_tiers], [real_week - 1, 5, 3], "a refused week is corrected from the server")
+	_assert_eq(RiftSystem.current_week(dev_now), real_week - 1, "the wrong device clock is remembered")
+	_assert(is_equal_approx(st.diamonds.to_float(), dia), "a refusal pays nothing")
+	client.call("apply_rpc_result", "rpc_rift_result", { "ok": true, "week": real_week, "best": 1, "tiers": 1, "reward_dia": 10 }, st)
+	_assert(is_equal_approx(st.diamonds.to_float(), dia + 10.0), "the server's reward is added once")
+	_assert_eq(RiftSystem.week_offset, 0, "the week matches again")
+	client.free()
+
+	# Rules in a real fight.
+	var loop: Node2D = _combat_loop_script.new()
+	root.add_child(loop)
+	var fs := GameState.create_default()
+	fs.level = 40
+	fs.stage = 5
+	fs.max_stage_reached = 29
+	loop.call("initialize", fs, false)
+	_assert(not bool(loop.call("start_rift", now)), "the Rift cannot be entered before Stage 30")
+	fs.max_stage_reached = 30
+	fs.enhance_levels["atk"] = 60
+	fs.enhance_levels["hp"] = 60
+	var by_id: Dictionary = {}
+	for i in range(rules.size()):
+		by_id[str((rules[posmod(RiftSystem.week_index(now) + i, rules.size())] as Dictionary)["id"])] = now + i * 604800
+	var bus: Node = root.get_node("EventBus")
+	var results: Array = []
+	var on_done: Callable = func(week: int, layers: int) -> void: results.append([week, layers])
+	bus.connect("rift_finished", on_done)
+	var kills_before: int = fs.total_kills
+
+	_assert(bool(loop.call("start_rift", by_id["dulled_edge"])), "the Rift opens at Stage 30")
+	_assert(not bool(loop.call("start_boss_fight")), "no stage boss during the Rift")
+	var foe: EnemyActor = (loop.get("boss_ctrl") as Object).get("active_boss")
+	_assert(foe.max_hp.eq(RiftSystem.layer_hp(fs, 1)), "layer 1 follows the best stage, not the current one")
+	foe.position.x = 120.0
+	foe.hp = BigNumber.from_float(1.0)
+	loop.call("_perform_basic_attack", foe)
+	loop.call("step", 0.02)
+	foe = (loop.get("boss_ctrl") as Object).get("active_boss")
+	_assert_eq(int(loop.get("rift_layers")), 1, "a broken layer counts")
+	_assert(foe.alive and foe.max_hp.gt(RiftSystem.layer_hp(fs, 1)) and foe.position.x < 200.0, "a tougher layer rises in place")
+	(loop.get("boss_ctrl") as Object).set("time_remaining", 0.01)
+	loop.call("step", 0.02)
+	_assert_eq(results, [[RiftSystem.week_index(by_id["dulled_edge"]), 1]], "time up reports the week and the layers")
+	_assert(str(loop.get("mode")) == "FARMING" and (loop.get("rift_rule") as Dictionary).is_empty(), "farming resumes without the rule")
+	_assert_eq([fs.stage, fs.total_kills], [5, kills_before], "the Rift changes neither stage nor kills")
+
+	loop.call("start_rift", by_id["frenzied_foe"])
+	foe = (loop.get("boss_ctrl") as Object).get("active_boss")
+	_assert(is_equal_approx(foe.attack_interval * 2.0, float(GameData.get_enemy("abyssal_sovereign")["attack_interval"])), "Frenzied Foe attacks twice as often")
+	fs.hero_hp = 0.0
+	loop.call("_handle_hero_defeat")
+	_assert_eq(results.size(), 2, "a defeat also ends the attempt with its result")
+
+	loop.call("start_rift", by_id["dry_wells"])
+	fs.hero_mp = 10.0
+	loop.call("step", 0.05)
+	_assert(fs.hero_mp <= 10.0, "Dry Wells stops MP regeneration")
+	loop.call("_finish_rift")
+
+	loop.call("start_rift", by_id["frost_oath"])
+	foe = (loop.get("boss_ctrl") as Object).get("active_boss")
+	foe.position.x = 120.0
+	fs.hero_mp = 100.0
+	for sk in loop.get("_skill_runtime"):
+		sk["cd_remaining"] = 0.0
+		sk["strikes"] = 99
+	var living: Array[EnemyActor] = [foe]
+	var cast_before: Array = [int(loop.call("get_skill_cast_count", "ember_arc")), int(loop.call("get_skill_cast_count", "cinder_burst")), int(loop.call("get_skill_cast_count", "frost_lance"))]
+	for _i in range(3):
+		loop.call("_try_cast_ready_skill", living)
+	_assert_eq([int(loop.call("get_skill_cast_count", "ember_arc")), int(loop.call("get_skill_cast_count", "cinder_burst")), int(loop.call("get_skill_cast_count", "frost_lance"))], [cast_before[0], cast_before[1], cast_before[2] + 1], "Frost Oath only casts Frost skills")
+	bus.disconnect("rift_finished", on_done)
+	loop.free()
+
+
 ## Builds the real HUD, because nothing else in this file loads the UI scripts.
 ## Runs last (GameHUD loads the player's display settings) and never presses a
 ## button that saves, so it cannot touch the local save.
@@ -1409,5 +1577,10 @@ func _test_hud_builds() -> void:
 	_assert((ascend.get("_tree_page") as Control).visible, "Back leaves the confirmation first")
 	hud.call("_handle_popup_back")
 	_assert(not bool(hud.call("is_popup_open")), "Back closes the Ascension screen")
+	for popup_name in ["bestiary_popup", "rift_popup"]:
+		(hud.get(popup_name) as Node).call("open")
+		_assert(bool(hud.call("is_popup_open")), "%s opens" % popup_name)
+		hud.call("_handle_popup_back")
+		_assert(not bool(hud.call("is_popup_open")), "Back closes %s" % popup_name)
 	scene.queue_free()
 	await process_frame

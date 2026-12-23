@@ -27,6 +27,9 @@ const PACK_ATK_SCALE: float = 0.40
 const MODE_FARMING: String = "FARMING"
 const MODE_BOSS: String = "BOSS_FIGHT"
 const MODE_PROMO_TRIAL: String = "PROMO_TRIAL"
+const MODE_RIFT: String = "RIFT"
+## `progress` value of skill_state_changed for a skill the Rift rule forbids.
+const SKILL_SEALED: float = -2.0
 const SHARD_DROP_CHANCE: float = 0.025
 const BOSS_WEAPON_DROP_CHANCE: float = 0.05
 
@@ -63,6 +66,9 @@ var _kills_this_session: int = 0
 var _skills_cast_count: Dictionary = {}
 var _promo_target_rank: int = -1
 var kill_streak: int = 0
+var rift_rule: Dictionary = {}  # the active rule; empty outside the Rift
+var rift_layers: int = 0        # layers broken in the current or last attempt
+var _rift_week: int = 0
 var _streak_timer: float = 0.0
 
 
@@ -257,7 +263,7 @@ func step(delta: float) -> void:
 	var max_hp_val: float = StatCalc.max_hp(state)
 	var max_mp_val: float = StatCalc.max_mp(state)
 	state.hero_hp = minf(max_hp_val, state.hero_hp + StatCalc.hp_regen(state) * delta)
-	state.hero_mp = minf(max_mp_val, state.hero_mp + StatCalc.mp_regen(state) * delta)
+	state.hero_mp = minf(max_mp_val, state.hero_mp + StatCalc.mp_regen(state) * float(rift_rule.get("mp_regen_mult", 1.0)) * delta)
 
 	# Cooldown timers on CD-triggered & duration-buff skills
 	for sk in _skill_runtime:
@@ -334,6 +340,8 @@ func step(delta: float) -> void:
 		if outcome == "VICTORY":
 			if mode == MODE_PROMO_TRIAL:
 				_handle_promo_victory()
+			elif mode == MODE_RIFT:
+				_advance_rift()
 			else:
 				_handle_boss_victory()
 		elif outcome == "TIMEOUT":
@@ -350,7 +358,7 @@ func step(delta: float) -> void:
 
 
 func is_boss_like_mode() -> bool:
-	return mode == MODE_BOSS or mode == MODE_PROMO_TRIAL
+	return mode == MODE_BOSS or mode == MODE_PROMO_TRIAL or mode == MODE_RIFT
 
 
 func is_wave_cleared() -> bool:
@@ -418,6 +426,64 @@ func start_promotion_trial() -> bool:
 	return true
 
 
+## Weekly Rift: one timer for the whole attempt, and a stronger layer rises as
+## soon as one breaks. `now` picks the week's rule.
+func start_rift(now: int) -> bool:
+	if is_boss_like_mode() or state == null or not RiftSystem.is_unlocked(state) or _transition_timer > 0.0:
+		return false
+	_rift_week = RiftSystem.current_week(now)
+	rift_rule = RiftSystem.rule_for(_rift_week)
+	rift_layers = 0
+	_promo_target_rank = -1
+	mode = MODE_RIFT
+	if not _spawn_rift_layer(288.0):
+		_enter_farming(false)
+		return false
+	boss_ctrl.start(boss_ctrl.active_boss, float(GameData.get_rift().get("time_limit", 45.0)))
+	state.hero_hp = StatCalc.max_hp(state)
+	state.hero_mp = StatCalc.max_mp(state)
+	EventBus.mode_changed.emit(mode)
+	_emit_tick_ui()
+	EventBus.toast_message.emit("RIFT: %s!" % str(rift_rule.get("name", "")).to_upper())
+	_play_sfx("boss_horn")
+	return true
+
+
+func _spawn_rift_layer(x: float) -> bool:
+	enemy_pool.release_all()
+	var layer: int = rift_layers + 1
+	var actor: EnemyActor = enemy_pool.spawn(str(rift_rule.get("boss", "stone_warden")), RiftSystem.layer_hp(state, layer), RiftSystem.layer_atk(state, layer), BigNumber.zero(), BigNumber.zero(), Vector2(x, GROUND_Y))
+	if actor == null:
+		return false
+	actor.enemy_name = "LAYER %d" % layer
+	actor.attack_interval /= float(rift_rule.get("foe_haste", 1.0))
+	boss_ctrl.active_boss = actor
+	boss_ctrl.boss_name = actor.enemy_name
+	return true
+
+
+## A Rift oath seals every castable skill of another element.
+func _is_sealed(sk: Dictionary) -> bool:
+	return rift_rule.has("only_element") and str((sk["def"] as Dictionary).get("element", "")) != str(rift_rule["only_element"])
+
+
+func _advance_rift() -> void:
+	rift_layers += 1
+	var pos: Vector2 = boss_ctrl.active_boss.position
+	vfx_pool.play("aura", pos + Vector2(0, -20.0), Color(0.91, 0.42, 0.89), 1.3)
+	dmg_pool.spawn_text(pos + Vector2(0, -56), "LAYER %d BROKEN" % rift_layers, Color(0.99, 0.89, 0.49), 12)
+	_play_sfx("boss_clear")
+	if rift_layers >= RiftSystem.max_layers() or not _spawn_rift_layer(pos.x):
+		_finish_rift()
+
+
+func _finish_rift() -> void:
+	boss_ctrl.clear()
+	EventBus.toast_message.emit("RIFT CLOSED: %d layer%s broken" % [rift_layers, "" if rift_layers == 1 else "s"])
+	EventBus.rift_finished.emit(_rift_week, rift_layers)
+	_enter_farming(true)
+
+
 func set_auto_boss(enabled: bool) -> void:
 	state.auto_boss = enabled
 	if auto_save_on_events:
@@ -439,6 +505,7 @@ func get_skill_cast_count(skill_id: String) -> int:
 
 func _enter_farming(heal_hero: bool) -> void:
 	mode = MODE_FARMING
+	rift_rule = {}
 	boss_ctrl.clear()
 	enemy_pool.release_all()
 	_spawn_timer = 0.05
@@ -467,6 +534,8 @@ func _perform_basic_attack(target: EnemyActor) -> void:
 	hero.play_attack()
 	var res: Dictionary = StatCalc.roll_hit_damage(state, 1.0, rng, get_active_buff_atk_bonus())
 	var dmg: BigNumber = res["damage"] as BigNumber
+	if rift_rule.has("basic_mult"):
+		dmg = dmg.mul_float(float(rift_rule["basic_mult"]))
 	var is_crit: bool = bool(res["is_crit"])
 	var is_exec: bool = bool(res["is_execute"])
 	var target_x: float = target.position.x
@@ -496,6 +565,8 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 		return
 	for sk in _skill_runtime:
 		if bool(sk["is_passive"]):
+			continue
+		if _is_sealed(sk):
 			continue
 		var cost: float = float(sk["mp_cost"])
 		if state.hero_mp < cost:
@@ -569,7 +640,7 @@ func _try_cast_ready_skill(living: Array[EnemyActor]) -> void:
 		var buff_bonus: float = get_active_buff_atk_bonus()
 		var chill_sec: float = float(def.get("chill_sec", 0.0))
 		var brand_bonus: float = float(def.get("brand_bonus", 0.0))
-		var trait_mult: float = 1.0 + StatCalc.weapon_trait(state, "skill_dmg")
+		var trait_mult: float = (1.0 + StatCalc.weapon_trait(state, "skill_dmg")) * float(rift_rule.get("skill_mult", 1.0))
 		var max_t: int = mini(living.size(), int(sk["max_targets"]))
 		for i in range(max_t):
 			var target: EnemyActor = living[i]
@@ -636,6 +707,7 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 	state.add_gold(gold_gain)
 	var lv_up: int = state.add_exp(exp_gain)
 	state.total_kills += 1
+	BestiarySystem.record_kill(state, str(actor.def.get("id", "")))
 	_kills_this_session += 1
 	DailySystem.record(state, "kills")
 	var quota: int = StatCalc.stage_wave_quota(state.stage)
@@ -677,6 +749,7 @@ func _handle_boss_victory() -> void:
 			shard_gain = BigNumber.one()
 		state.add_gold(gold_gain)
 		state.add_shards(shard_gain)
+		BestiarySystem.record_kill(state, str(boss.def.get("id", "")))
 		if first_clear:
 			state.add_diamonds(BigNumber.from_float(20.0))
 		var exp_gain: BigNumber = boss.exp_reward.mul_float(StatCalc.exp_bonus_mult(state)).floor_val()
@@ -754,6 +827,9 @@ func _roll_stage_drop(pos: Vector2, is_boss_bonus: bool) -> String:
 
 
 func _handle_boss_timeout() -> void:
+	if mode == MODE_RIFT:
+		_finish_rift()
+		return
 	var was_promo: bool = (mode == MODE_PROMO_TRIAL)
 	_promo_target_rank = -1
 	boss_ctrl.clear()
@@ -762,6 +838,9 @@ func _handle_boss_timeout() -> void:
 
 
 func _handle_hero_defeat() -> void:
+	if mode == MODE_RIFT:
+		_finish_rift()
+		return
 	if mode == MODE_PROMO_TRIAL:
 		_promo_target_rank = -1
 		boss_ctrl.clear()
@@ -811,6 +890,9 @@ func _emit_tick_ui() -> void:
 		var sk: Dictionary = by_slot[slot_idx]
 		if bool(sk["is_passive"]):
 			EventBus.skill_state_changed.emit(slot_idx, -1.0, 0.0, false, true)
+			continue
+		if _is_sealed(sk):
+			EventBus.skill_state_changed.emit(slot_idx, SKILL_SEALED, 0.0, false, false)
 			continue
 		var is_strike: bool = bool(sk["is_strike"])
 		var progress: float = float(sk["strikes"]) if is_strike else float(sk["cd_remaining"])

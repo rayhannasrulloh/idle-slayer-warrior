@@ -244,6 +244,60 @@
       "reward_amount": 200
     },
     {
+      "id": "q_ascend_1",
+      "title": "First Ember",
+      "desc": "Ascend for the first time.",
+      "metric": "ascensions",
+      "target": 1,
+      "reward_type": "diamonds",
+      "reward_amount": 50
+    },
+    {
+      "id": "q_ascend_5",
+      "title": "Kindled Again",
+      "desc": "Ascend 5 times.",
+      "metric": "ascensions",
+      "target": 5,
+      "reward_type": "diamonds",
+      "reward_amount": 80
+    },
+    {
+      "id": "q_bestiary_10",
+      "title": "Field Notes",
+      "desc": "Reach 10 Bestiary tiers.",
+      "metric": "bestiary_tiers",
+      "target": 10,
+      "reward_type": "shards",
+      "reward_amount": 40
+    },
+    {
+      "id": "q_bestiary_30",
+      "title": "Monster Scholar",
+      "desc": "Reach 30 Bestiary tiers.",
+      "metric": "bestiary_tiers",
+      "target": 30,
+      "reward_type": "diamonds",
+      "reward_amount": 60
+    },
+    {
+      "id": "q_rift_1",
+      "title": "Into the Rift",
+      "desc": "Break 1 layer in the Weekly Rift.",
+      "metric": "rift_record",
+      "target": 1,
+      "reward_type": "diamonds",
+      "reward_amount": 20
+    },
+    {
+      "id": "q_rift_5",
+      "title": "Riftbreaker",
+      "desc": "Break 5 layers in one Rift attempt.",
+      "metric": "rift_record",
+      "target": 5,
+      "reward_type": "diamonds",
+      "reward_amount": 50
+    },
+    {
       "id": "q_promo_mythril",
       "title": "Mythril Oath",
       "desc": "Earn the Mythril promotion.",

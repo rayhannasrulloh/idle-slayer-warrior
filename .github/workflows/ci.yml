@@ -61,6 +61,17 @@ jobs:
           assert f"v_s_ids:=array[{ids}];v_s_wt:=array[{weights}];" in sql_flat, "skill pool differs from SQL"
           print(f"SKILL POOL OK: {len(skills)} skills match SQL")
 
+          # 1e. The server pays the Weekly Rift: tiers and limits must match rift.json
+          rift = json.loads(pathlib.Path("godot/data/rift.json").read_text(encoding="utf-8"))
+          for name, val in (
+              ("v_unlock_stage", rift["unlock_stage"]), ("v_max_layers", rift["max_layers"]),
+          ):
+              assert f"{name}integer:={val};" in sql_flat, f"rift {name} differs from SQL"
+          for name, key in (("v_tier_layers", "layers"), ("v_tier_dia", "reward_dia")):
+              arr = ",".join(str(t[key]) for t in rift["tiers"])
+              assert f"{name}integer[]:=array[{arr}];" in sql_flat, f"rift {key} differ from SQL"
+          print(f"RIFT OK: {len(rift['tiers'])} tiers match SQL")
+
           # 2. SQL migrations (RLS, no service_role, RPC hardening)
           sql_files = sorted(pathlib.Path("supabase/migrations").glob("*.sql"))
           assert sql_files, "No SQL migrations found"

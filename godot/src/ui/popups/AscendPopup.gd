@@ -14,7 +14,6 @@ const LOSE_TEXT: String = "- Stage: you restart at Stage %d\n- All your Gold\n- 
 const KEEP_TEXT: String = "- Level, growth points and rank\n- Weapons, skills and Shards\n- Diamonds, quests and daily streak\n- Best stage, skill slots and Ember tree"
 const NOTE_TEXT: String = "Climbing back takes about a quarter of the time. The gain builds up over days, not minutes. Offline rewards follow your current stage, so ascend when you have time to play."
 
-var _overlay: ColorRect
 var _tree_page: VBoxContainer
 var _confirm_page: VBoxContainer
 var _lbl_embers: Label

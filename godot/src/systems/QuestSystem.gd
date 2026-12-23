@@ -14,6 +14,9 @@ static func get_metric_value(state: GameState, metric: String) -> int:
 		"combines_done": return state.combines_done
 		"level": return state.level
 		"promotion_rank": return state.promotion_rank
+		"ascensions": return state.ascensions
+		"bestiary_tiers": return BestiarySystem.total_tiers(state)
+		"rift_record": return state.rift_record
 		_: return 0
 
 

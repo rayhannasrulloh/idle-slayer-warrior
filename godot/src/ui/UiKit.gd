@@ -63,3 +63,20 @@ func make_section_label(text_val: String) -> Label:
 	lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
 	lbl.text = text_val
 	return lbl
+
+
+func make_label(text_val: String, font_sz: int, color: Color) -> Label:
+	var lbl := Label.new()
+	lbl.text = text_val
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", color)
+	return lbl
+
+
+## First idle frame of an enemy sheet, for lists and portraits.
+func enemy_portrait(enemy_id: String) -> AtlasTexture:
+	var def: Dictionary = GameData.get_enemy(enemy_id)
+	var tex := AtlasTexture.new()
+	tex.atlas = load(str(def.get("sprite", ""))) as Texture2D
+	tex.region = Rect2(0, 0, float(def.get("frame_w", 48)), float(def.get("frame_h", 40)))
+	return tex

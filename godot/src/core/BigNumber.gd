@@ -197,6 +197,12 @@ func cmp(other: BigNumber) -> int:
 	if sa == 0:
 		return 0
 	if e != other.e:
+		# 9.99999999999999e0 is a 10 that lost its last digit to repeated subtraction;
+		# without this a player with exactly 10 Diamonds could not pay 10.
+		if absi(e - other.e) == 1:
+			var gap: float = m * 10.0 - other.m if e > other.e else m - other.m * 10.0
+			if absf(gap) <= 1e-11:
+				return 0
 		var gt_exp: bool = e > other.e
 		return (1 if gt_exp else -1) * sa
 	var diff: float = m - other.m
