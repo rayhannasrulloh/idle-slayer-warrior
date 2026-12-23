@@ -7,6 +7,7 @@ var _lbl_rule: Label
 var _lbl_desc: Label
 var _lbl_boss: Label
 var _lbl_reset: Label
+var _lbl_how: Label
 var _lbl_best: Label
 var _tier_rows: Array[Label] = []
 var _lbl_note: Label
@@ -36,10 +37,9 @@ func build() -> void:
 	vb.add_child(_lbl_desc)
 	body.add_child(card)
 
-	var time_limit: int = int(GameData.get_rift().get("time_limit", 45.0))
-	var how: Label = _kit.make_label("Break as many layers as you can in %d seconds. Each layer is tougher. Its strength follows your best stage. Try as often as you like: your best result counts." % time_limit, 8, Color(0.75, 0.73, 0.84))
-	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(how)
+	_lbl_how = _kit.make_label("", 8, Color(0.75, 0.73, 0.84))
+	_lbl_how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(_lbl_how)
 
 	_lbl_best = _kit.make_label("", 9, Color(0.99, 0.89, 0.49))
 	body.add_child(_lbl_best)
@@ -89,26 +89,27 @@ func refresh() -> void:
 	var boss: Dictionary = GameData.get_enemy(boss_id)
 	var left: int = RiftSystem.seconds_left(now)
 	@warning_ignore("integer_division")
-	_lbl_reset.text = "New Rift in %dd %dh  (Monday 00:00 WIB)" % [left / 86400, (left % 86400) / 3600]
+	_lbl_reset.text = Loc.t("New Rift in %dd %dh  (Monday 00:00 WIB)") % [left / 86400, (left % 86400) / 3600]
 	_pic.texture = _kit.enemy_portrait(boss_id)
 	_lbl_boss.text = "%s | %s" % [str(boss.get("name", "")), str(boss.get("element", ""))]
 	_lbl_boss.add_theme_color_override("font_color", GameData.get_element_color(str(boss.get("element", ""))))
 	_lbl_rule.text = str(rule.get("name", "")).to_upper()
 	_lbl_desc.text = str(rule.get("desc", ""))
-	_lbl_best.text = "BEST THIS WEEK: %d / %d layers" % [_state.rift_best, RiftSystem.max_layers()]
+	_lbl_how.text = Loc.t("Break as many layers as you can in %d seconds. Each layer is tougher. Its strength follows your best stage. Try as often as you like: your best result counts.") % int(GameData.get_rift().get("time_limit", 45.0))
+	_lbl_best.text = Loc.t("BEST THIS WEEK: %d / %d layers") % [_state.rift_best, RiftSystem.max_layers()]
 	if _last_layers >= 0:
-		_lbl_best.text += "  (last: %d)" % _last_layers
+		_lbl_best.text += Loc.t("  (last: %d)") % _last_layers
 	var tiers: Array = GameData.get_rift().get("tiers", [])
 	for i in range(_tier_rows.size()):
 		var t: Dictionary = tiers[i]
 		var paid: bool = i < _state.rift_tiers
-		_tier_rows[i].text = "%d layer%s: +%d Dia%s" % [int(t["layers"]), "" if int(t["layers"]) == 1 else "s", int(t["reward_dia"]), "  RECEIVED" if paid else ""]
+		_tier_rows[i].text = (Loc.t("%d layer: +%d Dia") if int(t["layers"]) == 1 else Loc.t("%d layers: +%d Dia")) % [int(t["layers"]), int(t["reward_dia"])] + (Loc.t("  RECEIVED") if paid else "")
 		_tier_rows[i].add_theme_color_override("font_color", Color(0.56, 0.90, 0.56) if paid else Color(0.96, 0.97, 1.0))
 	var unpaid: int = RiftSystem.unpaid_dia(_state)
 	_lbl_note.visible = unpaid > 0
-	_lbl_note.text = "+%d Dia is waiting for the server." % unpaid
+	_lbl_note.text = Loc.t("+%d Dia is waiting for the server.") % unpaid
 	_btn_enter.disabled = not RiftSystem.is_unlocked(_state) or _combat == null or _combat.is_boss_like_mode()
-	_btn_enter.text = "ENTER THE RIFT" if RiftSystem.is_unlocked(_state) else "UNLOCKS AT STAGE %d" % RiftSystem.unlock_stage()
+	_btn_enter.text = "ENTER THE RIFT" if RiftSystem.is_unlocked(_state) else Loc.t("UNLOCKS AT STAGE %d") % RiftSystem.unlock_stage()
 
 
 func enter() -> void:
@@ -146,7 +147,7 @@ func _on_server_result(resp: Dictionary) -> void:
 	elif str(resp.get("error", "")) == "WEEK_CHANGED":
 		hud.show_toast("A new Rift has opened.")
 	else:
-		hud.show_toast("Rift result not sent: %s" % str(resp.get("error", "ERR")))
+		hud.show_toast(Loc.t("Rift result not sent: %s") % str(resp.get("error", "ERR")))
 	_refresh_if_open()
 	hud.quest_tab.refresh()
 
@@ -154,6 +155,6 @@ func _on_server_result(resp: Dictionary) -> void:
 func _after_payout(dia: int) -> void:
 	if dia <= 0:
 		return
-	hud.show_toast("Rift +%d Dia!" % dia)
+	hud.show_toast(Loc.t("Rift +%d Dia!") % dia)
 	hud.play_sfx("level_up")
 	EventBus.currency_changed.emit()

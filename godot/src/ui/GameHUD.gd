@@ -248,7 +248,7 @@ func _on_skill_slot_gui_input(event: InputEvent, slot_idx: int) -> void:
 		return
 	var unlocked_slots: int = StatCalc.unlocked_skill_slots(_state)
 	if slot_idx >= unlocked_slots:
-		show_toast("Slot #%d unlocks at Stage %d" % [slot_idx + 1, StatCalc.slot_unlock_stage(slot_idx)])
+		show_toast(Loc.t("Slot #%d unlocks at Stage %d") % [slot_idx + 1, StatCalc.slot_unlock_stage(slot_idx)])
 		return
 	skill_tab.selected_slot = slot_idx
 	_refresh_skill_bar_icons()
@@ -326,12 +326,27 @@ func _refresh_auto_button() -> void:
 func refresh_tab_badges() -> void:
 	if tab_buttons.is_empty():
 		return
-	(tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 or AscensionSystem.count_affordable(_state) > 0 else TAB_LABELS["hero"]
-	(tab_buttons["equip"] as Button).text = "EQUIP*" if EquipSystem.can_any_batch_combine(_state) else TAB_LABELS["equip"]
+	(tab_buttons["hero"] as Button).text = _tab_label("hero", _state.growth_points > 0 or AscensionSystem.count_affordable(_state) > 0)
+	(tab_buttons["equip"] as Button).text = _tab_label("equip", EquipSystem.can_any_batch_combine(_state))
 	var q_ready: int = QuestSystem.count_claimable(_state) + DailySystem.count_claimable(_state, DailySystem.now_unix())
 	if BestiarySystem.claimable_dia(_state) > 0:
 		q_ready += 1
-	(tab_buttons["quest"] as Button).text = "QUEST*" if q_ready > 0 else TAB_LABELS["quest"]
+	(tab_buttons["quest"] as Button).text = _tab_label("quest", q_ready > 0)
+
+
+func _tab_label(tab_name: String, has_badge: bool) -> String:
+	return Loc.t(str(TAB_LABELS[tab_name])) + ("*" if has_badge else "")
+
+
+## Composed texts are translated when they are written, so write them again.
+func on_language_changed() -> void:
+	hero_tab.build()
+	equip_tab.build()
+	skill_tab.rebuild()
+	summon_tab.on_language_changed()
+	quest_tab.rebuild()
+	hint_banner.refresh_text()
+	refresh_all()
 
 
 func _refresh_skill_bar_icons() -> void:
@@ -401,7 +416,7 @@ func _on_wave_changed(kills: int, quota: int) -> void:
 	var r: float = clampf(float(kills) / maxf(1.0, float(quota)), 0.0, 1.0)
 	_bar_wave_fill.color = Color(0.31, 0.53, 0.31, 1.0)
 	_bar_wave_fill.anchor_right = r
-	_lbl_wave.text = "WAVE %d / %d" % [kills, quota]
+	_lbl_wave.text = Loc.t("WAVE %d / %d") % [kills, quota]
 	# Boss unlocks after the wave quota; dim the button until then.
 	btn_boss.modulate = Color(1.0, 0.92, 0.52) if kills >= quota else Color(0.62, 0.6, 0.72)
 
@@ -480,8 +495,8 @@ func update_footer() -> void:
 		return
 	var buff_bonus: float = _combat.get_active_buff_atk_bonus() if _combat != null else 0.0
 	var dps: String = StatCalc.estimated_dps(_state, buff_bonus).format(1)
-	var saved_tag: String = " | Saved" if _save_flash_timer > 0.0 else ""
-	_lbl_footer.text = "%s | DPS %s | STG %d%s" % [SaveManager.mode_label, dps, _state.stage, saved_tag]
+	var saved_tag: String = Loc.t(" | Saved") if _save_flash_timer > 0.0 else ""
+	_lbl_footer.text = "%s | DPS %s | STG %d%s" % [Loc.t(SaveManager.mode_label), dps, _state.stage, saved_tag]
 	if _combat != null and not _combat.is_boss_like_mode():
 		btn_boss.text = "BOSS"
 

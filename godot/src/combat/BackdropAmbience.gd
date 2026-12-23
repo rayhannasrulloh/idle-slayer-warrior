@@ -33,6 +33,7 @@ var _rng := RandomNumberGenerator.new()
 var _bolt := PackedVector2Array()
 var _bolt_left: float = 0.0
 var _next_bolt: float = 3.0
+var _still: bool = false
 
 
 func _ready() -> void:
@@ -59,12 +60,20 @@ func set_zone(bg_id: String) -> void:
 
 ## The world moved left under the hero by `dist` ground pixels.
 func scroll(dist: float) -> void:
-	_cloud_x += dist * 0.05
+	_cloud_x = fmod(_cloud_x + dist * 0.05, AREA.x)
 	for i in range(_pos.size()):
 		_pos[i].x -= dist * SCROLL_FACTOR
 
 
 func _process(delta: float) -> void:
+	if GameSettings.reduce_motion:
+		if _clouds != null:
+			_clouds.position.x = -floorf(_cloud_x)  # still follows the hero's walk
+		if not _still:
+			_still = true
+			queue_redraw()  # clears the last particles
+		return
+	_still = false
 	_time += delta
 	_cloud_x = fmod(_cloud_x + delta * CLOUD_SPEED, AREA.x)
 	if _clouds != null:
@@ -92,7 +101,7 @@ func _strike() -> void:
 
 
 func _draw() -> void:
-	if _spec.is_empty():
+	if _spec.is_empty() or GameSettings.reduce_motion:
 		return
 	if _bolt_left > 0.0 and _bolt.size() > 1:
 		draw_polyline(_bolt, Color("e6a835"), 3.0)

@@ -124,6 +124,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	Loc.apply(Loc.ENGLISH)  # _on_toast reads the English text on any machine
 	var t0: int = Time.get_ticks_msec()
 	var days: int = DEFAULT_DAYS
 	var sim_seed: int = DEFAULT_SEED

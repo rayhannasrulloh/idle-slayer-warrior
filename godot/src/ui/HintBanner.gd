@@ -66,9 +66,14 @@ func _maybe_show_hint() -> void:
 		return
 	var hint: Dictionary = HintSystem.get_hint(id)
 	_hint_id = id
-	_lbl_hint.text = "TIP: " + str(hint.get("text", ""))
+	refresh_text()
 	_hint_panel.visible = true
 	_set_hint_target(_hint_target_control(str(hint.get("target", ""))))
+
+
+func refresh_text() -> void:
+	if not _hint_id.is_empty():
+		_lbl_hint.text = "TIP: " + Loc.t(str(HintSystem.get_hint(_hint_id).get("text", "")))
 
 
 func _hint_target_control(target: String) -> Control:

@@ -31,7 +31,8 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 - **Weekly Rift:** one layered boss with a rule-changing twist per week (8 rules, for example "only Frost skills"), reset Monday 00:00 WIB.
 - **Bestiary:** 20 monsters and bosses with art, element, kill count and small milestone rewards.
 - **Offline rewards:** `50%` efficiency, `8h` cap (up to `12h` through the Ember tree).
-- **First-session tips** that show up once, when each system becomes useful (skippable), and **display settings**: damage numbers, screen shake, `12.3K` or `1.23e4` notation.
+- **Indonesian and English**, switchable in the settings; the first start follows the device language.
+- **First-session tips** that show up once, when each system becomes useful (skippable), and **display settings**: damage numbers, screen shake, `12.3K` or `1.23e4` notation, reduce motion.
 - **Pacing kept honest by a balance simulator:**
   - About 4 minutes to Copper, about 1 day to Bronze, about 3 weeks to Mythril.
   - The Balance CI workflow fails if the 16-seed median drifts more than ±25%.

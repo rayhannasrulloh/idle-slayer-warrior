@@ -5,6 +5,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Bahasa Indonesia.** The whole game can be played in Indonesian or English. The first start follows the device language; switch any time in RANK (Settings). Names of zones, monsters, weapons, skills and ranks stay the same in both.
+- **Reduce motion.** A setting that turns off particles, cloud drift, lightning, knockback, camera shake and the hero's step into each swing. It does not change fights.
 - **Ascension.** From Stage 100, trade the current run for Soul Embers in the new ASCENSION card of the HERO tab. Stage, Gold and Gold enhancements reset; level, rank, weapons, skills, Shards, Diamonds, quests and best stage stay. The confirmation page lists both and its button stays locked for a moment, so a mistap cannot ascend.
 - **Weekly Rift.** From Stage 30, one layered boss a week with a rule that changes how you fight, for example "only Frost skills" or "basic attacks deal 80% less damage". Break as many layers as you can in 45 seconds; 1, 3 and 5 layers pay up to 60 Diamonds a week. New Rift every Monday 00:00 WIB. Open it from the QUEST tab.
 - **Bestiary.** All 12 monsters and 8 bosses with picture, element, zone and kill count, and three small Diamond rewards each. Existing players get credit for the bosses they already beat.
@@ -20,11 +22,13 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 - Internal: `AscensionSystem`, `data/ascension.json` and an Ascension profile in the balance simulator with its own 16-seed CI gate. `scripts/test_migrations.mjs` runs every migration on an in-memory Postgres and checks the server rules, also in CI.
 
 ### Fixed
+- Long messages on the toast line ran off the right edge of the screen. They now wrap.
 - A balance of exactly 10 Diamonds could be refused as too low after many summons, because of a rounding error in the last digit.
 
 ### Changed
 - Enemies in Frostfang Pass, Stormspire Heights and the Abyssal Throne have more HP (+12%, +17% and +63%), because the new skills and traits make a hero stronger. Promotion times stay on target.
 - Boss Diamonds (+20) are now paid once per stage. Stages cleared again after an Ascension do not pay them a second time.
+- Internal: `scripts/check_translations.py` (also in CI) fails on untranslated text, and the tests look for text that does not fit 360 px in either language. The CI smoke boot now runs until the main scene is open; before, it stopped while loading.
 - Internal: `GameHUD.gd` (2,330 lines) is split into one script per tab, popup and banner, with shared widgets in `UiKit`. Nothing changes for players. The test suite now also builds the HUD.
 
 ## [0.3.2] - 2026-12-22

@@ -31,8 +31,9 @@ godot/
   config.example.gd                copy to config.gd (gitignored) for cloud mode
   assets/                          exported PNG/JSON sprites, WAV audio, font, theme
   data/*.json                      game content (enemies, stages, weapons, skills, quests, promotions)
+  locale/id.po                     Indonesian text, keyed by the English source strings
   src/core/                        autoloads + core types (EventBus, SaveManager, AudioManager,
-                                   GameState, GameData, GameSettings, BigNumber, AppConfig)
+                                   GameState, GameData, GameSettings, Loc (translation), BigNumber, AppConfig)
   src/combat/                      CombatLoop, HeroController, EnemyActor/Pool, BossController, pools
   src/systems/                     pure static rules: StatCalc, AscensionSystem, EquipSystem, SummonSystem,
                                    BestiarySystem, RiftSystem,
@@ -46,7 +47,7 @@ godot/
   tests/balance_sim.gd             headless pacing simulator
 supabase/migrations/0001..0011     schema, RLS, triggers, RPCs; append only, never edit old ones
 scripts/                           build_web.ps1, build_android.ps1, create_release_keystore.ps1,
-                                   gen_audio.py, balance_check.py
+                                   gen_audio.py, balance_check.py, check_translations.py, test_migrations.mjs
 web/                               Vercel config
 .github/workflows/                 ci.yml, balance.yml, deploy-web.yml, supabase-keepalive.yml
 ```
@@ -63,6 +64,12 @@ GODOT="C:/Games/Godot_v4.6.2-stable_win64.exe/Godot_v4.6.2-stable_win64_console.
 
 # Unit + integration tests (must end with "0 failed")
 "$GODOT" --headless --path godot -s res://tests/test_runner.gd
+
+# One part of the tests: any piece of a name in TESTS
+"$GODOT" --headless --path godot -s res://tests/test_runner.gd -- --only=languages
+
+# Every player-facing text has an Indonesian translation (CI runs it too)
+python scripts/check_translations.py
 
 # Smoke boot of the real main scene (should print no errors)
 "$GODOT" --headless --path godot --quit-after 600
@@ -110,7 +117,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build_android.ps1
 - **`CombatLoop.step(delta)`** must stay deterministic for a given `rng.seed`; the tests and the balance sim rely on it.
 - Get autoloads with `get_node_or_null("/root/AudioManager")` from code that may run without them (tests, sim). In a `SceneTree` script use `root.get_node("EventBus")`.
 - **New HUD screens** go in their own script under `src/ui/tabs/` or `src/ui/popups/`, extending `HudPart` or `HudPopup`, and are created in `GameHUD`. A popup must also be listed in `GameHUD._popups()`, so that Back closes it and tips wait for it. Build widgets with `UiKit`: its cards and buttons let touch drags scroll the tab.
-- `GameSettings` (display prefs) is loaded only by `GameHUD`; tests and the sim must run on its defaults. Never let a display setting change combat outcomes or RNG draws.
+- **Player-facing text** is written in English in the code and translated in `godot/locale/id.po`. Put a fixed text on a label or button as it is (Godot translates it). Wrap a text with values: `Loc.t("Reach Stage %d") % n`, with whole sentences instead of glued plural endings. Write composed texts in `refresh()`, so a language switch can write them again. Never compare a translated text in code.
+- `GameSettings` (display prefs) is loaded only by `LoadingScreen` and `GameHUD`; tests and the sim must run on its defaults. Never let a display setting change combat outcomes or RNG draws.
 - `AudioManager` does nothing in headless mode (`DisplayServer.get_name() == "headless"`). Keep it that way.
 - Comments explain *why*, not *what*. Match the surrounding style. Write files with LF line endings, except `art_source/export_assets.ps1`, which uses CRLF.
 

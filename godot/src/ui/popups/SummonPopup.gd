@@ -113,7 +113,7 @@ func play(kind: String, count: int, items: Array, extra: String) -> void:
 	_summon_kind = kind
 	_summon_count = count
 	_summon_revealed = 0
-	_lbl_summon_title.text = "%s SUMMON  x%d" % ["WEAPON" if kind == "weapon" else "SKILL", count]
+	_lbl_summon_title.text = Loc.t("%s SUMMON  x%d") % [Loc.t("WEAPON" if kind == "weapon" else "SKILL"), count]
 	_lbl_summon_extra.text = ""
 	_summon_extra_text = extra
 	_summon_grid.columns = mini(5, items.size())
@@ -177,7 +177,7 @@ func _finish_summon_reveal() -> void:
 	_btn_summon_ok.visible = true
 	_btn_summon_again.visible = true
 	var cost: BigNumber = hud.summon_tab.cost(_summon_kind, _summon_count)
-	_btn_summon_again.text = "AGAIN x%d (%s Dia)" % [_summon_count, cost.format(0)]
+	_btn_summon_again.text = Loc.t("AGAIN x%d (%s Dia)") % [_summon_count, cost.format(0)]
 	_btn_summon_again.disabled = hud.rpc_in_flight or _state.diamonds.lt(cost)
 
 

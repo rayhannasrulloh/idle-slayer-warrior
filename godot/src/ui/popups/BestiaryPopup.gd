@@ -48,13 +48,13 @@ func _add_row(list: Control, id: String) -> void:
 	info.add_theme_constant_override("separation", 0)
 	hb.add_child(info)
 	var name_lbl: Label = _kit.make_label("", 9, Color.WHITE)
-	var zone_lbl: Label = _kit.make_label(_zone_text(id), 8, Color(0.71, 0.69, 0.79))
+	var zone_lbl: Label = _kit.make_label("", 8, Color(0.71, 0.69, 0.79))
 	var kills_lbl: Label = _kit.make_label("", 8, Color(0.96, 0.97, 1.0))
 	info.add_child(name_lbl)
 	info.add_child(zone_lbl)
 	info.add_child(kills_lbl)
 	list.add_child(row)
-	_rows[id] = { "pic": pic, "name": name_lbl, "kills": kills_lbl }
+	_rows[id] = { "pic": pic, "name": name_lbl, "zone": zone_lbl, "kills": kills_lbl }
 
 
 func _zone_text(id: String) -> String:
@@ -64,7 +64,7 @@ func _zone_text(id: String) -> String:
 		if str(zone.get("boss", "")) == id or (zone.get("enemies", []) as Array).has(id):
 			names.append(str(zone.get("name", "")).capitalize())
 	if names.size() > 2:
-		return "%s and %d more zones" % [names[0], names.size() - 1]
+		return Loc.t("%s and %d more zones") % [names[0], names.size() - 1]
 	return ", ".join(names)
 
 
@@ -93,19 +93,20 @@ func refresh() -> void:
 			seen += 1
 		# Unmet enemies are a dark shape, so the list shows what is still out there.
 		(r["pic"] as TextureRect).modulate = Color.WHITE if known else Color(0.0, 0.0, 0.0, 0.75)
+		(r["zone"] as Label).text = _zone_text(id)
 		var name_lbl: Label = r["name"] as Label
 		name_lbl.text = "%s | %s" % [str(def.get("name", "")), str(def.get("element", ""))] if known else "???"
 		name_lbl.add_theme_color_override("font_color", GameData.get_element_color(str(def.get("element", ""))) if known else Color(0.55, 0.53, 0.65))
 		var kills_lbl: Label = r["kills"] as Label
 		if reached >= tiers.size():
-			kills_lbl.text = "%d kills | Tier %d/%d COMPLETE" % [kills, reached, tiers.size()]
+			kills_lbl.text = Loc.t("%d kills | Tier %d/%d COMPLETE") % [kills, reached, tiers.size()]
 		else:
 			var next: Dictionary = tiers[reached]
-			kills_lbl.text = "%d / %d kills | Tier %d/%d | +%d Dia" % [kills, int(next["kills"]), reached, tiers.size(), int(next["reward_dia"])]
+			kills_lbl.text = Loc.t("%d / %d kills | Tier %d/%d | +%d Dia") % [kills, int(next["kills"]), reached, tiers.size(), int(next["reward_dia"])]
 		kills_lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if reached > BestiarySystem.tier_claimed(_state, id) else Color(0.96, 0.97, 1.0))
-	_lbl_total.text = "Found %d / %d" % [seen, _rows.size()]
+	_lbl_total.text = Loc.t("Found %d / %d") % [seen, _rows.size()]
 	var dia: int = BestiarySystem.claimable_dia(_state)
-	_btn_claim.text = "CLAIM +%d Dia" % dia if dia > 0 else "NOTHING YET"
+	_btn_claim.text = Loc.t("CLAIM +%d Dia") % dia if dia > 0 else "NOTHING YET"
 	_btn_claim.disabled = dia <= 0
 
 
@@ -113,7 +114,7 @@ func claim_all() -> void:
 	var dia: int = BestiarySystem.claim_all(_state)
 	if dia <= 0:
 		return
-	hud.show_toast("Bestiary +%d Dia!" % dia)
+	hud.show_toast(Loc.t("Bestiary +%d Dia!") % dia)
 	hud.play_sfx("level_up")
 	EventBus.currency_changed.emit()
 	EventBus.quests_changed.emit()

@@ -39,7 +39,7 @@ func rebuild() -> void:
 		var target: int = int(q.get("target", 1))
 		var r_type: String = str(q.get("reward_type", "diamonds"))
 		var r_amt: int = int(q.get("reward_amount", 0))
-		var r_unit: String = "Dia" if r_type == "diamonds" else ("G" if r_type == "gold" else "Shd")
+		var r_unit: String = _reward_unit(r_type)
 
 		var row := _kit.make_card()
 		var hbox := HBoxContainer.new()
@@ -52,11 +52,11 @@ func rebuild() -> void:
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 9)
 		title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
-		title.text = "%s  (%d/%d)" % [str(q.get("title", "")), mini(cur, target), target]
+		title.text = "%s  (%d/%d)" % [Loc.t(str(q.get("title", ""))), mini(cur, target), target]
 		var desc := Label.new()
 		desc.add_theme_font_size_override("font_size", 8)
 		desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
-		desc.text = "%s | +%d %s" % [str(q.get("desc", "")), r_amt, r_unit]
+		desc.text = "%s | +%d %s" % [Loc.t(str(q.get("desc", ""))), r_amt, r_unit]
 		info.add_child(title)
 		info.add_child(desc)
 		hbox.add_child(info)
@@ -68,6 +68,10 @@ func rebuild() -> void:
 		hbox.add_child(btn)
 		quest_page.add_child(row)
 		_quest_rows[qid] = { "def": q, "title": title, "btn": btn }
+
+
+static func _reward_unit(reward_type: String) -> String:
+	return "Dia" if reward_type == "diamonds" else ("G" if reward_type == "gold" else "Shd")
 
 
 func _add_challenge_row(page: VBoxContainer, title_text: String, desc: Label, on_open: Callable) -> Button:
@@ -91,12 +95,12 @@ func _add_challenge_row(page: VBoxContainer, title_text: String, desc: Label, on
 func _update_challenges() -> void:
 	RiftSystem.ensure_week(_state, DailySystem.now_unix(), SupabaseClient.is_enabled())
 	if RiftSystem.is_unlocked(_state):
-		_lbl_rift.text = "%s | best %d / %d layers" % [str(RiftSystem.rule_for(_state.rift_week).get("name", "")), _state.rift_best, RiftSystem.max_layers()]
+		_lbl_rift.text = Loc.t("%s | best %d / %d layers") % [str(RiftSystem.rule_for(_state.rift_week).get("name", "")), _state.rift_best, RiftSystem.max_layers()]
 	else:
-		_lbl_rift.text = "Unlocks at Stage %d" % RiftSystem.unlock_stage()
+		_lbl_rift.text = Loc.t("Unlocks at Stage %d") % RiftSystem.unlock_stage()
 	_btn_rift.disabled = not RiftSystem.is_unlocked(_state)
 	var dia: int = BestiarySystem.claimable_dia(_state)
-	_lbl_bestiary.text = "+%d Dia ready" % dia if dia > 0 else "%d reward tiers reached" % BestiarySystem.total_tiers(_state)
+	_lbl_bestiary.text = Loc.t("+%d Dia ready") % dia if dia > 0 else Loc.t("%d reward tiers reached") % BestiarySystem.total_tiers(_state)
 	_lbl_bestiary.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if dia > 0 else Color(0.71, 0.69, 0.79))
 
 
@@ -138,16 +142,16 @@ func _update_daily_row(id: String) -> void:
 		var ls: Dictionary = DailySystem.login_status(_state, DailySystem.now_unix())
 		claimable = bool(ls.get("claimable", false))
 		claimed = not claimable
-		title.text = "Login Streak  (Day %d)" % (int(ls.get("streak", 0)) if claimable else _state.login_streak)
-		desc.text = ("Come back daily | +%d Dia" % int(ls.get("reward_dia", 0))) if claimable else "Claimed today | streak resets after a missed day"
+		title.text = Loc.t("Login Streak  (Day %d)") % (int(ls.get("streak", 0)) if claimable else _state.login_streak)
+		desc.text = (Loc.t("Come back daily | +%d Dia") % int(ls.get("reward_dia", 0))) if claimable else "Claimed today | streak resets after a missed day"
 	else:
 		var def: Dictionary = r["def"] as Dictionary
 		var cur: int = DailySystem.get_progress(_state, str(def.get("metric", "")))
 		var target: int = int(def.get("target", 1))
 		claimed = DailySystem.is_claimed(_state, id)
 		claimable = DailySystem.is_claimable(_state, def)
-		title.text = "%s  (%d/%d)" % [str(def.get("title", "")), mini(cur, target), target]
-		desc.text = "%s | +%d Dia" % [str(def.get("desc", "")), int(def.get("reward_dia", 0))]
+		title.text = "%s  (%d/%d)" % [Loc.t(str(def.get("title", ""))), mini(cur, target), target]
+		desc.text = "%s | +%d Dia" % [Loc.t(str(def.get("desc", ""))), int(def.get("reward_dia", 0))]
 	title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
 	btn.text = "DONE" if claimed else ("CLAIM" if claimable else "...")
 	btn.disabled = not claimable or hud.rpc_in_flight
@@ -183,11 +187,11 @@ func _on_rpc_daily_done(res: Dictionary, id: String) -> void:
 
 func _after_daily_claim(id: String, res: Dictionary) -> void:
 	if bool(res.get("ok", false)):
-		var extra: String = (" (Day %d)" % int(res.get("streak", 1))) if id == DailySystem.LOGIN_ID else ""
-		hud.show_toast("Daily +%d Dia%s!" % [int(res.get("reward_dia", 0)), extra])
+		var extra: String = (Loc.t(" (Day %d)") % int(res.get("streak", 1))) if id == DailySystem.LOGIN_ID else ""
+		hud.show_toast(Loc.t("Daily +%d Dia%s!") % [int(res.get("reward_dia", 0)), extra])
 		hud.play_sfx("level_up")
 	else:
-		hud.show_toast("Daily claim failed: %s" % str(res.get("error", "ERR")))
+		hud.show_toast(Loc.t("Daily claim failed: %s") % str(res.get("error", "ERR")))
 	hud.refresh_currencies()
 	hud.summon_tab.refresh_buttons()
 	refresh()
@@ -215,7 +219,7 @@ func refresh() -> void:
 		var target: int = int(q.get("target", 1))
 		var title: Label = r["title"] as Label
 		title.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if claimable else Color(0.96, 0.97, 1.0))
-		title.text = "%s  (%d/%d)" % [str(q.get("title", "")), mini(cur, target), target]
+		title.text = "%s  (%d/%d)" % [Loc.t(str(q.get("title", ""))), mini(cur, target), target]
 		var btn: Button = r["btn"] as Button
 		btn.text = "DONE" if claimed else ("CLAIM" if claimable else "...")
 		btn.disabled = not claimable
@@ -224,7 +228,7 @@ func refresh() -> void:
 func _on_claim_quest(qid: String) -> void:
 	var res: Dictionary = QuestSystem.claim_quest(_state, qid)
 	if bool(res["ok"]):
-		hud.show_toast("Claimed +%d %s!" % [int(res["reward_amount"]), str(res["reward_type"]).capitalize()])
+		hud.show_toast(Loc.t("Claimed +%d %s!") % [int(res["reward_amount"]), _reward_unit(str(res["reward_type"]))])
 		hud.refresh_currencies()
 		hud.hero_tab.refresh()
 		rebuild()

@@ -63,5 +63,5 @@ static func format_duration(seconds: int) -> String:
 	var hrs: int = int(s / 3600)
 	var mins: int = int((s % 3600) / 60)
 	if hrs > 0:
-		return "%dh %dm" % [hrs, mins]
+		return Loc.t("%dh %dm") % [hrs, mins]
 	return "%dm" % maxi(1, mins)

@@ -84,7 +84,7 @@ func play_tag(tag_name: String, force_restart: bool = false) -> void:
 
 func play_attack() -> void:
 	_attack_toggle = not _attack_toggle
-	_lunge = 5.0
+	_lunge = 0.0 if GameSettings.reduce_motion else 5.0
 	play_tag("attack_1" if _attack_toggle else "attack_2", true)
 
 

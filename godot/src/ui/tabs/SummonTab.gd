@@ -2,7 +2,9 @@ class_name SummonTab
 extends HudPart
 ## SUMMON tab: weapon and skill pulls, local or through the server.
 
-var _last_pull_text: String = "Pull weapons or skills to expand your build."
+const NO_PULL_TEXT: String = "Pull weapons or skills to expand your build."
+
+var _last_pull_text: String = NO_PULL_TEXT
 var _lbl_last_pull: Label
 var _btn_w1: Button
 var _btn_w10: Button
@@ -55,7 +57,7 @@ func build() -> void:
 	s_desc.add_theme_font_size_override("font_size", 8)
 	s_desc.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 	s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s_desc.text = "%d skills. Duplicates level up (max Lv.%d); extras give +%d Shards." % [GameData.get_skills().size(), GameState.MAX_SKILL_LEVEL, GameState.SKILL_OVERFLOW_SHARDS]
+	s_desc.text = Loc.t("%d skills. Duplicates level up (max Lv.%d); extras give +%d Shards.") % [GameData.get_skills().size(), GameState.MAX_SKILL_LEVEL, GameState.SKILL_OVERFLOW_SHARDS]
 	var s_btns := HBoxContainer.new()
 	s_btns.add_theme_constant_override("separation", 6)
 	_btn_s1 = _kit.make_btn("PULL x1 (15 Dia)", Vector2(0, 26), 8)
@@ -79,6 +81,13 @@ func build() -> void:
 	_lbl_last_pull.text = _last_pull_text
 	r_card.add_child(_lbl_last_pull)
 	summon_page.add_child(r_card)
+
+
+## The summary was written in the old language.
+func on_language_changed() -> void:
+	_last_pull_text = NO_PULL_TEXT
+	build()
+	refresh_buttons()
 
 
 func summon_weapons(count: int) -> void:
@@ -119,7 +128,7 @@ func _on_rpc_summon_done(res: Dictionary, kind: String, count: int) -> void:
 	hud.rpc_in_flight = false
 	if not bool(res.get("ok", false)):
 		var err: String = str(res.get("error", "ERR"))
-		hud.show_toast("Not enough Diamonds!" if err == "INSUFFICIENT_DIAMONDS" else "Summon failed: %s" % err)
+		hud.show_toast("Not enough Diamonds!" if err == "INSUFFICIENT_DIAMONDS" else Loc.t("Summon failed: %s") % err)
 		refresh_buttons()
 		return
 	var results: Dictionary = res.get("results", {}) as Dictionary
@@ -135,7 +144,7 @@ func _apply_weapon_summon_summary(count: int, results: Dictionary) -> void:
 	for wid in results.keys():
 		var w: Dictionary = GameData.get_weapon(str(wid))
 		parts.append("%s x%d" % [str(w.get("rarity", wid)), int(results[wid])])
-	_last_pull_text = "Weapon Pull (x%d): %s" % [count, ", ".join(parts)]
+	_last_pull_text = Loc.t("Weapon Pull (x%d): %s") % [count, ", ".join(parts)]
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
 	hud.summon_popup.play("weapon", count, hud.summon_popup.weapon_items(results), "")
@@ -151,12 +160,12 @@ func _apply_skill_summon_summary(count: int, results: Dictionary, overflow_shard
 	for sid in results.keys():
 		var sk: Dictionary = GameData.get_skill(str(sid))
 		parts.append("%s x%d" % [str(sk.get("name", sid)), int(results[sid])])
-	_last_pull_text = "Skill Pull (x%d): %s" % [count, ", ".join(parts)]
+	_last_pull_text = Loc.t("Skill Pull (x%d): %s") % [count, ", ".join(parts)]
 	if overflow_shards > 0:
-		_last_pull_text += " | MAX skills -> +%d Shards" % overflow_shards
+		_last_pull_text += Loc.t(" | MAX skills -> +%d Shards") % overflow_shards
 	if _lbl_last_pull != null:
 		_lbl_last_pull.text = _last_pull_text
-	hud.summon_popup.play("skill", count, hud.summon_popup.skill_items(results), ("MAX skills -> +%d Shards" % overflow_shards) if overflow_shards > 0 else "")
+	hud.summon_popup.play("skill", count, hud.summon_popup.skill_items(results), (Loc.t("MAX skills -> +%d Shards") % overflow_shards) if overflow_shards > 0 else "")
 	hud.refresh_currencies()
 	refresh_buttons()
 	hud.refresh_tab_badges()

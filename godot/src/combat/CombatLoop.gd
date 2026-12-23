@@ -250,7 +250,7 @@ func step(delta: float) -> void:
 		# Always draw the offsets so the RNG stream (and so every seeded run) is the
 		# same whether or not the player turned screen shake off.
 		var shake := Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.5, 1.5))
-		position = _base_pos + (shake if GameSettings.screen_shake else Vector2.ZERO)
+		position = _base_pos + (shake if GameSettings.screen_shake and not GameSettings.reduce_motion else Vector2.ZERO)
 	else:
 		position = _base_pos
 
@@ -371,7 +371,7 @@ func start_boss_fight() -> bool:
 	if is_boss_like_mode():
 		return false
 	if not is_wave_cleared():
-		EventBus.toast_message.emit("Clear the wave first! (%d/%d)" % [state.wave_kills, StatCalc.stage_wave_quota(state.stage)])
+		EventBus.toast_message.emit(Loc.t("Clear the wave first! (%d/%d)") % [state.wave_kills, StatCalc.stage_wave_quota(state.stage)])
 		return false
 	enemy_pool.release_all()
 	mode = MODE_BOSS
@@ -415,13 +415,13 @@ func start_promotion_trial() -> bool:
 		mode = MODE_FARMING
 		_promo_target_rank = -1
 		return false
-	actor.enemy_name = "%s TRIAL" % rank_name.to_upper()
+	actor.enemy_name = Loc.t("%s TRIAL") % rank_name.to_upper()
 	boss_ctrl.start(actor, GameData.get_boss_time_limit())
 	state.hero_hp = StatCalc.max_hp(state)
 	EventBus.mode_changed.emit(mode)
 	EventBus.boss_hp_changed.emit(actor.hp, actor.max_hp, actor.enemy_name)
 	EventBus.boss_timer_changed.emit(boss_ctrl.time_remaining, boss_ctrl.time_limit)
-	EventBus.toast_message.emit("PROMO TRIAL: %s!" % rank_name.to_upper())
+	EventBus.toast_message.emit(Loc.t("PROMO TRIAL: %s!") % rank_name.to_upper())
 	_play_sfx("boss_horn")
 	return true
 
@@ -455,7 +455,7 @@ func _spawn_rift_layer(x: float) -> bool:
 	var actor: EnemyActor = enemy_pool.spawn(str(rift_rule.get("boss", "stone_warden")), RiftSystem.layer_hp(state, layer), RiftSystem.layer_atk(state, layer), BigNumber.zero(), BigNumber.zero(), Vector2(x, GROUND_Y))
 	if actor == null:
 		return false
-	actor.enemy_name = "LAYER %d" % layer
+	actor.enemy_name = Loc.t("LAYER %d") % layer
 	actor.attack_interval /= float(rift_rule.get("foe_haste", 1.0))
 	boss_ctrl.active_boss = actor
 	boss_ctrl.boss_name = actor.enemy_name
@@ -471,7 +471,7 @@ func _advance_rift() -> void:
 	rift_layers += 1
 	var pos: Vector2 = boss_ctrl.active_boss.position
 	vfx_pool.play("aura", pos + Vector2(0, -20.0), Color(0.91, 0.42, 0.89), 1.3)
-	dmg_pool.spawn_text(pos + Vector2(0, -56), "LAYER %d BROKEN" % rift_layers, Color(0.99, 0.89, 0.49), 12)
+	dmg_pool.spawn_text(pos + Vector2(0, -56), Loc.t("LAYER %d BROKEN") % rift_layers, Color(0.99, 0.89, 0.49), 12)
 	_play_sfx("boss_clear")
 	if rift_layers >= RiftSystem.max_layers() or not _spawn_rift_layer(pos.x):
 		_finish_rift()
@@ -479,7 +479,7 @@ func _advance_rift() -> void:
 
 func _finish_rift() -> void:
 	boss_ctrl.clear()
-	EventBus.toast_message.emit("RIFT CLOSED: %d layer%s broken" % [rift_layers, "" if rift_layers == 1 else "s"])
+	EventBus.toast_message.emit((Loc.t("RIFT CLOSED: %d layer broken") if rift_layers == 1 else Loc.t("RIFT CLOSED: %d layers broken")) % rift_layers)
 	EventBus.rift_finished.emit(_rift_week, rift_layers)
 	_enter_farming(true)
 
@@ -676,21 +676,21 @@ func _apply_damage_to_enemy(target: EnemyActor, dmg: BigNumber, is_crit: bool, i
 	if is_exec:
 		col = Color(0.91, 0.42, 0.89)
 		sz = 13
-		prefix = "EXEC "
+		prefix = Loc.t("EXEC ")
 	elif is_skill:
 		col = Color(0.988, 0.894, 0.494)
 		sz = 12
 		prefix = "!" if is_crit else ""
 		if el_mult > 1.0:
 			sz = 13
-			prefix = "WEAK " + prefix
+			prefix = Loc.t("WEAK ") + prefix
 		elif el_mult < 1.0:
 			col = Color(0.62, 0.6, 0.72)
-			prefix = "RESIST " + prefix
+			prefix = Loc.t("RESIST ") + prefix
 	elif is_crit:
 		col = Color(0.95, 0.49, 0.24)
 		sz = 12
-		prefix = "CRIT "
+		prefix = Loc.t("CRIT ")
 	if GameSettings.damage_numbers:
 		dmg_pool.spawn_text(target.get_hit_center(), prefix + dmg.format(1), col, sz)
 
@@ -722,7 +722,7 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 	if lv_up > 0:
 		state.hero_hp = StatCalc.max_hp(state)
 		vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color(0.99, 0.89, 0.49), 1.1)
-		EventBus.toast_message.emit("LEVEL UP! Lv.%d (+%d PTS)" % [state.level, lv_up * GameState.GROWTH_POINTS_PER_LEVEL])
+		EventBus.toast_message.emit(Loc.t("LEVEL UP! Lv.%d (+%d PTS)") % [state.level, lv_up * GameState.GROWTH_POINTS_PER_LEVEL])
 		EventBus.stats_changed.emit()
 		_play_sfx("level_up")
 
@@ -768,7 +768,7 @@ func _handle_boss_victory() -> void:
 	_play_sfx("boss_clear")
 	_roll_stage_drop(Vector2(240.0, GROUND_Y - 24.0), true)
 
-	EventBus.toast_message.emit(("BOSS CLEARED! Stage %d (+20 Dia)" if first_clear else "BOSS CLEARED! Stage %d") % state.stage)
+	EventBus.toast_message.emit((Loc.t("BOSS CLEARED! Stage %d (+20 Dia)") if first_clear else Loc.t("BOSS CLEARED! Stage %d")) % state.stage)
 	EventBus.stage_changed.emit(state.stage, GameData.get_zone_name(state.stage))
 	EventBus.currency_changed.emit()
 	EventBus.exp_changed.emit(state.level, state.exp, StatCalc.level_exp_req(state.level))
@@ -793,7 +793,7 @@ func _handle_promo_victory() -> void:
 	state.hero_hp = StatCalc.max_hp(state)
 	_transition_timer = 0.6
 	vfx_pool.play("aura", Vector2(HERO_X, GROUND_Y - 12.0), Color.from_string(str(pdef.get("color", "#fce47e")), Color.WHITE), 1.3)
-	EventBus.toast_message.emit("PROMOTED: %s! (%dx +%d Dia)" % [str(pdef.get("name", "")).to_upper(), int(round(float(pdef.get("stat_mult", 1.0)))), int(round(dia_reward))])
+	EventBus.toast_message.emit(Loc.t("PROMOTED: %s! (%dx +%d Dia)") % [str(pdef.get("name", "")).to_upper(), int(round(float(pdef.get("stat_mult", 1.0)))), int(round(dia_reward))])
 	EventBus.currency_changed.emit()
 	EventBus.stats_changed.emit()
 	EventBus.quests_changed.emit()
@@ -812,8 +812,8 @@ func _roll_stage_drop(pos: Vector2, is_boss_bonus: bool) -> String:
 			state.add_weapon_copies(drop_id, 1)
 			var wdef: Dictionary = GameData.get_weapon(drop_id)
 			var wname: String = str(wdef.get("name", drop_id))
-			dmg_pool.spawn_text(pos + Vector2(0, -18), "DROP: %s!" % wname, Color(0.99, 0.89, 0.49), 9)
-			EventBus.toast_message.emit("DROP: %s!" % wname)
+			dmg_pool.spawn_text(pos + Vector2(0, -18), Loc.t("DROP: %s!") % wname, Color(0.99, 0.89, 0.49), 9)
+			EventBus.toast_message.emit(Loc.t("DROP: %s!") % wname)
 			EventBus.equipment_changed.emit()
 			_play_sfx("summon")
 			return drop_id
