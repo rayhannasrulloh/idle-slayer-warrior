@@ -586,8 +586,11 @@ msgstr " | Skill MAX -> +%d Shard"
 msgid "MAX skills -> +%d Shards"
 msgstr "Skill MAX -> +%d Shard"
 
-msgid "Clear the wave first! (%d/%d)"
-msgstr "Habisi gelombang dulu! (%d/%d)"
+msgid "Boss fight after this wave (%d/%d)"
+msgstr "Lawan boss setelah gelombang ini (%d/%d)"
+
+msgid "Boss fight cancelled"
+msgstr "Lawan boss dibatalkan"
 
 msgid "%s TRIAL"
 msgstr "UJIAN %s"

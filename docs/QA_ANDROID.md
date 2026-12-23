@@ -21,7 +21,7 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 5 | Pause/resume save | Home button mid-fight, swipe the app away, reopen | Progress kept (at most ~10 s lost) | Pass (Home, then force-stop) |
 | 6 | BGM loop | Leave the game running 30 s with BGM on | Music loops every 8 s with no cut at ~3 s | Not run: needs ears |
 | 7 | Audio toggles | RANK → SFX/BGM off, restart app | Settings persist | Pass (SFX) |
-| 8 | Boss gate | Before the wave is full, tap BOSS | Button is dimmed; toast "Clear the wave first!" | Pass |
+| 8 | Boss gate | Before the wave is full, tap BOSS | Button turns green; the boss starts when the wave is full. Tapping again cancels | (changed after v0.4.0) |
 | 9 | Cloud sync | RANK → SYNC NOW, then reinstall or open on Web with the same account | Status SYNCED; progress restored | Partly: SYNCED; restore not tried |
 | 10 | Performance | Farm 5 min on the Quest tab | No visible stutter; tapping CLAIM always works | Partly: 1 min on the QUEST tab, no drops; CLAIM not tapped |
 | 11 | Rotation | Rotate the phone | Stays portrait | Not run (window is locked to portrait) |

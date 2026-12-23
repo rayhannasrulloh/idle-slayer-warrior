@@ -210,7 +210,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 - **QUEST tab:** a DAILY section (login streak + 5 dailies) above the MILESTONES list.
 - **Cloud popup:** an ACCOUNT section (email, *Secure account*, *Sign in (other device)*, code + *Verify*). Signing in warns that it replaces this device's progress.
 - **Feedback:**
-  - A toast line for important events (boss, drop, level up, promotion, errors such as "Clear the wave first!").
+  - A toast line for important events (boss, drop, level up, promotion, errors such as "Not enough Diamonds!").
   - Floating numbers for combat (can be turned off).
   - A short camera shake on big hits (can be turned off).
   - A TIP banner under the toast line for first-session tips, with the related button pulsing.
@@ -229,7 +229,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
   - In cloud mode, the newer save wins and the player sees a "Cloud save synced!" toast.
 - **Honest UI:**
   - Show real numbers (BigNumber suffixes K, M, B, T, Qa, Qi, Sx, then aa, ab, …, or scientific `1.23e4` if the player prefers) and real growth rates (for example "Base ATK … (+10, +5.5%/lv)").
-  - Disable buttons that cannot act: the BOSS button stays dim until the wave is full, and the TRIAL button is disabled during fights.
+  - Disable buttons that cannot act: the BOSS button stays dim until the wave is full (an early tap is kept and turns it green), and the TRIAL button is disabled during fights.
 - **Typography:** one pixel font, *VCR OSD Mono*, in small sizes (7–12 px). Key text gets a dark outline. Gold `#FCE47E` is for headings and the stage banner, moonwhite is for body text, and steel grey is for secondary text.
 - **Colors with meaning:**
   - HP is crimson, MP is azure, EXP is amber gold; the wave bar is moss green.

@@ -65,6 +65,7 @@ var _initialized: bool = false
 var _kills_this_session: int = 0
 var _skills_cast_count: Dictionary = {}
 var _promo_target_rank: int = -1
+var boss_queued: bool = false  # BOSS was tapped before the wave was cleared
 var kill_streak: int = 0
 var rift_rule: Dictionary = {}  # the active rule; empty outside the Rift
 var rift_layers: int = 0        # layers broken in the current or last attempt
@@ -109,6 +110,7 @@ func initialize(target_state: GameState, enable_saves: bool = true) -> void:
 		state.hero_hp = max_hp_val
 	state.hero_mp = clampf(state.hero_mp, 0.0, max_mp_val)
 
+	boss_queued = false
 	_init_skill_runtime()
 	_initialized = true
 	if not EventBus.state_reloaded.is_connected(_on_state_reloaded):
@@ -365,14 +367,29 @@ func is_wave_cleared() -> bool:
 	return state != null and state.wave_kills >= StatCalc.stage_wave_quota(state.stage)
 
 
+## The BOSS button. An early tap is remembered and the fight starts as soon as
+## the wave is cleared; tapping again takes it back.
+func request_boss() -> void:
+	if state == null or is_boss_like_mode():
+		return
+	if is_wave_cleared():
+		start_boss_fight()
+		return
+	boss_queued = not boss_queued
+	var quota: int = StatCalc.stage_wave_quota(state.stage)
+	if boss_queued:
+		EventBus.toast_message.emit(Loc.t("Boss fight after this wave (%d/%d)") % [state.wave_kills, quota])
+	else:
+		EventBus.toast_message.emit("Boss fight cancelled")
+	EventBus.wave_progress_changed.emit(state.wave_kills, quota)
+
+
 ## The stage boss unlocks once the wave quota is cleared (manual and auto alike).
 ## wave_kills stays full after a failed attempt, so retrying is immediate.
 func start_boss_fight() -> bool:
-	if is_boss_like_mode():
+	if is_boss_like_mode() or not is_wave_cleared():
 		return false
-	if not is_wave_cleared():
-		EventBus.toast_message.emit(Loc.t("Clear the wave first! (%d/%d)") % [state.wave_kills, StatCalc.stage_wave_quota(state.stage)])
-		return false
+	boss_queued = false
 	enemy_pool.release_all()
 	mode = MODE_BOSS
 	_promo_target_rank = -1
@@ -404,6 +421,7 @@ func start_promotion_trial() -> bool:
 	var next_def: Dictionary = state.get_next_promotion_def()
 	var next_rank: int = int(next_def.get("rank", state.promotion_rank + 1))
 	var rank_name: String = str(next_def.get("name", "Next"))
+	boss_queued = false
 	enemy_pool.release_all()
 	mode = MODE_PROMO_TRIAL
 	_promo_target_rank = next_rank
@@ -435,6 +453,7 @@ func start_rift(now: int) -> bool:
 	rift_rule = RiftSystem.rule_for(_rift_week)
 	rift_layers = 0
 	_promo_target_rank = -1
+	boss_queued = false
 	mode = MODE_RIFT
 	if not _spawn_rift_layer(288.0):
 		_enter_farming(false)
@@ -733,7 +752,7 @@ func _on_mob_killed(actor: EnemyActor) -> void:
 	if StatCalc.unlocked_skill_slots(state) != prev_unlocked:
 		refresh_skills()
 
-	if mode == MODE_FARMING and state.auto_boss and state.wave_kills >= quota:
+	if mode == MODE_FARMING and (state.auto_boss or boss_queued) and state.wave_kills >= quota:
 		start_boss_fight()
 
 
@@ -849,6 +868,7 @@ func _handle_hero_defeat() -> void:
 		boss_ctrl.clear()
 		EventBus.toast_message.emit("Defeated! Upgrade & retry boss.")
 	else:
+		boss_queued = false  # do not walk a hero who just fell into a boss
 		EventBus.toast_message.emit("Recovered! Back to battle.")
 	_enter_farming(true)
 

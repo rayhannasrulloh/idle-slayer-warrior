@@ -1104,6 +1104,34 @@ func _test_combat_loop_and_pools() -> void:
 	st.wave_kills = 0
 	loop.call("initialize", st, false)
 	_assert(not bool(loop.call("start_boss_fight")), "boss stays locked until the wave quota is cleared")
+
+	# An early BOSS tap waits for the end of the wave.
+	loop.call("request_boss")
+	_assert(bool(loop.get("boss_queued")) and str(loop.get("mode")) == mode_farming, "an early BOSS tap is remembered, not started")
+	loop.call("request_boss")
+	_assert(not bool(loop.get("boss_queued")), "a second tap takes it back")
+	loop.call("request_boss")
+	loop.call("_handle_hero_defeat")
+	_assert(not bool(loop.get("boss_queued")), "a defeat while farming forgets the tap")
+	st.auto_boss = false
+	st.enhance_levels["atk"] = 400
+	st.enhance_levels["hp"] = 400
+	loop.call("request_boss")
+	for _t in range(2000):
+		loop.call("step", 0.05)
+		if str(loop.get("mode")) != mode_farming:
+			break
+	_assert_eq(str(loop.get("mode")), mode_boss, "the remembered tap starts the boss when the wave is cleared")
+	_assert(not bool(loop.get("boss_queued")), "the tap counts for one fight")
+	st.enhance_levels["atk"] = 0
+	st.enhance_levels["hp"] = 0
+	st.stage = 30
+	st.wave_kills = 0
+	loop.call("initialize", st, false)
+	loop.call("request_boss")
+	_assert(bool(loop.call("start_promotion_trial")) and not bool(loop.get("boss_queued")), "a promotion trial replaces the remembered tap")
+	loop.call("initialize", st, false)
+
 	st.wave_kills = StatCalc.stage_wave_quota(st.stage)
 	_assert(bool(loop.call("start_boss_fight")), "start_boss_fight enters BOSS_FIGHT")
 	_assert_eq(str(loop.get("mode")), mode_boss, "mode is BOSS_FIGHT")
@@ -1701,7 +1729,7 @@ func _test_languages_fit() -> void:
 			banner.set("_hint_id", "")
 			(banner.get("_hint_panel") as Control).visible = false
 		# The longest messages of the toast line.
-		for msg: String in ["Your cloud save has not reached the unlock stage yet.", "This run already ascended. Loading your cloud save...", "Ember tree updated from the cloud. Try again.", "Trial failed! Grow stronger & retry.", "LOCAL_ONLY: configure godot/config.gd"]:
+		for msg: String in ["Your cloud save has not reached the unlock stage yet.", "This run already ascended. Loading your cloud save...", "Ember tree updated from the cloud. Try again.", "Trial failed! Grow stronger & retry.", "Boss fight cancelled", "LOCAL_ONLY: configure godot/config.gd"]:
 			hud.call("show_toast", msg)
 			await _assert_fits(scene, "%s toast" % lang)
 		(hud.get("_lbl_toast") as Label).visible = false

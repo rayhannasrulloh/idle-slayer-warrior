@@ -118,7 +118,7 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
   - adds `+1 wave_kills`, capped at the quota;
   - rolls drops (§4.6).
 - **Wave quota:** `clamp(5 + floor((stage-1)/15), 5, 14)` kills.
-- **Stage boss.** Available only once the wave quota is full; this applies to both the BOSS button and AUTO. The fight:
+- **Stage boss.** Available only once the wave quota is full; this applies to both the BOSS button and AUTO. An earlier tap on BOSS is remembered (`request_boss`, `boss_queued`, not saved) and starts the fight when the quota fills; a second tap, a defeat, a trial or a Rift clears it. The fight:
   - uses the zone boss, `boss_hp(stage)` and `boss_atk(stage)`, and a 30 s time limit;
   - heals the hero fully at the start.
   - **Win:**

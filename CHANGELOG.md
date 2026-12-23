@@ -4,6 +4,9 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **An early tap on BOSS counts.** Tapping BOSS before the wave is cleared used to do nothing. Now the button turns green and the fight starts as soon as the wave is done. Tap again to cancel.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

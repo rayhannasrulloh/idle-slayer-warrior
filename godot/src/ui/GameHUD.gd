@@ -258,7 +258,7 @@ func _on_skill_slot_gui_input(event: InputEvent, slot_idx: int) -> void:
 func _on_boss_pressed() -> void:
 	hint_banner.complete_for("boss")
 	if _combat != null:
-		_combat.start_boss_fight()
+		_combat.request_boss()
 
 
 func _on_auto_pressed() -> void:
@@ -417,8 +417,13 @@ func _on_wave_changed(kills: int, quota: int) -> void:
 	_bar_wave_fill.color = Color(0.31, 0.53, 0.31, 1.0)
 	_bar_wave_fill.anchor_right = r
 	_lbl_wave.text = Loc.t("WAVE %d / %d") % [kills, quota]
-	# Boss unlocks after the wave quota; dim the button until then.
-	btn_boss.modulate = Color(1.0, 0.92, 0.52) if kills >= quota else Color(0.62, 0.6, 0.72)
+	# Dim until the wave quota is full, green while an early tap is waiting.
+	if kills >= quota:
+		btn_boss.modulate = Color(1.0, 0.92, 0.52)
+	elif _combat != null and _combat.boss_queued:
+		btn_boss.modulate = Color(0.56, 1.0, 0.56)
+	else:
+		btn_boss.modulate = Color(0.62, 0.6, 0.72)
 
 
 func _on_mode_changed(new_mode: String) -> void:
