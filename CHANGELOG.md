@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 - **Bahasa Indonesia.** The whole game can be played in Indonesian or English. The first start follows the device language; switch any time in RANK (Settings). Names of zones, monsters, weapons, skills and ranks stay the same in both.
 - **Reduce motion.** A setting that turns off particles, cloud drift, lightning, knockback, camera shake and the hero's step into each swing. It does not change fights.
