@@ -55,6 +55,12 @@ func build() -> void:
 		sub.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 		info.add_child(title)
 		info.add_child(sub)
+		var trait_def: Dictionary = GameData.get_weapon_trait(wid)
+		var trait_lbl := Label.new()
+		trait_lbl.add_theme_font_size_override("font_size", 8)
+		trait_lbl.add_theme_color_override("font_color", Color(0.56, 0.90, 0.56))
+		trait_lbl.text = "%s: %s" % [str(trait_def.get("name", "")), str(trait_def.get("desc", ""))]
+		info.add_child(trait_lbl)
 		top.add_child(info)
 
 		var actions := HBoxContainer.new()

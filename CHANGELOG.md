@@ -6,12 +6,17 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ### Added
 - **Ascension.** From Stage 100, trade the current run for Soul Embers in the new ASCENSION card of the HERO tab. Stage, Gold and Gold enhancements reset; level, rank, weapons, skills, Shards, Diamonds, quests and best stage stay. The confirmation page lists both and its button stays locked for a moment, so a mistap cannot ascend.
+- **Six new skills (14 in total).** Windshear Fan and Falling Talon are the first damaging Gale skills, so every zone now has a counter. Hoarfrost Ring delays enemy attacks, Storm Brand makes a target take more damage, Still Waters restores MP faster and Ember Mending heals when HP is low.
+- **Every skill has its own icon.** Skills no longer borrow weapon and menu icons. Square frames are cast, round ones are passive, and the background shows the element.
+- **Weapon traits.** Each rarity has one small effect while equipped, for example +15% boss damage on Legendary or a stronger cleave on Epic, so the weapon with the most ATK is not always the best one.
+- Cloud: skill summons roll on the new pool (migration `0010_skills_v040.sql`); older app versions keep their eight skills. **Run the migration before deploying this version.**
 - **Ember tree:** 7 permanent nodes in 3 branches, for damage and HP, boss damage, Gold, EXP, Shards, a later start stage and up to 12 h of offline time.
 - The leaderboard shows how often a player ascended. Sorting still uses the lifetime best stage.
 - Cloud: Embers belong to a server ledger (migration `0009_ascension.sql`). Editing them in a save has no effect, and one run is paid once even if an answer gets lost or a second device still plays the old run. **Run the migration before deploying this version.**
 - Internal: `AscensionSystem`, `data/ascension.json` and an Ascension profile in the balance simulator with its own 16-seed CI gate. `scripts/test_migrations.mjs` runs every migration on an in-memory Postgres and checks the server rules, also in CI.
 
 ### Changed
+- Enemies in Frostfang Pass, Stormspire Heights and the Abyssal Throne have more HP (+12%, +17% and +63%), because the new skills and traits make a hero stronger. Promotion times stay on target.
 - Boss Diamonds (+20) are now paid once per stage. Stages cleared again after an Ascension do not pay them a second time.
 - Internal: `GameHUD.gd` (2,330 lines) is split into one script per tab, popup and banner, with shared widgets in `UiKit`. Nothing changes for players. The test suite now also builds the HUD.
 

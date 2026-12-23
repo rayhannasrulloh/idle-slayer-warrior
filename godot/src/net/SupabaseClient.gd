@@ -168,7 +168,7 @@ func rpc_summon(kind: String, count: int, callback: Callable = Callable()) -> vo
 	_ensure_auth_then({
 		"op": "rpc_call",
 		"rpc_name": "rpc_summon",
-		"payload": { "p_kind": kind, "p_count": count },
+		"payload": { "p_kind": kind, "p_count": count, "p_pool": SummonSystem.SKILL_POOL },
 		"flush_first": true,
 		"callback": callback,
 	})

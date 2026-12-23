@@ -23,6 +23,8 @@ var speed: float = 36.0
 var attack_range: float = 42.0
 var attack_interval: float = 1.4
 var attack_timer: float = 0.0
+var brand_mult: float = 1.0  # extra damage taken while branded
+var _brand_timer: float = 0.0
 
 var _sprite: Sprite2D
 var _hp_bg: ColorRect
@@ -78,6 +80,8 @@ func activate(
 	attack_range = float(enemy_def.get("attack_range", 42.0))
 	attack_interval = float(enemy_def.get("attack_interval", 1.4))
 	attack_timer = attack_interval * 0.65
+	brand_mult = 1.0
+	_brand_timer = 0.0
 
 	var fw: float = float(enemy_def.get("frame_w", 48))
 	var gy: float = float(enemy_def.get("ground_offset_y", 35))
@@ -131,6 +135,16 @@ func take_damage(amount: BigNumber) -> bool:
 	return false
 
 
+func apply_brand(bonus: float, duration: float) -> void:
+	brand_mult = 1.0 + bonus
+	_brand_timer = duration
+
+
+## Pushes the next attack back. Repeated chills do not add up beyond one interval.
+func chill(sec: float) -> void:
+	attack_timer = minf(attack_interval + sec, attack_timer + sec)
+
+
 func is_ready_for_release() -> bool:
 	return _ready_for_release
 
@@ -143,6 +157,11 @@ func step(delta: float, hero_x: float) -> float:
 	if _flash_timer > 0.0:
 		_flash_timer -= delta
 		_sprite.modulate = Color(2.2, 2.2, 2.2, 1.0) if _flash_timer > 0.0 else Color.WHITE
+
+	if _brand_timer > 0.0:
+		_brand_timer -= delta
+		if _brand_timer <= 0.0:
+			brand_mult = 1.0
 
 	_advance_anim(delta)
 	_kick = maxf(0.0, _kick - delta * 40.0)

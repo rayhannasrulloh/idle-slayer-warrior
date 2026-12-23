@@ -14,6 +14,7 @@ static var _loop_length: int = 50
 static var _daily_missions: Array = []
 static var _streak_rewards: Array = []
 static var _daily_utc_offset_hours: int = 7
+static var _weapon_traits: Dictionary = {}  # weapon id -> trait
 static var _ember_nodes: Array = []
 static var _ascension_unlock_stage: int = 100
 static var _ember_base: float = 10.0
@@ -33,6 +34,9 @@ static func ensure_loaded() -> void:
 	var w_data: Variant = _load_json("res://data/weapons.json")
 	if w_data is Dictionary:
 		_weapons = w_data.get("weapons", [])
+		var by_rarity: Dictionary = w_data.get("traits", {})
+		for w in _weapons:
+			_weapon_traits[str(w.get("id", ""))] = by_rarity.get(str(w.get("rarity", "")), {})
 	var s_data: Variant = _load_json("res://data/skills.json")
 	if s_data is Dictionary:
 		_skills = s_data.get("skills", [])
@@ -116,6 +120,12 @@ static func get_daily_mission(id: String) -> Dictionary:
 		if str(m.get("id", "")) == id:
 			return m
 	return {}
+
+
+## The one small effect shared by every grade of a weapon's rarity line.
+static func get_weapon_trait(weapon_id: String) -> Dictionary:
+	ensure_loaded()
+	return _weapon_traits.get(weapon_id, {})
 
 
 static func get_ember_nodes() -> Array:

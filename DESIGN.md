@@ -57,14 +57,17 @@ A lone warrior fights through a twilight world on a phone screen held in one han
   So every pull and every combine helps, even duplicates.
 - **5 → 1 combine** is the main duplicate sink. *Batch Combine* cascades the whole collection in one tap and only auto-equips an upgrade.
 - A weapon, once unlocked, is collected forever.
+- **Traits:** each rarity line has one small effect that works while the weapon is equipped: attack speed, cleave reach, skill damage, cleave damage, boss damage or stronger counters. ATK still decides most choices, but a Legendary I beats the slightly stronger Mythic IV against bosses, and an Epic can be the better farm weapon.
 
 ### 3.4 Skills (buildcraft)
 
-- There are 8 skills over 4 elements (Ember, Frost, Gale, Storm) and 4 triggers:
-  - **Every N hits:** Ember Arc, Static Chain.
-  - **Cooldown:** Frost Lance, Cinder Burst, Battle Trance.
+- There are 14 skills over 4 elements (Ember, Frost, Gale, Storm) and 4 triggers:
+  - **Every N hits:** Ember Arc, Static Chain, Windshear Fan.
+  - **Cooldown:** Frost Lance, Cinder Burst, Battle Trance, Falling Talon (one heavy hit), Hoarfrost Ring (delays attacks), Storm Brand (the target takes more damage), Ember Mending (heals, waits until HP is low).
   - **Timed buff:** Last Stand, which grows stronger as HP drops.
-  - **Passive, 0 MP:** Gale Tempo (attack speed), Iron Resolve (ATK).
+  - **Passive, 0 MP:** Gale Tempo (attack speed), Iron Resolve (ATK), Still Waters (MP regen).
+- Every element has at least two damaging skills, so every zone can be countered. With 14 skills for 6 slots, a loadout leaves more out than it takes.
+- Every skill has its own icon: a square frame for skills that are cast, a round one for passives, and a backdrop in the color of the element.
 - Up to 6 slots unlock early (Stage 2, 4 and 7). There are 3 presets, for example a boss burst build versus a fast farm build.
 - MP (100, regenerating 6/s) is the tension that makes passive picks matter.
 - Duplicates from summons level a skill up to Lv.50; past the cap, duplicates turn into shards.

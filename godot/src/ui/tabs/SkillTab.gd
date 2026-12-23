@@ -49,8 +49,8 @@ func rebuild() -> void:
 		row.add_child(hbox)
 
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(22, 22)
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(32, 32)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		icon.texture = load(str(sk.get("icon", ""))) as Texture2D
 		icon.modulate = Color.WHITE if unlocked else Color(0.40, 0.40, 0.50)
 		hbox.add_child(icon)
