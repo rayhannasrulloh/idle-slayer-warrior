@@ -38,6 +38,7 @@ const INSTALL_HOUR: float = 8.0
 ## Unix time of calendar second 0: 2026-01-01 08:00 WIB, so daily missions and
 ## the login streak roll over at the simulated 00:00 WIB.
 const SIM_EPOCH_UNIX: int = 1767229200
+const RIFT_RETRY_GAIN: float = 1.5
 const RETRY_POWER_GAIN: float = 1.10
 const DEFAULT_DAYS: int = 35
 ## Ascension profile (`--ascend=S`): the first Ascension at Stage S, each later
@@ -99,6 +100,8 @@ var last_fail_power: float = 0.0
 var last_promo_fail_time: float = -1e9
 var last_promo_fail_power: float = 0.0
 var pull_toggle: int = 0
+var rift_log: Array = []                 # {cal, week, layers, stage}
+var rift_power: float = 0.0
 var skills_for_element: String = ""      # zone the current loadout was picked for
 var pacing_targets: Array = PACING_TARGETS.duplicate(true)
 var fight_kind: String = ""             # "boss" / "promo" while a fight is open
@@ -145,6 +148,7 @@ func _run() -> void:
 
 	var bus: Node = root.get_node("EventBus")
 	bus.connect("toast_message", _on_toast)
+	bus.connect("rift_finished", _on_rift_finished)
 
 	st = GameState.create_default()
 	st.reset()
@@ -222,6 +226,8 @@ func _run_real(seconds: float) -> void:
 		elif not fight_kind.is_empty() and str(loop.get("mode")) == mode_farming:
 			if fight_kind == "boss":
 				_on_boss_end(fight_stage, false, time_left > DT * 1.5)
+			elif fight_kind == "rift":
+				fight_kind = ""
 			else:
 				_on_promo_end(false)
 		if st.stage > prev_stage:
@@ -248,6 +254,7 @@ func _fast_forward(chunk: float) -> void:
 	var e0: BigNumber = st.exp
 	var sh0: BigNumber = st.shards
 	var k0: int = st.total_kills
+	var b0: Dictionary = st.bestiary.duplicate()
 	var dk0: int = DailySystem.get_progress(st, "kills")
 	var ds0: int = DailySystem.get_progress(st, "skills")
 	var sample: float = minf(SAMPLE_SEC, chunk)
@@ -261,6 +268,8 @@ func _fast_forward(chunk: float) -> void:
 	st.add_gold(st.gold.sub_clamped(g0).mul_float(factor).floor_val())
 	st.add_shards(st.shards.sub_clamped(sh0).mul_float(factor).floor_val())
 	st.total_kills += int(float(st.total_kills - k0) * factor)
+	for id in st.bestiary.keys():
+		BestiarySystem.record_kill(st, str(id), int(float(int(st.bestiary[id]) - int(b0.get(id, 0))) * factor))
 	DailySystem.record(st, "kills", int(float(DailySystem.get_progress(st, "kills") - dk0) * factor))
 	DailySystem.record(st, "skills", int(float(DailySystem.get_progress(st, "skills") - ds0) * factor))
 	if st.add_exp(st.exp.sub_clamped(e0).mul_float(factor).floor_val()) > 0:
@@ -346,12 +355,42 @@ func _policy() -> void:
 		if bool(loop.call("start_promotion_trial")):
 			fight_kind = "promo"
 			fight_rank = st.promotion_rank + 1
+	elif _wants_rift():
+		_start_rift()
 	elif _wants_ascend():
 		_ascend()
 	elif bool(loop.call("is_wave_cleared")) and _boss_allowed():
 		if bool(loop.call("start_boss_fight")):
 			fight_kind = "boss"
 			fight_stage = st.stage
+
+
+## Tries the Rift once a week, and again whenever the hero got clearly stronger
+## while reward tiers are still open.
+func _wants_rift() -> bool:
+	if not RiftSystem.is_unlocked(st):
+		return false
+	if RiftSystem.ensure_week(st, SIM_EPOCH_UNIX + int(cal_sec), true):
+		rift_power = 0.0
+	if st.rift_tiers >= (GameData.get_rift().get("tiers", []) as Array).size():
+		return false
+	return _power() >= rift_power * RIFT_RETRY_GAIN
+
+
+func _start_rift() -> void:
+	rift_power = _power()
+	var rule: Dictionary = RiftSystem.rule_for(st.rift_week)
+	_equip_skills(str(GameData.get_enemy(str(rule["boss"])).get("element", "")), str(rule.get("only_element", "")))
+	loop.call("refresh_skills")
+	skills_for_element = ""  # back to the zone loadout afterwards
+	if bool(loop.call("start_rift", SIM_EPOCH_UNIX + int(cal_sec))):
+		fight_kind = "rift"
+
+
+func _on_rift_finished(week: int, layers: int) -> void:
+	RiftSystem.record_result(st, week, layers)
+	RiftSystem.claim_local(st)
+	rift_log.append({ "cal": cal_sec, "week": week, "layers": layers, "stage": st.max_stage_reached })
 
 
 func _wants_ascend() -> bool:
@@ -413,6 +452,7 @@ func _claim_quests() -> void:
 		var qd: Dictionary = q
 		if QuestSystem.is_claimable(st, qd):
 			QuestSystem.claim_quest(st, str(qd.get("id", "")))
+	BestiarySystem.claim_all(st)
 	# A regular player also collects the login streak and finished dailies.
 	var now: int = SIM_EPOCH_UNIX + int(cal_sec)
 	DailySystem.ensure_day(st, now)
@@ -451,24 +491,25 @@ func _spend_diamonds() -> void:
 	loop.call("refresh_skills")
 
 
-func _equip_skills() -> void:
+## `element` is what the target is made of; `only` limits the picks (Rift oaths).
+func _equip_skills(element: String = "", only: String = "") -> void:
+	var el: String = element if not element.is_empty() else GameData.get_zone_element(st.stage)
 	var slots: int = StatCalc.unlocked_skill_slots(st)
 	var picks: Array[String] = []
 	for sid in SKILL_CORE:
 		if picks.size() < slots and st.is_skill_unlocked(sid):
 			picks.append(sid)
-	picks.append_array(_best_damage_set(slots - picks.size()))
+	picks.append_array(_best_damage_set(slots - picks.size(), el, only))
 	for i in range(slots):
 		st.set_skill_in_slot(i, "")
 	for i in range(picks.size()):
 		st.set_skill_in_slot(i, picks[i])
-	skills_for_element = GameData.get_zone_element(st.stage)
+	skills_for_element = el
 
 
 ## What a player who reads the skill cards would pick: the set with the most
 ## boss damage in this zone, counting the element table and the MP budget.
-func _best_damage_set(size: int) -> Array[String]:
-	var el: String = GameData.get_zone_element(st.stage)
+func _best_damage_set(size: int, el: String, only: String) -> Array[String]:
 	var spd: float = StatCalc.attack_speed(st)
 	var ids: Array[String] = []
 	var dps := PackedFloat64Array()
@@ -479,6 +520,8 @@ func _best_damage_set(size: int) -> Array[String]:
 		var def: Dictionary = sk
 		var sid: String = str(def.get("id", ""))
 		if not st.is_skill_unlocked(sid) or (float(def.get("coeff", 0.0)) <= 0.0 and not def.has("mp_regen_bonus")):
+			continue
+		if not only.is_empty() and str(def["element"]) != only and float(def.get("coeff", 0.0)) > 0.0:
 			continue
 		var cycle: float = float(def["cooldown"]) if float(def["cooldown"]) > 0.0 else maxf(0.1, float(def["req_strikes"]) / spd)
 		ids.append(sid)
@@ -728,6 +771,8 @@ func _report(days: int, sim_seed: int, elapsed_ms: int) -> bool:
 		"survival": _survival_stats(),
 		"ascensions": ascension_log,
 		"day_stage": day_stage,
+		"rifts": rift_log,
+		"bestiary": st.bestiary,
 		"ember_nodes": st.ember_nodes,
 	}))
 	return all_ok

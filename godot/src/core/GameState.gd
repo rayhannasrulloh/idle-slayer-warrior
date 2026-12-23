@@ -81,6 +81,14 @@ var ascensions: int = 0
 var embers: int = 0
 var ember_nodes: Dictionary = {}
 
+# Bestiary and Weekly Rift. Read by presence, so older v6 saves start empty.
+var bestiary: Dictionary = {}          # enemy id -> lifetime kills
+var bestiary_claimed: Dictionary = {}  # enemy id -> reward tiers paid
+var rift_week: int = 0
+var rift_best: int = 0                 # layers broken this week
+var rift_tiers: int = 0                # reward tiers paid this week
+var rift_record: int = 0               # most layers ever
+
 
 func _init() -> void:
 	_init_defaults()
@@ -130,6 +138,12 @@ func _init_defaults() -> void:
 	ascensions = 0
 	embers = 0
 	ember_nodes = {}
+	bestiary = {}
+	bestiary_claimed = {}
+	rift_week = 0
+	rift_best = 0
+	rift_tiers = 0
+	rift_record = 0
 
 
 func reset() -> void:
@@ -369,6 +383,12 @@ func to_dict() -> Dictionary:
 		"ascensions": ascensions,
 		"embers": embers,
 		"ember_nodes": ember_nodes.duplicate(),
+		"bestiary": bestiary.duplicate(),
+		"bestiary_claimed": bestiary_claimed.duplicate(),
+		"rift_week": rift_week,
+		"rift_best": rift_best,
+		"rift_tiers": rift_tiers,
+		"rift_record": rift_record,
 	}
 
 
@@ -532,3 +552,23 @@ func apply_dict(data: Dictionary) -> void:
 		for hid in saved_hints:
 			if not hints_seen.has(str(hid)):
 				hints_seen.append(str(hid))
+
+	bestiary = _read_counts(data.get("bestiary", {}))
+	bestiary_claimed = _read_counts(data.get("bestiary_claimed", {}))
+	if not data.has("bestiary"):
+		BestiarySystem.credit_past_bosses(self)
+	rift_week = maxi(0, int(data.get("rift_week", 0)))
+	rift_best = maxi(0, int(data.get("rift_best", 0)))
+	rift_tiers = maxi(0, int(data.get("rift_tiers", 0)))
+	rift_record = maxi(rift_best, int(data.get("rift_record", 0)))
+
+
+## Positive counts per known enemy id; everything else in the save is dropped.
+static func _read_counts(raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if raw is Dictionary:
+		for key in (raw as Dictionary).keys():
+			var n: int = int(raw[key])
+			if n > 0 and not GameData.get_enemy(str(key)).is_empty():
+				out[str(key)] = n
+	return out

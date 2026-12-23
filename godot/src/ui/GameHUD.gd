@@ -71,6 +71,8 @@ var settings_popup := SettingsPopup.new()
 var hint_banner := HintBanner.new()
 var summon_popup := SummonPopup.new()
 var ascend_popup := AscendPopup.new()
+var bestiary_popup := BestiaryPopup.new()
+var rift_popup := RiftPopup.new()
 var kill_streak := KillStreak.new()
 
 
@@ -90,6 +92,8 @@ func _ready() -> void:
 	hint_banner.build()
 	summon_popup.build()
 	ascend_popup.build()
+	bestiary_popup.build()
+	rift_popup.build()
 	kill_streak.build()
 	var root_ctrl: Node = get_parent()
 	if root_ctrl != null and root_ctrl.has_method("register_back_handler"):
@@ -180,7 +184,7 @@ func _cache_nodes() -> void:
 
 
 func _create_parts() -> void:
-	for part: HudPart in [hero_tab, equip_tab, skill_tab, summon_tab, quest_tab, offline_popup, settings_popup, hint_banner, summon_popup, ascend_popup, kill_streak]:
+	for part: HudPart in [hero_tab, equip_tab, skill_tab, summon_tab, quest_tab, offline_popup, settings_popup, hint_banner, summon_popup, ascend_popup, bestiary_popup, rift_popup, kill_streak]:
 		part.setup(self)
 		add_child(part)
 
@@ -325,6 +329,8 @@ func refresh_tab_badges() -> void:
 	(tab_buttons["hero"] as Button).text = "HERO*" if _state.growth_points > 0 or AscensionSystem.count_affordable(_state) > 0 else TAB_LABELS["hero"]
 	(tab_buttons["equip"] as Button).text = "EQUIP*" if EquipSystem.can_any_batch_combine(_state) else TAB_LABELS["equip"]
 	var q_ready: int = QuestSystem.count_claimable(_state) + DailySystem.count_claimable(_state, DailySystem.now_unix())
+	if BestiarySystem.claimable_dia(_state) > 0:
+		q_ready += 1
 	(tab_buttons["quest"] as Button).text = "QUEST*" if q_ready > 0 else TAB_LABELS["quest"]
 
 
@@ -401,7 +407,7 @@ func _on_wave_changed(kills: int, quota: int) -> void:
 
 
 func _on_mode_changed(new_mode: String) -> void:
-	var busy_boss: bool = (new_mode == CombatLoop.MODE_BOSS or new_mode == CombatLoop.MODE_PROMO_TRIAL)
+	var busy_boss: bool = (new_mode != CombatLoop.MODE_FARMING)
 	btn_boss.disabled = busy_boss
 	hero_tab.set_trial_busy(busy_boss)
 	if new_mode == CombatLoop.MODE_FARMING:
@@ -433,7 +439,11 @@ func _on_skill_state_changed(slot_idx: int, progress: float, max_val: float, is_
 		return
 	var lbl: Label = _skill_overlays[slot_idx]
 	var icon: TextureRect = _skill_icons[slot_idx]
-	if progress < 0.0:
+	if progress == CombatLoop.SKILL_SEALED:
+		lbl.text = "SEAL"
+		lbl.add_theme_color_override("font_color", Color(0.93, 0.45, 0.45))
+		icon.modulate = Color(0.35, 0.35, 0.42)
+	elif progress < 0.0:
 		lbl.text = "PSV"
 		lbl.add_theme_color_override("font_color", Color(0.56, 0.78, 0.39))
 		icon.modulate = Color.WHITE
@@ -478,7 +488,7 @@ func update_footer() -> void:
 
 ## Open popups in the order Back should close them.
 func _popups() -> Array[HudPopup]:
-	return [summon_popup, ascend_popup, settings_popup, offline_popup]
+	return [summon_popup, ascend_popup, bestiary_popup, rift_popup, settings_popup, offline_popup]
 
 
 func is_popup_open() -> bool:

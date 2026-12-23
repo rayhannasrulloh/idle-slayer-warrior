@@ -1,0 +1,12 @@
+{
+  "mob_tiers": [
+    { "kills": 100, "reward_dia": 5 },
+    { "kills": 3000, "reward_dia": 10 },
+    { "kills": 30000, "reward_dia": 20 }
+  ],
+  "boss_tiers": [
+    { "kills": 1, "reward_dia": 5 },
+    { "kills": 5, "reward_dia": 10 },
+    { "kills": 20, "reward_dia": 15 }
+  ]
+}

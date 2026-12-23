@@ -195,5 +195,32 @@ check((await rpc(u10, "rpc_summon(p_kind => 'weapon', p_count => 10, p_pool => 2
 s = await stateOf(u10);
 check(s.skill_levels.ember_arc <= 50 && Number(s.shards.e) >= 1, "Lv.50 cap still converts extras into Shards");
 
+// --- Weekly Rift (0011) ----------------------------------------------------
+const u11 = await newUser(7);
+const week = (await one("select floor((extract(epoch from now()) + 25200 - 345600) / 604800)::integer w")).w;
+check((await one("select extract(isodow from (to_timestamp($1::bigint * 604800 + 345600 - 25200) at time zone 'UTC') + interval '7 hours')::int d", [week])).d === 1, "Rift weeks start on a Monday in WIB");
+await raw("insert into player_saves (user_id, save_version, state_json) values ($1, 6, $2)", [u11, base({ diamonds: bn(1, 2), max_stage_reached: 29 })]);
+check((await rpc(u11, `rpc_rift_result(${week}, 9)`)).error === "LOCKED", "the Rift is locked before Stage 30");
+await raw("update player_saves set state_json = state_json || '{\"max_stage_reached\": 30}' where user_id = $1", [u11]);
+let rr = await rpc(u11, `rpc_rift_result(${week - 1}, 9)`);
+check(rr.error === "WEEK_CHANGED" && rr.week === week && rr.best === 0, `last week's result is refused: ${JSON.stringify(rr)}`);
+rr = await rpc(u11, `rpc_rift_result(${week}, 3)`);
+check(rr.ok && rr.reward_dia === 30 && rr.tiers === 2, `3 layers pay two tiers: ${JSON.stringify(rr)}`);
+rr = await rpc(u11, `rpc_rift_result(${week}, 3)`);
+check(rr.ok && rr.reward_dia === 0, "a repeated report pays nothing");
+rr = await rpc(u11, `rpc_rift_result(${week}, 1)`);
+check(rr.best === 3 && rr.tiers === 2, "a worse result does not lower the best");
+rr = await rpc(u11, `rpc_rift_result(${week}, 9999)`);
+check(rr.best === 10 && rr.reward_dia === 30, "layers are capped and the last tier is paid once");
+s = await stateOf(u11);
+check(Math.abs(s.diamonds.m * 10 ** s.diamonds.e - 160) < 1e-6 && s.rift_tiers === 3 && s.rift_week === week, "one week pays 60 Diamonds in total");
+check("error" in (await attempt(u11, "insert into rift_results values ($1, 1, 10, 0)", [u11])), "clients cannot write results");
+check((await attempt(u10, "select * from rift_results")).rows.length === 0, "results of other players are hidden");
+check("error" in (await attempt(u11, `select rpc_rift_result(${week}, 1)`, [], "anon")), "anon cannot report a result");
+await raw("update player_saves set state_json = jsonb_set(state_json, '{diamonds}', '{\"m\": 9.99999999999999, \"e\": 0}') where user_id = $1", [u11]);
+check((await rpc(u11, "rpc_summon(p_kind => 'weapon', p_count => 1)")).ok, "10 Diamonds with a rounding error still pay 10");
+const cmp = async (a, b) => (await one("select bn_cmp($1::jsonb, $2::jsonb) c", [JSON.stringify(a), JSON.stringify(b)])).c;
+check((await cmp(bn(9.9, 0), bn(1, 1))) === -1 && (await cmp(bn(1, 1), bn(9.9, 0))) === 1 && (await cmp(bn(1, 3), bn(9.99999999999999, 1))) === 1, "real differences still count");
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

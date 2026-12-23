@@ -5,7 +5,7 @@ extends Node
 
 const DEFAULT_SAVE_PATH: String = "user://save.json"
 const AUTOSAVE_INTERVAL: float = 10.0
-const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "promotion", "summon", "combine", "offline_claim", "daily_claim", "ascend", "ember", "pause", "close", "manual"]
+const IMMEDIATE_SYNC_REASONS: PackedStringArray = ["boss_clear", "promotion", "summon", "combine", "offline_claim", "daily_claim", "ascend", "ember", "rift", "bestiary", "pause", "close", "manual"]
 
 var state: GameState = GameState.create_default()
 var mode_label: String = "LOCAL_ONLY"

@@ -228,6 +228,11 @@ func rpc_buy_ember_node(node_id: String, level: int, callback: Callable = Callab
 	_call_flushed_rpc("rpc_buy_ember_node", { "p_node": node_id, "p_level": level }, callback)
 
 
+## Reports a Rift result. The server checks the week and pays each tier once.
+func rpc_rift_result(week: int, layers: int, callback: Callable = Callable()) -> void:
+	_call_flushed_rpc("rpc_rift_result", { "p_week": week, "p_layers": layers }, callback)
+
+
 func _call_flushed_rpc(rpc_name: String, payload: Dictionary, callback: Callable) -> void:
 	if not is_enabled():
 		if callback.is_valid():
@@ -656,7 +661,7 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 	elif op == "rpc":
 		var parsed: Variant = JSON.parse_string(text)
 		var resp: Dictionary = (parsed as Dictionary) if parsed is Dictionary else { "ok": false, "error": "BAD_JSON" }
-		if bool(resp.get("ok", false)) or resp.has("ember_nodes"):
+		if bool(resp.get("ok", false)) or resp.has("ember_nodes") or resp.has("week"):
 			apply_rpc_result(str(req.get("rpc_name", "")), resp)
 		elif str(resp.get("error", "")) == STALE_RUN:
 			_reload_after_stale_run()
@@ -737,6 +742,10 @@ func apply_rpc_result(rpc_name: String, resp: Dictionary, target: GameState = nu
 			# Also sent on a refusal, so a wrong local level corrects itself.
 			reason = "ember"
 			AscensionSystem.adopt_ledger(st, resp)
+		"rpc_rift_result":
+			# Also sent on a refusal, so a wrong local week corrects itself.
+			reason = "rift"
+			RiftSystem.adopt_server(st, resp, DailySystem.now_unix())
 		"rpc_claim_offline_reward":
 			reason = "offline_claim"
 			st.add_gold(BigNumber.from_dict(resp.get("gold", null)))

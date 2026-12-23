@@ -4,6 +4,10 @@ extends HudPart
 
 var _quest_rows: Dictionary = {}
 var _daily_rows: Dictionary = {}
+var _lbl_rift: Label
+var _btn_rift: Button
+var _lbl_bestiary: Label
+var _btn_bestiary: Button
 
 
 func rebuild() -> void:
@@ -12,6 +16,13 @@ func rebuild() -> void:
 	_quest_rows.clear()
 	_daily_rows.clear()
 	DailySystem.ensure_day(_state, DailySystem.now_unix())
+
+	quest_page.add_child(_kit.make_section_label("CHALLENGES"))
+	_lbl_rift = _kit.make_label("", 8, Color(0.71, 0.69, 0.79))
+	_btn_rift = _add_challenge_row(quest_page, "Weekly Rift", _lbl_rift, hud.rift_popup.open)
+	_lbl_bestiary = _kit.make_label("", 8, Color(0.71, 0.69, 0.79))
+	_btn_bestiary = _add_challenge_row(quest_page, "Bestiary", _lbl_bestiary, hud.bestiary_popup.open)
+	_update_challenges()
 
 	quest_page.add_child(_kit.make_section_label("DAILY  (resets 00:00 WIB)"))
 	var login_def := { "id": DailySystem.LOGIN_ID }
@@ -57,6 +68,36 @@ func rebuild() -> void:
 		hbox.add_child(btn)
 		quest_page.add_child(row)
 		_quest_rows[qid] = { "def": q, "title": title, "btn": btn }
+
+
+func _add_challenge_row(page: VBoxContainer, title_text: String, desc: Label, on_open: Callable) -> Button:
+	var row := _kit.make_card()
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	row.add_child(hbox)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 0)
+	info.add_child(_kit.make_label(title_text, 9, Color(0.96, 0.97, 1.0)))
+	info.add_child(desc)
+	hbox.add_child(info)
+	var btn := _kit.make_btn("OPEN", Vector2(54, 26), 8)
+	btn.pressed.connect(on_open)
+	hbox.add_child(btn)
+	page.add_child(row)
+	return btn
+
+
+func _update_challenges() -> void:
+	RiftSystem.ensure_week(_state, DailySystem.now_unix(), SupabaseClient.is_enabled())
+	if RiftSystem.is_unlocked(_state):
+		_lbl_rift.text = "%s | best %d / %d layers" % [str(RiftSystem.rule_for(_state.rift_week).get("name", "")), _state.rift_best, RiftSystem.max_layers()]
+	else:
+		_lbl_rift.text = "Unlocks at Stage %d" % RiftSystem.unlock_stage()
+	_btn_rift.disabled = not RiftSystem.is_unlocked(_state)
+	var dia: int = BestiarySystem.claimable_dia(_state)
+	_lbl_bestiary.text = "+%d Dia ready" % dia if dia > 0 else "%d reward tiers reached" % BestiarySystem.total_tiers(_state)
+	_lbl_bestiary.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49) if dia > 0 else Color(0.71, 0.69, 0.79))
 
 
 func _add_daily_row(page: VBoxContainer, def: Dictionary) -> void:
@@ -162,6 +203,7 @@ func refresh() -> void:
 	if DailySystem.ensure_day(_state, DailySystem.now_unix()):
 		rebuild()
 		return
+	_update_challenges()
 	for id in _daily_rows.keys():
 		_update_daily_row(str(id))
 	for qid in _quest_rows.keys():

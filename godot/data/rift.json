@@ -1,0 +1,23 @@
+{
+  "unlock_stage": 30,
+  "time_limit": 45.0,
+  "max_layers": 10,
+  "hp_base": 0.25,
+  "hp_growth": 1.4,
+  "atk_growth": 1.1,
+  "tiers": [
+    { "layers": 1, "reward_dia": 10 },
+    { "layers": 3, "reward_dia": 20 },
+    { "layers": 5, "reward_dia": 30 }
+  ],
+  "rules": [
+    { "id": "ember_oath", "name": "Ember Oath", "desc": "Only Ember skills can be cast. Passives still work.", "boss": "rimeclaw_behemoth", "only_element": "Ember" },
+    { "id": "dulled_edge", "name": "Dulled Edge", "desc": "Basic attacks deal 80% less damage.", "boss": "stone_warden", "basic_mult": 0.2 },
+    { "id": "frost_oath", "name": "Frost Oath", "desc": "Only Frost skills can be cast. Passives still work.", "boss": "dread_sentinel", "only_element": "Frost" },
+    { "id": "frenzied_foe", "name": "Frenzied Foe", "desc": "The boss attacks twice as often.", "boss": "abyssal_sovereign", "foe_haste": 2.0 },
+    { "id": "storm_oath", "name": "Storm Oath", "desc": "Only Storm skills can be cast. Passives still work.", "boss": "coral_juggernaut", "only_element": "Storm" },
+    { "id": "dry_wells", "name": "Dry Wells", "desc": "MP does not regenerate. You start with full MP.", "boss": "mire_colossus", "mp_regen_mult": 0.0 },
+    { "id": "gale_oath", "name": "Gale Oath", "desc": "Only Gale skills can be cast. Passives still work.", "boss": "ember_titan", "only_element": "Gale" },
+    { "id": "faded_sigils", "name": "Faded Sigils", "desc": "Skills deal 70% less damage.", "boss": "storm_herald", "skill_mult": 0.3 }
+  ]
+}

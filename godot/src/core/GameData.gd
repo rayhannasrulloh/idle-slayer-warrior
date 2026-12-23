@@ -16,6 +16,8 @@ static var _streak_rewards: Array = []
 static var _daily_utc_offset_hours: int = 7
 static var _weapon_traits: Dictionary = {}  # weapon id -> trait
 static var _ember_nodes: Array = []
+static var _bestiary: Dictionary = {}
+static var _rift: Dictionary = {}
 static var _ascension_unlock_stage: int = 100
 static var _ember_base: float = 10.0
 static var _ember_growth: float = 1.02
@@ -57,6 +59,12 @@ static func ensure_loaded() -> void:
 		_ascension_unlock_stage = int(a_data.get("unlock_stage", 100))
 		_ember_base = float(a_data.get("ember_base", 10.0))
 		_ember_growth = float(a_data.get("ember_growth", 1.02))
+	var b_data: Variant = _load_json("res://data/bestiary.json")
+	if b_data is Dictionary:
+		_bestiary = b_data
+	var r_data: Variant = _load_json("res://data/rift.json")
+	if r_data is Dictionary:
+		_rift = r_data
 	var st_data: Variant = _load_json("res://data/stages.json")
 	if st_data is Dictionary:
 		_zones = st_data.get("zones", [])
@@ -76,6 +84,11 @@ static func _load_json(path: String) -> Variant:
 static func get_enemy(id: String) -> Dictionary:
 	ensure_loaded()
 	return _enemies.get(id, {})
+
+
+static func get_zones() -> Array:
+	ensure_loaded()
+	return _zones
 
 
 static func get_weapons() -> Array:
@@ -126,6 +139,16 @@ static func get_daily_mission(id: String) -> Dictionary:
 static func get_weapon_trait(weapon_id: String) -> Dictionary:
 	ensure_loaded()
 	return _weapon_traits.get(weapon_id, {})
+
+
+static func get_bestiary_tiers(is_boss: bool) -> Array:
+	ensure_loaded()
+	return _bestiary.get("boss_tiers" if is_boss else "mob_tiers", [])
+
+
+static func get_rift() -> Dictionary:
+	ensure_loaded()
+	return _rift
 
 
 static func get_ember_nodes() -> Array:

@@ -122,19 +122,21 @@ MobATK(s)= (9 + 4.5·(s-1)) × 1.035^(s-1)
 ```
 Gold, EXP and level-EXP formulas are unchanged because `rpc_claim_offline_reward` mirrors them on the server. Compounding enhancement multipliers make hero power grow like `(gold × time)^0.85`, so a wall gives way to farming at a predictable rate instead of never.
 
-### Pacing targets and measured medians (16 seeds, v0.4.0 M3: 14 skills, weapon traits, no Ascension)
+### Pacing targets and measured medians (16 seeds, v0.4.0 M4: 14 skills, traits, Bestiary, Weekly Rift, no Ascension)
 Calendar time from install for the scripted player (4 h onboarding session on day 1, then four 30-minute check-ins a day, offline reward claimed each time). Gate: median within ±25%.
 
 | Promotion | Stage | Target | Median | Range |
 |---|---|---|---|---|
-| Copper | 15 | ≈ 4 min | 3 min | 3–4 min |
-| Iron | 35 | ≈ 3 h | 2.7 h | 1.2–13 h |
-| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–2.0 d |
-| Silver | 105 | ≈ 4 days | 3.8 d | 2.2–5.0 d |
-| Gold | 140 | ≈ 10 days | 9.4 d | 7.0–12.5 d |
-| Mythril | 170 | ≈ 3.5 weeks | 23.5 d | 19.0–27.0 d |
+| Copper | 15 | ≈ 4 min | 3 min | 2–4 min |
+| Iron | 35 | ≈ 3 h | 2.6 h | 1.1–9 h |
+| Bronze | 60 | ≈ 1 day | 24.0 h | 9 h–33 h |
+| Silver | 105 | ≈ 4 days | 3.3 d | 2.0–4.6 d |
+| Gold | 140 | ≈ 10 days | 8.5 d | 6.0–11.5 d |
+| Mythril | 170 | ≈ 3.5 weeks | 20.7 d | 17.2–25.2 d |
 
 The Copper target was revised from 30 min: the starter diamonds and quests carry every run to Stage 15 in about 4 minutes, and slowing that down would mean a grindy first session. The spread between seeds comes mostly from gacha luck (an early Legendary weapon roughly halves the time to the next promotion).
+
+Content levers checked by the gate (v0.4.0 M4): the extra Diamonds (Bestiary up to 660 once, Rift 60 a week, new quests 260 once) bring Silver to Mythril about 10% forward (Mythril 23.5 → 20.7 days, still ×0.84). The simulated player enters the Rift once a week and again whenever its power grew ×1.5. Layers broken at the first try / best of the week, median: Dulled Edge at Stage 30 2 / 5, Frost Oath 3 / 4, Frenzied Foe 2 / 3, Storm Oath 1 / 3. Rift strength follows the best stage, so a reward tier needs a fitting build and some growth, not a high stage. Rules after week 4 (Dry Wells, Gale Oath, Faded Sigils, Ember Oath) are barely covered by the 28-day runs.
 
 Content levers checked by the gate (v0.4.0 M3): 14 skills and weapon traits brought Mythril to 17.3 days (×0.71) and Bronze to 18.5 h (×0.77). The new skills keep their numbers; the zone toughness went up instead: Frostfang Pass ×1.3 → ×1.45, Stormspire Heights ×1.15 → ×1.35, Abyssal Throne ×1.6 → ×2.6. The simulated player equips the best affordable damaging skills for each zone element next to Iron Resolve, Gale Tempo and Last Stand.
 
