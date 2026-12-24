@@ -526,14 +526,17 @@ msgstr "Gagal mengambil harian: %s"
 msgid "Claimed +%d %s!"
 msgstr "Diambil +%d %s!"
 
-msgid "TARGET SLOT #%d  (tap bar)"
-msgstr "SLOT TUJUAN #%d  (ketuk bar)"
+msgid "SLOTS USED: %d/%d"
+msgstr "SLOT TERPAKAI: %d/%d"
 
-msgid "CLR #%d"
-msgstr "LEPAS #%d"
+msgid "REMOVE"
+msgstr "LEPAS"
 
-msgid "USE #%d"
-msgstr "PAKAI #%d"
+msgid "USE"
+msgstr "PAKAI"
+
+msgid "All skill slots are full. Remove a skill first."
+msgstr "Semua slot skill penuh. Lepas satu skill dulu."
 
 msgid "COUNTERS %s ZONE  x%s"
 msgstr "UNGGUL DI ZONA %s  x%s"

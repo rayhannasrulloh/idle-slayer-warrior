@@ -148,13 +148,14 @@ const near = (x, y) => Math.abs(x / y - 1) < 1e-6;
 const plain = await claim(3, {}, 90000);
 const boosted = await claim(4, { gilded_ash: 5, ember_lore: 2, shardglow: 10 }, 90000);
 const longer = await claim(5, { banked_coals: 4 }, 90000);
-check(plain.elapsed_sec === 28800, "8 h cap without nodes");
+const clientCap = Number(readFileSync(join(root, "godot/src/systems/OfflineProgress.gd"), "utf8").match(/MAX_OFFLINE_SEC: int = (\d+)/)[1]);
+check(plain.elapsed_sec === 43200 && clientCap === 43200, "12 h cap without nodes, same as the client");
 check(near(val(boosted.gold) / val(plain.gold), 2.0), "Gilded Ash Lv.5 doubles offline Gold");
 check(near(val(boosted.exp) / val(plain.exp), 1.3), "Ember Lore Lv.2 gives +30% offline EXP");
-check(val(plain.shards) === 16 && val(boosted.shards) === 33, `Shardglow Lv.10 doubles offline Shards: ${val(plain.shards)}, ${val(boosted.shards)}`);
-check(longer.elapsed_sec === 43200, "Banked Coals raises the cap to 12 h");
+check(val(plain.shards) === 25 && val(boosted.shards) === 50, `Shardglow Lv.10 doubles offline Shards: ${val(plain.shards)}, ${val(boosted.shards)}`);
+check(longer.elapsed_sec === 57600, "Banked Coals raises the cap to 16 h");
 // The client computes the same numbers; test_runner.gd checks these constants too.
-console.log("offline reference (Stage 60, rank 4, LUK 10, 8 h, nodes 5/2/10):", JSON.stringify([boosted.gold, boosted.exp, boosted.shards]));
+console.log("offline reference (Stage 60, rank 4, LUK 10, 12 h, nodes 5/2/10):", JSON.stringify([boosted.gold, boosted.exp, boosted.shards]));
 
 // --- Leaderboard -----------------------------------------------------------
 const lb = (uid, stage, asc) => attempt(uid,

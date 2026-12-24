@@ -4,7 +4,12 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Hold to upgrade.** Hold the button of a Gold enhancement, growth point, weapon level or Ember node to keep upgrading, faster the longer it is held. A tap still buys one.
+
 ### Changed
+- **Skills go to the first empty slot.** USE no longer needs a target slot and never replaces a skill; with a full bar, REMOVE one first.
+- **Offline rewards count up to 12 hours** (was 8), and up to 16 with the Banked Coals Ember node. Cloud: **run migration `0012_offline_12h.sql` before deploying this version.**
 - **An early tap on BOSS counts.** Tapping BOSS before the wave is cleared used to do nothing. Now the button turns green and the fight starts as soon as the wave is done. Tap again to cancel.
 
 ## [0.4.0] - 2026-12-23

@@ -1,17 +1,17 @@
 class_name OfflineProgress
 extends RefCounted
-## Deterministic offline idle reward calculator (50% efficiency, capped at 8 hours plus Ember nodes).
+## Deterministic offline idle reward calculator (50% efficiency, capped at 12 hours plus Ember nodes).
 ## Mirrors `public.rpc_claim_offline_reward()` in `supabase/migrations/0009_ascension.sql`.
 ## 300s minimum: shorter gaps are indistinguishable from the 180s cloud sync cadence.
 
 const MIN_OFFLINE_SEC: int = 300
-const MAX_OFFLINE_SEC: int = 28800
+const MAX_OFFLINE_SEC: int = 43200
 const EFFICIENCY: float = 0.50
 const SECONDS_PER_KILL: float = 4.0
 const SECONDS_PER_SHARD: float = 1800.0
 
 
-## 8 h, plus the Ember node that extends it.
+## 12 h, plus the Ember node that extends it.
 static func max_offline_sec(state: GameState) -> int:
 	return MAX_OFFLINE_SEC + int(AscensionSystem.effect_total(state, "offline_hours") * 3600.0)
 

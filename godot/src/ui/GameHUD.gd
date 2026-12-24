@@ -45,7 +45,6 @@ var _bar_exp_fill: ColorRect
 var _lbl_exp: Label
 
 # Skill bar slots
-var _skill_slot_panels: Array[PanelContainer] = []
 var _skill_overlays: Array[Label] = []
 var _skill_icons: Array[TextureRect] = []
 
@@ -161,7 +160,6 @@ func _cache_nodes() -> void:
 	_bar_exp_fill = bp.get_node("Body/VitalsRow/ExpBar/Fill") as ColorRect
 	_lbl_exp = bp.get_node("Body/VitalsRow/ExpBar/Label") as Label
 
-	_skill_slot_panels.clear()
 	_skill_overlays.clear()
 	_skill_icons.clear()
 	var skill_bar: HBoxContainer = bp.get_node("Body/SkillBar") as HBoxContainer
@@ -169,7 +167,6 @@ func _cache_nodes() -> void:
 		var slot: PanelContainer = skill_bar.get_child(i) as PanelContainer
 		slot.mouse_filter = Control.MOUSE_FILTER_STOP
 		slot.gui_input.connect(_on_skill_slot_gui_input.bind(i))
-		_skill_slot_panels.append(slot)
 		_skill_icons.append(slot.get_node("Icon") as TextureRect)
 		_skill_overlays.append(slot.get_node("Overlay") as Label)
 
@@ -250,8 +247,6 @@ func _on_skill_slot_gui_input(event: InputEvent, slot_idx: int) -> void:
 	if slot_idx >= unlocked_slots:
 		show_toast(Loc.t("Slot #%d unlocks at Stage %d") % [slot_idx + 1, StatCalc.slot_unlock_stage(slot_idx)])
 		return
-	skill_tab.selected_slot = slot_idx
-	_refresh_skill_bar_icons()
 	_select_tab("skill")
 
 
@@ -354,8 +349,6 @@ func _refresh_skill_bar_icons() -> void:
 	for i in range(GameState.MAX_SKILL_SLOTS):
 		var icon: TextureRect = _skill_icons[i]
 		var lbl: Label = _skill_overlays[i]
-		var panel: PanelContainer = _skill_slot_panels[i]
-		panel.modulate = Color(1.0, 0.96, 0.76) if i == skill_tab.selected_slot and i < unlocked_slots else Color.WHITE
 
 		if i >= unlocked_slots:
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -77,9 +77,8 @@ func build() -> void:
 		desc_lbl.add_theme_color_override("font_color", Color(0.71, 0.69, 0.79))
 		info.add_child(desc_lbl)
 
-		var btn := _kit.make_btn("10 G", Vector2(78, 28), 8)
 		var stat_key: String = str(sp["key"])
-		btn.pressed.connect(_on_buy_enhance.bind(stat_key))
+		var btn := _kit.make_hold_btn("10 G", Vector2(78, 28), 8, _on_buy_enhance.bind(stat_key), SaveManager.save_game)
 		hbox.add_child(btn)
 
 		hero_page.add_child(row)
@@ -122,9 +121,8 @@ func build() -> void:
 		info.add_child(sub)
 		hbox.add_child(info)
 
-		var btn := _kit.make_btn("+1", Vector2(44, 24), 8)
 		var gkey: String = str(gs["key"])
-		btn.pressed.connect(_on_allocate_growth.bind(gkey))
+		var btn := _kit.make_hold_btn("+1", Vector2(44, 24), 8, _on_allocate_growth.bind(gkey), SaveManager.save_game)
 		hbox.add_child(btn)
 
 		hero_page.add_child(row)
@@ -183,7 +181,6 @@ func _on_buy_enhance(stat_key: String) -> void:
 		hud.refresh_tab_badges()
 		if hud.active_tab == "quest":
 			hud.quest_tab.refresh()
-		SaveManager.save_game()
 
 
 func _on_allocate_growth(key: String) -> void:
@@ -191,7 +188,6 @@ func _on_allocate_growth(key: String) -> void:
 		refresh()
 		hud.update_footer()
 		hud.refresh_tab_badges()
-		SaveManager.save_game()
 
 
 func _on_promo_trial_pressed() -> void:

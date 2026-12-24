@@ -1,8 +1,6 @@
 class_name SkillTab
 extends HudPart
-## SKILL tab: presets, target slot and the skill list.
-
-var selected_slot: int = 0
+## SKILL tab: presets and the skill list. USE fills the first empty slot.
 
 
 func rebuild() -> void:
@@ -10,9 +8,8 @@ func rebuild() -> void:
 	_kit.clear_container(skill_page)
 
 	var unlocked_slots: int = StatCalc.unlocked_skill_slots(_state)
-	selected_slot = clampi(selected_slot, 0, unlocked_slots - 1)
 
-	# Preset & Slot Selection Header
+	# Presets and how many slots are in use
 	var preset_row := HBoxContainer.new()
 	preset_row.add_theme_constant_override("separation", 4)
 	for p in range(GameState.SKILL_PRESET_COUNT):
@@ -29,7 +26,7 @@ func rebuild() -> void:
 	slot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	slot_lbl.add_theme_font_size_override("font_size", 8)
 	slot_lbl.add_theme_color_override("font_color", Color(0.99, 0.89, 0.49))
-	slot_lbl.text = Loc.t("TARGET SLOT #%d  (tap bar)") % (selected_slot + 1)
+	slot_lbl.text = Loc.t("SLOTS USED: %d/%d") % [_state.get_unlocked_active_skills().size(), unlocked_slots]
 	preset_row.add_child(slot_lbl)
 	skill_page.add_child(preset_row)
 
@@ -84,7 +81,7 @@ func rebuild() -> void:
 
 		var btn_label: String = "LOCKED"
 		if unlocked:
-			btn_label = (Loc.t("CLR #%d") % (equipped_at + 1)) if equipped_at != -1 else (Loc.t("USE #%d") % (selected_slot + 1))
+			btn_label = "REMOVE" if equipped_at != -1 else "USE"
 		var act_btn := _kit.make_btn(btn_label, Vector2(56, 26), 7)
 		act_btn.disabled = not unlocked
 		if equipped_at != -1:
@@ -118,7 +115,10 @@ func _on_switch_preset(preset_idx: int) -> void:
 
 
 func _on_equip_skill(sid: String) -> void:
-	if _state.set_skill_in_slot(selected_slot, sid):
+	if _state.first_empty_skill_slot() == -1:
+		hud.show_toast("All skill slots are full. Remove a skill first.")
+		return
+	if _state.equip_skill(sid):
 		if _combat != null:
 			_combat.refresh_skills()
 		else:

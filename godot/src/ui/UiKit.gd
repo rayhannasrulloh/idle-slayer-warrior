@@ -47,7 +47,19 @@ func make_card() -> PanelContainer:
 
 
 func make_btn(text_val: String, min_size: Vector2, font_sz: int = 8) -> Button:
-	var btn := Button.new()
+	return _style_as_btn(Button.new(), text_val, min_size, font_sz)
+
+
+## Button for repeatable upgrades: a tap acts once, holding it keeps going.
+func make_hold_btn(text_val: String, min_size: Vector2, font_sz: int, on_action: Callable, on_released: Callable = Callable()) -> HoldButton:
+	var btn := HoldButton.new()
+	btn.on_action = on_action
+	btn.on_released = on_released
+	_style_as_btn(btn, text_val, min_size, font_sz)
+	return btn
+
+
+func _style_as_btn(btn: Button, text_val: String, min_size: Vector2, font_sz: int) -> Button:
 	btn.text = text_val
 	btn.custom_minimum_size = min_size
 	btn.add_theme_font_size_override("font_size", font_sz)
