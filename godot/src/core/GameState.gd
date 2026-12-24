@@ -283,6 +283,22 @@ func set_skill_in_slot(slot_idx: int, skill_id: String) -> bool:
 	return true
 
 
+## First unlocked slot of the active preset without a usable skill, or -1.
+func first_empty_skill_slot() -> int:
+	for i in range(StatCalc.unlocked_skill_slots(self)):
+		var sid: String = active_skill_ids[i] if i < active_skill_ids.size() else ""
+		if sid.is_empty() or not is_skill_unlocked(sid):
+			return i
+	return -1
+
+
+## Puts a skill in the first empty slot. Never replaces an equipped skill.
+func equip_skill(skill_id: String) -> bool:
+	if skill_id.is_empty() or get_unlocked_active_skills().has(skill_id):
+		return false
+	return set_skill_in_slot(first_empty_skill_slot(), skill_id)
+
+
 func add_gold(amount: BigNumber) -> void:
 	gold = gold.add(amount)
 

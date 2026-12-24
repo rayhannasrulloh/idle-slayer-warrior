@@ -71,8 +71,7 @@ func build() -> void:
 		eq_btn.pressed.connect(_on_equip_weapon.bind(wid))
 		actions.add_child(eq_btn)
 
-		var lv_btn := _kit.make_btn("+LV", Vector2(78, 22), 7)
-		lv_btn.pressed.connect(_on_enhance_weapon.bind(wid))
+		var lv_btn := _kit.make_hold_btn("+LV", Vector2(78, 22), 7, _on_enhance_weapon.bind(wid), SaveManager.save_game)
 		actions.add_child(lv_btn)
 
 		var cmb_btn: Button = null
@@ -135,7 +134,6 @@ func _on_enhance_weapon(wid: String) -> void:
 		refresh()
 		hud.hero_tab.refresh()
 		hud.update_footer()
-		SaveManager.save_game()
 
 
 func _on_combine_weapon(wid: String) -> void:

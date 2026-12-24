@@ -135,6 +135,7 @@ Quest metrics (`QuestSystem.get_metric_value`): `total_kills`, `enhance_total`, 
 - **Hero death while farming:** the hero is revived at full HP immediately; there is no penalty.
 - **Skills:**
   - Up to 6 slots: 3 at the start, plus one more at max stage 2, 4 and 7. There are 3 presets.
+  - Equipping (`GameState.equip_skill`) fills the first empty unlocked slot and never replaces a skill; with a full bar the player removes one first.
   - `ACTIVE_CD` fires when its cooldown is ready and MP is enough; `ACTIVE_STRIKE` fires every `req_strikes` basic hits.
   - `BUFF_DURATION` grants a temporary ATK bonus. `PASSIVE` costs 0 MP and is always on.
   - MP is 100 and regenerates at 6/s.
@@ -265,7 +266,7 @@ Hero survivability:
 ### 4.9 Offline progress
 
 - **Trigger:** at boot, `elapsed = now − max(last_save_unix, last_offline_claim_unix)`.
-- **Eligibility:** at least 300 s away. Time counted is capped at 8 h, plus 1 h per level of the *Banked Coals* node (up to 12 h).
+- **Eligibility:** at least 300 s away. Time counted is capped at 12 h, plus 1 h per level of the *Banked Coals* node (up to 16 h); mirrored in `0012_offline_12h.sql`.
 - **Reward (50% efficiency):**
   - one estimated kill every 4 s, giving mob gold and EXP at the current stage, multiplied by the bonus multipliers;
   - plus `floor(sec/1800)` shards (× luck).
@@ -338,6 +339,7 @@ Hero survivability:
 | `0009_ascension` | `ascension_ledger` (select-own RLS, no client writes), `rpc_ascend`, `rpc_buy_ember_node`; the save trigger copies the ledger into every save and refuses finished runs; Ember bonuses in the offline reward; `leaderboard_entries.ascensions` |
 | `0010_skills_v040` | `rpc_summon` takes `p_pool`: 1 = the eight skills of v0.3.x (default), 2 = all 14 |
 | `0011_rift` | `rift_results` (select-own RLS, no client writes), `rift_week()`, `rpc_rift_result`; `bn_cmp` treats 9.99999999999999 and 10 as equal |
+| `0012_offline_12h` | `max_offline_sec`: offline cap 12 h plus Banked Coals (was 8 h) |
 
 Security properties:
 - RLS on every table.

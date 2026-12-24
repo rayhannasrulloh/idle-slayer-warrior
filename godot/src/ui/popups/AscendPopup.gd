@@ -126,8 +126,7 @@ func _add_node_row(list: Control, def: Dictionary) -> void:
 	var desc_lbl: Label = _label("", 8, Color(0.71, 0.69, 0.79))
 	info.add_child(name_lbl)
 	info.add_child(desc_lbl)
-	var btn := _kit.make_btn("", Vector2(76, 28), 8)
-	btn.pressed.connect(buy.bind(id))
+	var btn := _kit.make_hold_btn("", Vector2(76, 28), 8, buy.bind(id))
 	hb.add_child(btn)
 	list.add_child(row)
 	_node_rows[id] = { "def": def, "name": name_lbl, "desc": desc_lbl, "btn": btn }

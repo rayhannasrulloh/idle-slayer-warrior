@@ -18,6 +18,8 @@ const TESTS: Array[String] = [
 	"_test_ascension_rules",
 	"_test_v032_tempo",
 	"_test_combat_loop_and_pools",
+	"_test_skill_auto_slot",
+	"_test_hold_button",
 	"_test_hud_builds",
 	"_test_languages_fit",
 ]
@@ -358,8 +360,8 @@ func _test_phase6_promotions_and_offline() -> void:
 	_assert((r1h["exp"] as BigNumber).eq(BigNumber.from_float(6300.0)), "1h Stage 1 offline exp = 6300")
 	_assert((r1h["shards"] as BigNumber).eq(BigNumber.from_float(2.0)), "1h offline shards = 2")
 	var r24h: Dictionary = OfflineProgress.calculate_reward(st, 86400)
-	_assert_eq(int(r24h["elapsed_sec"]), OfflineProgress.MAX_OFFLINE_SEC, "24h clamped to 8h max")
-	_assert((r24h["shards"] as BigNumber).eq(BigNumber.from_float(16.0)), "8h cap yields 16 shards")
+	_assert_eq(int(r24h["elapsed_sec"]), OfflineProgress.MAX_OFFLINE_SEC, "24h clamped to 12h max")
+	_assert((r24h["shards"] as BigNumber).eq(BigNumber.from_float(24.0)), "12h cap yields 24 shards")
 	var lv_gained: int = OfflineProgress.apply_reward(st, r1h, 12345)
 	_assert(lv_gained > 0, "claiming 1h offline EXP levels up fresh hero")
 	_assert_eq(st.last_offline_claim_unix, 12345, "last_offline_claim_unix updated")
@@ -1299,16 +1301,16 @@ func _test_ascension_save_and_cloud() -> void:
 	_assert(back.ascensions == 0 and back.embers == 0 and back.ember_nodes.is_empty() and back.max_stage_reached == 150, "a v5 save loads with no Ascensions")
 
 	# The offline reward is computed twice, here and in 0009_ascension.sql. These
-	# are the server's numbers, printed by scripts/test_migrations.mjs.
+	# are the server's numbers (cap from 0012_offline_12h.sql), printed by scripts/test_migrations.mjs.
 	var off := GameState.create_default()
 	off.stage = 60
 	off.promotion_rank = 4
 	off.growth_alloc["luk"] = 10
 	off.ember_nodes = { "gilded_ash": 5, "ember_lore": 2, "shardglow": 10 }
 	var rw: Dictionary = OfflineProgress.calculate_reward(off, 90000)
-	_assert(absf((rw["gold"] as BigNumber).div(BigNumber.from_parts(2.426668989, 9)).to_float() - 1.0) < 1e-6, "offline Gold with Embers matches the server")
-	_assert(absf((rw["exp"] as BigNumber).div(BigNumber.from_parts(6.24433957, 8)).to_float() - 1.0) < 1e-6, "offline EXP with Embers matches the server")
-	_assert((rw["shards"] as BigNumber).eq(BigNumber.from_float(33.0)), "offline Shards with Embers match the server")
+	_assert(absf((rw["gold"] as BigNumber).div(BigNumber.from_parts(3.640003484, 9)).to_float() - 1.0) < 1e-6, "offline Gold with Embers matches the server")
+	_assert(absf((rw["exp"] as BigNumber).div(BigNumber.from_parts(9.36650935, 8)).to_float() - 1.0) < 1e-6, "offline EXP with Embers matches the server")
+	_assert((rw["shards"] as BigNumber).eq(BigNumber.from_float(50.0)), "offline Shards with Embers match the server")
 
 	# Server answers are adopted, not recomputed.
 	var client: Node = _supabase_script.new()
@@ -1567,6 +1569,98 @@ func _test_rift() -> void:
 	_assert_eq([int(loop.call("get_skill_cast_count", "ember_arc")), int(loop.call("get_skill_cast_count", "cinder_burst")), int(loop.call("get_skill_cast_count", "frost_lance"))], [cast_before[0], cast_before[1], cast_before[2] + 1], "Frost Oath only casts Frost skills")
 	bus.disconnect("rift_finished", on_done)
 	loop.free()
+
+
+func _test_skill_auto_slot() -> void:
+	print("[SKILL] Testing that skills go to the first empty slot...")
+	var st := GameState.create_default()
+	for sk in GameData.get_skills():
+		st.skill_levels[str(sk["id"])] = 1
+	st.set_skill_in_slot(1, "")
+	_assert_eq(st.first_empty_skill_slot(), 1, "the gap is found before later slots")
+	var kept: String = st.active_skill_ids[0]
+	_assert(st.equip_skill("gale_tempo") and st.active_skill_ids[1] == "gale_tempo", "a skill fills the first empty slot")
+	_assert(not st.equip_skill("gale_tempo"), "an equipped skill is not equipped twice")
+	st.max_stage_reached = 7
+	for sk in GameData.get_skills():
+		st.equip_skill(str(sk["id"]))
+	_assert_eq(st.get_unlocked_active_skills().size(), 6, "all six slots can be filled")
+	_assert(st.first_empty_skill_slot() == -1 and st.active_skill_ids[0] == kept, "filling slots replaces nothing")
+	var before: Array[String] = st.active_skill_ids.duplicate()
+	for sk in GameData.get_skills():
+		_assert(not st.equip_skill(str(sk["id"])), "a full bar refuses %s" % str(sk["id"]))
+	_assert_eq(st.active_skill_ids, before, "a refused skill changes nothing")
+
+
+func _mouse(pressed: bool, pos: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	ev.pressed = pressed
+	ev.position = root.get_final_transform() * pos
+	ev.global_position = ev.position
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
+func _mouse_move(pos: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+	ev.position = root.get_final_transform() * pos
+	ev.global_position = ev.position
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
+func _test_hold_button() -> void:
+	print("[HOLD] Testing tap, hold, waiting and scrolling on upgrade buttons...")
+	var n: Dictionary = { "steps": 0, "saves": 0 }
+	var btn: HoldButton = UiKit.new().make_hold_btn("+", Vector2(80, 30), 8, func() -> void: n["steps"] += 1, func() -> void: n["saves"] += 1)
+	btn.position = Vector2(20, 20)
+	root.add_child(btn)
+	await process_frame
+	var at := Vector2(40, 35)
+	_mouse(true, at)
+	btn._process(0.1)
+	_assert_eq(n["steps"], 0, "nothing happens before release or the hold delay")
+	_mouse(false, at)
+	btn._process(0.1)
+	_assert(n["steps"] == 1 and n["saves"] == 1, "a tap acts and saves once: %s" % str(n))
+
+	_mouse(true, at)
+	for i in range(120):
+		btn._process(1.0 / 60.0)
+	var held: int = n["steps"] - 1
+	_assert(held >= 20 and held <= 45, "2 s of holding makes many steps (%d)" % held)
+	_assert_eq(n["saves"], 1, "holding does not save on every step")
+	# Out of Gold for a moment: no steps, then it goes on by itself.
+	btn.disabled = true
+	for i in range(60):
+		btn._process(1.0 / 60.0)
+	_assert_eq(n["steps"], held + 1, "a disabled button does not act")
+	btn.disabled = false
+	btn._process(1.0)
+	_assert_eq(n["steps"], held + 2, "holding continues when the next step is affordable")
+	_mouse(false, at)
+	btn._process(0.1)
+	btn._process(1.0)
+	_assert(n["steps"] == held + 2 and n["saves"] == 2, "release stops, adds no extra step and saves once: %s" % str(n))
+
+	_mouse(true, at)
+	btn.notification(Control.NOTIFICATION_SCROLL_BEGIN)
+	for i in range(60):
+		btn._process(1.0 / 60.0)
+	_mouse(false, at)
+	_assert_eq(n["steps"], held + 2, "scrolling from the button buys nothing")
+
+	_mouse(true, at)
+	_mouse_move(Vector2(200, 200))
+	for i in range(60):
+		btn._process(1.0 / 60.0)
+	_mouse(false, Vector2(200, 200))
+	_assert_eq(n["steps"], held + 2, "sliding off the button buys nothing")
+	btn.queue_free()
+	await process_frame
 
 
 ## Builds the real HUD, because nothing else in this file loads the UI scripts.

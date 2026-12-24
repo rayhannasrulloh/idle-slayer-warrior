@@ -100,7 +100,7 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 
 ### 3.6 Offline, quests and retention
 
-- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 8 hours (up to 12 through the Ember tree). It is shown in a welcome-back popup with a single CLAIM button.
+- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 12 hours (up to 16 through the Ember tree). It is shown in a welcome-back popup with a single CLAIM button.
 - **Weekly Rift:** one boss a week with one rule that breaks the usual build. The oaths ask for an element most players leave at home, so summoned skills and presets get a use beyond the current zone. Its strength follows the player's best stage, so it stays a fair test at every point, and only the best result counts, so trying costs nothing.
 - **Bestiary:** a collection that fills by playing. The last tiers take weeks, and early bosses only return after an Ascension, which gives a second reason to start over.
 - **Milestone quests (34):** they point the player at every system early (first summon, first combine, first enhance), then mark the long arc: stages 20–200, levels 25–150, kill and boss counts, and every promotion rank. The final quest requires Mythril. Rewards are deliberately modest so they celebrate progress without skipping it.
@@ -202,7 +202,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 - **Tabs:**
   - **HERO:** enhancements, growth points, the promotion card (with the TRIAL button) and the ASCENSION card, which opens the Ember tree.
   - **EQUIP:** the weapon list with equip, enhance and combine actions, Batch Combine, and the total equip bonus.
-  - **SKILL:** slots, presets and the skill list.
+  - **SKILL:** presets and the skill list. USE puts a skill in the first empty slot; a full bar asks to remove one first, so nothing is replaced by accident.
   - **SUMMON:** weapon and skill pulls (1× and 10×). Each pull opens a reveal: cards flip one by one, lowest rarity first so the best lands last. Epic and better cards flash brighter, hold longer and play a bigger sound. Tap skips to the end; AGAIN repeats the pull.
   - **QUEST:** milestone list with CLAIM buttons.
 - **Footer:** the build and cloud status line, plus a RANK button that opens the *Settings, Cloud & Rank* popup (SFX/BGM, damage numbers, screen shake, number notation, reduce motion, language, leaderboard, display name, manual sync).
@@ -220,6 +220,7 @@ The rule for tuning: when the simulator drifts, change content levers (rewards, 
 - **Two languages:** Indonesian text is written for players, not word by word. Terms Indonesian players already use stay (Stage, Skill, Boss, HP, ATK, Gold, Ascension); names are the same in both languages. Every text must fit 360 px in both.
 - **Comfort:** no full-screen flashes, and *Reduce motion* removes everything that moves only for show.
 - **Mobile-first:**
+  - Repeatable upgrades (Gold enhancements, growth points, weapon levels, Ember nodes) keep going while the button is held, and speed up.
   - Tap targets are comfortable (about 44 px equivalent on device).
   - All content sits inside the display safe area.
   - The layout stays portrait-only.
