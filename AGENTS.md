@@ -79,8 +79,8 @@ python scripts/check_translations.py
 # Balance gate exactly as CI runs it (16 seeds, median within ±25%; ~3-5 min with 8 jobs)
 python scripts/balance_check.py --godot "$GODOT" --seeds 16 --jobs 8 --check
 
-# Ascension gate as CI runs it (16 seeds, ~20 min with 8 jobs; CI splits the seeds)
-python scripts/balance_check.py --godot "$GODOT" --ascend 110 --days 30 --seeds 16 --jobs 8 --check
+# Ascension gate as CI runs it (32 seeds, ~40 min with 8 jobs; CI splits the seeds)
+python scripts/balance_check.py --godot "$GODOT" --ascend 110 --days 30 --seeds 32 --jobs 8 --check
 
 # SQL: run every migration on an in-memory Postgres and check the server rules (~10 s)
 npm install --ignore-scripts --no-save --prefix <any-dir> @electric-sql/pglite

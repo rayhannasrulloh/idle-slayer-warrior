@@ -71,13 +71,14 @@ jobs:
           exit $rc
 
   # Ascension profile (roadmap v0.4.0, M1.3). One seed costs several CPU minutes,
-  # so the 16 seeds run as four parallel jobs and one job judges them together.
+  # so the 32 seeds run as eight parallel jobs and one job judges them together.
+  # 16 seeds were too few: the regain ratio of one run is anywhere in 0.11-0.41.
   ascension-sim:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       matrix:
-        first_seed: [1, 5, 9, 13]
+        first_seed: [1, 5, 9, 13, 17, 21, 25, 29]
     env:
       GODOT_VERSION: "4.6.2"
     steps:
@@ -129,7 +130,7 @@ jobs:
           pattern: ascension-runs-*
           merge-multiple: true
 
-      - name: Ascension pacing (16 seeds, median gate)
+      - name: Ascension pacing (32 seeds, median gate)
         run: |
           rc=0
           python3 scripts/balance_check.py --merge runs-*.json --check > ascension.txt 2>&1 || rc=$?
