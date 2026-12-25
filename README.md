@@ -10,7 +10,7 @@ Open-source, mobile-first 2D pixel-art **idle action RPG** built with **Godot 4.
 
 ## Features
 
-> Latest release: **`v0.4.1`**: hold to upgrade, one-tap skill slots, 12 hours of offline rewards, and an early tap on BOSS that counts. See [CHANGELOG.md](CHANGELOG.md).
+> Latest release: **`v0.4.2`**: 18 hours of offline rewards. `v0.4.1` added hold to upgrade, one-tap skill slots and an early tap on BOSS that counts. See [CHANGELOG.md](CHANGELOG.md).
 
 - **Mobile-first `360x640` portrait combat:** an auto-battling hero cleaving through packs of pooled enemies with a kill-streak counter, a 30-second boss after every wave, 4 tintable grayscale VFX, AoE-staggered damage text and the `VCR OSD Mono` pixel font.
 - **8 zones to Stage 200:**
