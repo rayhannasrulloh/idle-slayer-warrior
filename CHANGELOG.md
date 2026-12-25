@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
 ### Added
 - **Hold to upgrade.** Hold the button of a Gold enhancement, growth point, weapon level or Ember node to keep upgrading, faster the longer it is held. A tap still buys one.
 
