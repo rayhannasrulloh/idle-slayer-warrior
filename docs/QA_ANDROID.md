@@ -21,7 +21,7 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 5 | Pause/resume save | Home button mid-fight, swipe the app away, reopen | Progress kept (at most ~10 s lost) | Pass (Home, then force-stop) |
 | 6 | BGM loop | Leave the game running 30 s with BGM on | Music loops every 8 s with no cut at ~3 s | Not run: needs ears |
 | 7 | Audio toggles | RANK → SFX/BGM off, restart app | Settings persist | Pass (SFX) |
-| 8 | Boss gate | Before the wave is full, tap BOSS | Button turns green; the boss starts when the wave is full. Tapping again cancels | (changed after v0.4.0) |
+| 8 | Boss gate | Before the wave is full, tap BOSS | Button turns green; the boss starts when the wave is full. Tapping again cancels | Not run (new in v0.4.1) |
 | 9 | Cloud sync | RANK → SYNC NOW, then reinstall or open on Web with the same account | Status SYNCED; progress restored | Partly: SYNCED; restore not tried |
 | 10 | Performance | Farm 5 min on the Quest tab | No visible stutter; tapping CLAIM always works | Partly: 1 min on the QUEST tab, no drops; CLAIM not tapped |
 | 11 | Rotation | Rotate the phone | Stays portrait | Not run (window is locked to portrait) |
@@ -31,6 +31,7 @@ A phone that has a **debug-signed** build installed (v0.2.2 and earlier) must un
 | 15 | Ascension | From Stage 100: HERO → ASCENSION → OPEN → ASCEND, double-tapping ASCEND | The confirmation opens, nothing is reset; BACK and Android Back return to the tree | Not run: needs Stage 100 |
 | 16 | Language | RANK → LANGUAGE, go through all tabs, restart the app | All text switches at once, nothing is cut off, the choice persists | Pass (all text switches; choice persists) |
 | 17 | Reduce motion | RANK → REDUCE MOTION: ON, farm in Stormspire Heights | No rain, lightning, cloud drift, knockback or shake | Partly: persists; not seen in Stormspire |
+| 18 | Hold to upgrade | HERO → hold ATK, then start a scroll drag on the button | Levels rise faster and faster until release; the drag scrolls and buys nothing | Not run (new in v0.4.1) |
 
 ## Last run
 | Date | Device / Android | Build | Tester | Notes |

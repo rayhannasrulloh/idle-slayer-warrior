@@ -1,6 +1,6 @@
 # SPEC.md: IDLE SLAYER WARRIOR Technical & Functional Specification
 
-> **Status:** describes the code as of `v0.4.0`. Where this spec and the code disagree, the code and its tests win; fix whichever is wrong.
+> **Status:** describes the code as of `v0.4.1`. Where this spec and the code disagree, the code and its tests win; fix whichever is wrong.
 > Related: [AGENTS.md](AGENTS.md) (how to work in the repo), [DESIGN.md](DESIGN.md) (game and visual design), [docs/BALANCE_DESIGN.md](docs/BALANCE_DESIGN.md) (formulas and pacing), [docs/ROADMAP_v0.3.0.md](docs/ROADMAP_v0.3.0.md) (milestones).
 
 ## 1. Product scope
