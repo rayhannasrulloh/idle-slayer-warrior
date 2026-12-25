@@ -4,6 +4,8 @@ All notable changes to **IDLE SLAYER WARRIOR** are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-25
+
 ### Changed
 - **Offline rewards count up to 18 hours** (was 12), and up to 22 with the Banked Coals Ember node. Cloud: **run migration `0013_offline_18h.sql` before deploying this version.**
 
