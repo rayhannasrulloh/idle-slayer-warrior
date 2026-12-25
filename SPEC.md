@@ -266,7 +266,7 @@ Hero survivability:
 ### 4.9 Offline progress
 
 - **Trigger:** at boot, `elapsed = now − max(last_save_unix, last_offline_claim_unix)`.
-- **Eligibility:** at least 300 s away. Time counted is capped at 12 h, plus 1 h per level of the *Banked Coals* node (up to 16 h); mirrored in `0012_offline_12h.sql`.
+- **Eligibility:** at least 300 s away. Time counted is capped at 18 h, plus 1 h per level of the *Banked Coals* node (up to 22 h); mirrored in `0013_offline_18h.sql`.
 - **Reward (50% efficiency):**
   - one estimated kill every 4 s, giving mob gold and EXP at the current stage, multiplied by the bonus multipliers;
   - plus `floor(sec/1800)` shards (× luck).
@@ -340,6 +340,7 @@ Hero survivability:
 | `0010_skills_v040` | `rpc_summon` takes `p_pool`: 1 = the eight skills of v0.3.x (default), 2 = all 14 |
 | `0011_rift` | `rift_results` (select-own RLS, no client writes), `rift_week()`, `rpc_rift_result`; `bn_cmp` treats 9.99999999999999 and 10 as equal |
 | `0012_offline_12h` | `max_offline_sec`: offline cap 12 h plus Banked Coals (was 8 h) |
+| `0013_offline_18h` | `max_offline_sec`: offline cap 18 h plus Banked Coals |
 
 Security properties:
 - RLS on every table.

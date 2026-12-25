@@ -360,8 +360,8 @@ func _test_phase6_promotions_and_offline() -> void:
 	_assert((r1h["exp"] as BigNumber).eq(BigNumber.from_float(6300.0)), "1h Stage 1 offline exp = 6300")
 	_assert((r1h["shards"] as BigNumber).eq(BigNumber.from_float(2.0)), "1h offline shards = 2")
 	var r24h: Dictionary = OfflineProgress.calculate_reward(st, 86400)
-	_assert_eq(int(r24h["elapsed_sec"]), OfflineProgress.MAX_OFFLINE_SEC, "24h clamped to 12h max")
-	_assert((r24h["shards"] as BigNumber).eq(BigNumber.from_float(24.0)), "12h cap yields 24 shards")
+	_assert_eq(int(r24h["elapsed_sec"]), OfflineProgress.MAX_OFFLINE_SEC, "24h clamped to 18h max")
+	_assert((r24h["shards"] as BigNumber).eq(BigNumber.from_float(36.0)), "18h cap yields 36 shards")
 	var lv_gained: int = OfflineProgress.apply_reward(st, r1h, 12345)
 	_assert(lv_gained > 0, "claiming 1h offline EXP levels up fresh hero")
 	_assert_eq(st.last_offline_claim_unix, 12345, "last_offline_claim_unix updated")
@@ -1301,16 +1301,16 @@ func _test_ascension_save_and_cloud() -> void:
 	_assert(back.ascensions == 0 and back.embers == 0 and back.ember_nodes.is_empty() and back.max_stage_reached == 150, "a v5 save loads with no Ascensions")
 
 	# The offline reward is computed twice, here and in 0009_ascension.sql. These
-	# are the server's numbers (cap from 0012_offline_12h.sql), printed by scripts/test_migrations.mjs.
+	# are the server's numbers (cap from 0013_offline_18h.sql), printed by scripts/test_migrations.mjs.
 	var off := GameState.create_default()
 	off.stage = 60
 	off.promotion_rank = 4
 	off.growth_alloc["luk"] = 10
 	off.ember_nodes = { "gilded_ash": 5, "ember_lore": 2, "shardglow": 10 }
 	var rw: Dictionary = OfflineProgress.calculate_reward(off, 90000)
-	_assert(absf((rw["gold"] as BigNumber).div(BigNumber.from_parts(3.640003484, 9)).to_float() - 1.0) < 1e-6, "offline Gold with Embers matches the server")
-	_assert(absf((rw["exp"] as BigNumber).div(BigNumber.from_parts(9.36650935, 8)).to_float() - 1.0) < 1e-6, "offline EXP with Embers matches the server")
-	_assert((rw["shards"] as BigNumber).eq(BigNumber.from_float(50.0)), "offline Shards with Embers match the server")
+	_assert(absf((rw["gold"] as BigNumber).div(BigNumber.from_parts(5.460005226, 9)).to_float() - 1.0) < 1e-6, "offline Gold with Embers matches the server")
+	_assert(absf((rw["exp"] as BigNumber).div(BigNumber.from_parts(1.404976403, 9)).to_float() - 1.0) < 1e-6, "offline EXP with Embers matches the server")
+	_assert((rw["shards"] as BigNumber).eq(BigNumber.from_float(75.0)), "offline Shards with Embers match the server")
 
 	# Server answers are adopted, not recomputed.
 	var client: Node = _supabase_script.new()

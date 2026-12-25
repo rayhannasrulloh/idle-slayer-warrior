@@ -100,7 +100,7 @@ A lone warrior fights through a twilight world on a phone screen held in one han
 
 ### 3.6 Offline, quests and retention
 
-- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 12 hours (up to 16 through the Ember tree). It is shown in a welcome-back popup with a single CLAIM button.
+- **Offline:** after 5 minutes away, the player earns 50% of farming income, capped at 18 hours (up to 22 through the Ember tree). It is shown in a welcome-back popup with a single CLAIM button.
 - **Weekly Rift:** one boss a week with one rule that breaks the usual build. The oaths ask for an element most players leave at home, so summoned skills and presets get a use beyond the current zone. Its strength follows the player's best stage, so it stays a fair test at every point, and only the best result counts, so trying costs nothing.
 - **Bestiary:** a collection that fills by playing. The last tiers take weeks, and early bosses only return after an Ascension, which gives a second reason to start over.
 - **Milestone quests (34):** they point the player at every system early (first summon, first combine, first enhance), then mark the long arc: stages 20–200, levels 25–150, kill and boss counts, and every promotion rank. The final quest requires Mythril. Rewards are deliberately modest so they celebrate progress without skipping it.
